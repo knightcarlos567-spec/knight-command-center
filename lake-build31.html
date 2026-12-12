@@ -605,8 +605,8 @@ const photoStates={gravel:'pending',sand:'pending'};
 const photoLoader=new T.TextureLoader();photoLoader.setCrossOrigin('anonymous');
 function photoURL(id,kind){return 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/'+id+'/'+id+'_'+kind+'_1k.jpg'}
 function tryPhoto(url){return new Promise(resolve=>{let settled=false;const timer=setTimeout(()=>{settled=true;resolve(null)},6500);photoLoader.load(url,t=>{if(settled){t.dispose();return}clearTimeout(timer);settled=true;resolve(t)},undefined,()=>{if(!settled){clearTimeout(timer);settled=true;resolve(null)}})})}
-const hostedPhotos={"gravelly_sand_diff":"/_cdn/static/9dacf1a2-bb00-4974-8902-3a6f4eae3067-b30-gravelly_sand_diff_1k.jpg","gravelly_sand_nor_gl":"/_cdn/static/8ded9979-e43f-4885-ae74-45430d0612a6-b30-gravelly_sand_nor_gl_1k.jpg","damp_sand_diff":"/_cdn/static/6dec3417-71e1-4028-8d00-b8e1a4a1c900-b30-damp_sand_diff_1k.jpg","damp_sand_nor_gl":"/_cdn/static/1e3d2fbe-c8ea-4dbc-b41f-4d08cf75696f-b30-damp_sand_nor_gl_1k.jpg"};
-async function photoMap(id,kind){return await tryPhoto(hostedPhotos[id+'_'+kind])||await tryPhoto(photoURL(id,kind))}
+const originalHostedPhotos={"gravelly_sand_diff":"/_cdn/static/9dacf1a2-bb00-4974-8902-3a6f4eae3067-b30-gravelly_sand_diff_1k.jpg","gravelly_sand_nor_gl":"/_cdn/static/8ded9979-e43f-4885-ae74-45430d0612a6-b30-gravelly_sand_nor_gl_1k.jpg","damp_sand_diff":"/_cdn/static/6dec3417-71e1-4028-8d00-b8e1a4a1c900-b30-damp_sand_diff_1k.jpg","damp_sand_nor_gl":"/_cdn/static/1e3d2fbe-c8ea-4dbc-b41f-4d08cf75696f-b30-damp_sand_nor_gl_1k.jpg"};
+async function photoMap(id,kind){return await tryPhoto(photoURL(id,kind))}
 function configurePhoto(t,kind,repeat){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.colorSpace=kind==='diff'?T.SRGBColorSpace:T.NoColorSpace;t.needsUpdate=true;return t}
 async function loadSediment(){
  const [gravel,normal,sand,sNormal]=await Promise.all([photoMap('gravelly_sand','diff'),photoMap('gravelly_sand','nor_gl'),photoMap('damp_sand','diff'),photoMap('damp_sand','nor_gl')]);
