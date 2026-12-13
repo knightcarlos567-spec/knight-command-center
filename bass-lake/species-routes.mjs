@@ -7,7 +7,7 @@ export function habitatRoutePoint(route,t,ground){
  const angle=route.phase+t*2*Math.PI,x=route.x+route.radius*Math.cos(angle),z=route.z+route.radius*.72*Math.sin(angle);
  return {x,y:ground(x,z)+route.height+(route.species==='bluegill'?.085*Math.sin(angle*2):0),z};
 }
-export function planSpeciesRoutes(species,ground,blocked,abundant=false){
+export function planSpeciesRoutes(species,ground,blocked,abundant=false,world=null){
  if(!sites[species])throw Error('Unknown species');
  const out=[];
  const aquatic=species==='bluegill';
@@ -25,11 +25,12 @@ export function planSpeciesRoutes(species,ground,blocked,abundant=false){
  [-6.8,-17.8,.07],[7.0,-19.2,.07],[-1.6,-20.8,.07],[2.6,-23,.07],
  [-7.1,-24.8,.07],[7.1,-26.2,.07],[-4.4,-29,.07],[4.4,-31,.07]
  ];
- for(const [cx,cz,height] of (abundant?[...sites[species],...added]:sites[species])){
+ const regional=world?world.forageSites(true).map(([x,z])=>[x,z,aquatic?.75:.07]):[];
+ for(const [cx,cz,height] of [...(abundant?[...sites[species],...added]:sites[species]),...regional]){
   let found=null;
   for(const [dx,dz] of [[0,0],[.55,0],[-.55,0],[0,.65],[0,-.65],[.9,.7],[-.9,-.7],[1.5,0],[-1.5,0]]){
    for(const radius of aquatic?[.46,.32]:[.25,.16]){
-    const r={species,x:cx+dx,z:cz+dz,height,radius,phase:out.length*2.39996,period:aquatic?8+out.length*.8:19+out.length*2};
+    const r={species,bounds:world?.bounds,x:cx+dx,z:cz+dz,height,radius,phase:out.length*2.39996,period:aquatic?8+out.length*.8:19+out.length*2};
     const safe=Array.from({length:120},(_,i)=>habitatRoutePoint(r,i/120,ground)).every(p=>speciesPointSafe(r,p,ground,blocked));
     if(safe&&(!abundant||out.length<sites[species].length||out.every(q=>Math.hypot(q.x-r.x,q.z-r.z)>(aquatic?.85:.55)))){found=r;break;}
    }
@@ -41,7 +42,7 @@ export function planSpeciesRoutes(species,ground,blocked,abundant=false){
 }
 export function speciesPointSafe(route,p,ground,blocked){
  const bottom=ground(p.x,p.z),swim=route.species==='bluegill';
- if(![p.x,p.y,p.z,bottom].every(Number.isFinite)||Math.abs(p.x)>19||p.z< -37||p.z>13||p.y>7.1||p.y<bottom+(swim?.45:.035))return false;
+ if(![p.x,p.y,p.z,bottom].every(Number.isFinite)||p.x<(route.bounds?.minX??-19)||p.x>(route.bounds?.maxX??19)||p.z<(route.bounds?.minZ??-37)||p.z>(route.bounds?.maxZ??13)||p.y>7.1||p.y<bottom+(swim?.45:.035))return false;
  const r=swim?.12:.085;
  return [[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([dx,dz])=>!blocked(p.x+dx,p.y,p.z+dz));
 }
