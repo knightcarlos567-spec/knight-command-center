@@ -1,0 +1,22 @@
+import {fresh,restore,opponent,rivals,gear,upgrade,playMatch} from './quick-engine.mjs';
+import {artCinema} from './art-cinema.mjs';
+const $=id=>document.getElementById(id),key='valor-quick-v1';
+let s;try{s=restore(JSON.parse(localStorage.getItem(key)))}catch{s=fresh()}
+const view=artCinema(document.querySelector('canvas'),$('shot'));let busy=true,skip=false,saveOK=true,audio=null;
+function save(){try{localStorage.setItem(key,JSON.stringify(s));saveOK=true}catch{saveOK=false}$('saveWarning').textContent=saveOK?'':'· Saving unavailable'}
+function report(title,detail,type=''){$('resultTitle').textContent=title;$('resultDetail').textContent=detail;$('result').dataset.result=type}
+function render(){
+ const o=opponent(s);$('gold').textContent=s.gold;$('record').textContent=s.wins+'–'+s.losses;$('crowns').textContent=s.crowns;$('streak').textContent='Streak '+s.streak+' · Best '+s.best;$('rival').textContent=o.name;$('rivalTitle').textContent=o.title;$('rank').textContent='Challenger '+(s.rank+1)+' of '+rivals.length;
+ $('ladder').replaceChildren(...rivals.map((r,i)=>{const el=document.createElement('span');el.className=i<s.rank?'done':i===s.rank?'current':'';el.title=r[0];return el}));
+ $('gear').replaceChildren(...Object.entries(gear).map(([k,g])=>{const a=document.createElement('article'),b=document.createElement('b'),n=document.createElement('small'),btn=document.createElement('button'),level=s.gear[k];b.textContent=g.name;n.textContent=g.names[level];btn.textContent=level===3?'Max level':'Upgrade · '+g.prices[level];btn.disabled=busy||level===3||s.gold<g.prices[level];btn.onclick=()=>{if(!busy&&upgrade(s,k)){save();render();report(g.name+' upgraded!',g.names[s.gear[k]]+' equipped. Ready to joust.')}};a.append(b,n,btn);return a}));
+ $('history').replaceChildren(...[...s.recent.map(x=>(x.result==='win'?'Victory':'Defeat')+' vs '+x.name+' · +'+x.reward+' gold'+(x.crown?' · Crown won':'')),...(s.recent.length?[]:['No matches yet.'])].map(t=>{const p=document.createElement('div');p.textContent=t;return p}));
+ $('joust').disabled=busy;$('joust').textContent=busy?'JOUSTING…':'JOUST';$('skip').hidden=!busy;
+}
+function tone(f,d,v=.04){try{if(!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f*.4),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(t+d)}catch{}}
+function scene(r,color){return new Promise((resolve,reject)=>{let start=performance.now(),last=-1,hit=false;const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;function frame(now){try{let t=skip||reduce?5.2:Math.min(5.2,(now-start)/2600*5.2);if(t<3.65&&Math.floor(t*4)>last){last=Math.floor(t*4);tone(90,.12)}if(t>=3.65&&!hit&&!skip){hit=true;if(r.player.points||r.enemy.points)tone(260,.28,.11)}view.draw(t,r,'#8f2b32',color);if(t>=5.2)resolve();else requestAnimationFrame(frame)}catch(e){reject(e)}}requestAnimationFrame(frame)})}
+$('skip').onclick=()=>{skip=true};
+$('joust').onclick=async()=>{if(busy)return;busy=true;skip=false;try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}const r=playMatch(s);save();$('joust').disabled=true;$('joust').textContent='JOUSTING…';$('skip').hidden=false;for(const b of $('gear').querySelectorAll('button'))b.disabled=true;let failed=false;
+ try{for(let i=0;i<r.passes.length;i++){if(skip)break;report('Pass '+(i+1)+' of '+r.passes.length,'The knights charge…');await scene(r.passes[i],r.color)}}catch{failed=true}
+ finally{busy=false;render();const last=r.passes.at(-1),why=last?.opponentFallen&&!last?.fallen?'Opponent unhorsed. ':last?.fallen&&!last?.opponentFallen?'You were unhorsed. ':r.scores[0]===r.scores[1]?'Tiebreak decision. ':'';report(r.crown?'GRAND CHAMPION!':r.result==='win'?'VICTORY!':'DEFEAT',why+r.scores.join('–')+' points · +'+r.reward+' gold'+(r.crown?' · New championship unlocked.':r.result==='win'?' · Next challenger ready.':' · Rematch anytime.')+(failed?' · Scene unavailable.':''),r.result);$('shot').textContent=r.crown?'CROWN WON':r.result==='win'?'VICTORY':'DEFEAT'}
+};
+await view.ready;view.draw(0,null,'#8f2b32',opponent(s).color);busy=false;render();if(s.recent.length){const r=s.recent[0];report(r.crown?'Last match: Grand champion':r.result==='win'?'Last match: Victory':'Last match: Defeat','Against '+r.name+' · +'+r.reward+' gold',r.result)}save();
