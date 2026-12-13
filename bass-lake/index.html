@@ -514,7 +514,7 @@ const swimmer=new T.Vector3(...initialView()), forward=new T.Vector3(),right=new
 function aim(){camera.position.copy(swimmer);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);phoneDirty=true}aim();
 const pad=document.getElementById('swim'),knob=document.getElementById('knob');
 let joyX=0,joyY=0,joyId=null;const held=new Set(),depthHeld=new Set();
-function moveJoy(e){const b=pad.getBoundingClientRect(),dx=(e.clientX-b.left-b.width/2)/(b.width*.34),dy=(e.clientY-b.top-b.height/2)/(b.height*.34),n=Math.max(1,Math.hypot(dx,dy));joyX=dx/n;joyY=dy/n;knob.style.transform='translate(-50%,-50%) translate('+joyX*37+'px,'+joyY*37+'px)'}
+function moveJoy(e){const b=pad.getBoundingClientRect(),dx=(e.clientX-b.left-b.width/2)/(b.width*.34),dy=(e.clientY-b.top-b.height/2)/(b.height*.34),n=Math.hypot(dx,dy),m=Math.max(0,Math.min(1,(n-.12)/.88));joyX=n?dx/n*m:0;joyY=n?dy/n*m:0;knob.style.transform='translate(-50%,-50%) translate('+joyX*pad.clientWidth*.30+'px,'+joyY*pad.clientHeight*.30+'px)'}
 function stopJoy(){joyId=null;joyX=joyY=0;knob.style.transform='translate(-50%,-50%)'}
 pad.addEventListener('pointerdown',e=>{if(joyId!==null||phonePaused)return;joyId=e.pointerId;pad.setPointerCapture(e.pointerId);moveJoy(e)});
 pad.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});
