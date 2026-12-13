@@ -1,0 +1,74 @@
+name: Deepwater realism acceptance
+on:
+  push:
+    branches: [bass/bertha-feeding]
+permissions:
+  contents: read
+jobs:
+  behavior:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for f in bass-lake/*.mjs; do node --check "$f"; done
+          node bass-lake/deepwater-realism.test.mjs
+          for f in bass-lake/*.test.mjs; do
+            if [ "$f" != bass-lake/deepwater-realism.test.mjs ]; then node "$f"; fi
+          done
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/lake-test --no-save --package-lock=false playwright@1.51.1
+          /tmp/lake-test/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          mkdir -p /tmp/lake-web lake-verification
+          ln -s "$PWD" /tmp/lake-web/knight-command-center
+          python -m http.server 8080 --directory /tmp/lake-web >/tmp/lake-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/lake-test/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            const p=await b.newPage({...devices['iPhone 13']}); const errors=[];
+            p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,800))});
+            await p.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+            const url=await p.getByRole('link',{name:/Enter the living lake/}).getAttribute('href');
+            await p.goto(new URL(url,p.url()).href,{waitUntil:'domcontentloaded'});
+            await p.waitForFunction(()=>typeof getPredatorActivity==='function'&&typeof getLakeRuntime==='function',{},{timeout:150000});
+            await p.waitForFunction(()=>getTrophyPopulation().ticks>5,{},{timeout:90000});
+            const initial=await p.evaluate(()=>({fish:getTrophyPopulation(),shad:getCandidateSchool(),runtime:getLakeRuntime()}));
+            assert.ok(initial.fish.allSafe);assert.ok(initial.shad.allWet);assert.equal(initial.runtime.shaderFailure,false);assert.equal(initial.runtime.contextLost,false);
+            const bertha=initial.fish.animals.find(a=>a.key==='trophy-0'),roamer=initial.fish.animals.find(a=>a.class==='wolf');
+            assert.equal(bertha.displayName,'Big Bertha');assert.ok(bertha.bodyCondition.belly>roamer.bodyCondition.belly+.6);
+            assert.equal(initial.shad.navigation,'open-water variable destinations');
+            await p.locator('#bassActivity').selectOption('frenzy');assert.equal(await p.evaluate(()=>getPredatorActivity().activity),'frenzy');
+            await p.locator('#findBertha').click();assert.match(await p.locator('#predatorNotice').innerText(),/Big Bertha/);
+            await p.waitForTimeout(1500);await p.screenshot({path:'lake-verification/bertha.png',timeout:60000});
+            await p.locator('#watchHunt').click();await p.screenshot({path:'lake-verification/hunt.png',timeout:60000});
+            await p.locator('#bassActivity').selectOption('inactive');assert.equal(await p.evaluate(()=>getPredatorActivity().activity),'inactive');
+            await p.waitForFunction(()=>getTrophyPopulation().animals.filter(a=>a.huntDrive).every(a=>!a.huntDrive.allowed),{},{timeout:45000});
+            await p.locator('#bassActivity').selectOption('normal');
+            const final=await p.evaluate(()=>({fish:getTrophyPopulation(),shad:getCandidateSchool(),runtime:getLakeRuntime(),feeding:getPredatorActivity()}));
+            assert.ok(final.fish.allSafe);assert.ok(final.shad.allWet);assert.equal(final.runtime.shaderFailure,false);assert.equal(final.runtime.contextLost,false);
+            assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            fs.writeFileSync('lake-verification/metrics.json',JSON.stringify({initial,final,errors},null,2));assert.deepEqual(errors,[]);
+            console.log('Living lake mobile launch, body profiles, safe swimming, activity controls and viewing shortcuts passed.');
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deepwater-verification
+          path: lake-verification/
+          retention-days: 7
