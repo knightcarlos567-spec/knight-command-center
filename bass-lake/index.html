@@ -528,7 +528,7 @@ const review=Object.hasOwn(reviewViews,reviewMode)?reviewViews[reviewMode]:null;
 function initialView(){return review?[review[0],surfaceHeight(review[0],review[1])+review[2],review[1]]:spawn;}
 if(review){pitch=review[3];yaw=review[4]||0;}
 const swimmer=new T.Vector3(...initialView()), forward=new T.Vector3(),right=new T.Vector3();
-const {createFishFollow,trackingView}=await import('./fish-follow.mjs');
+const {createFishFollow,trackingView,middlePackCandidates,packLookTarget}=await import('./fish-follow.mjs');
 const fishFollow=createFishFollow();let followNotice=null;
 function releaseFollow(reason='manual'){if(!fishFollow.key())return;fishFollow.stop(reason);if(followNotice)followNotice.textContent='Manual camera · free swimming';}
 function aim(){camera.position.copy(swimmer);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);phoneDirty=true}aim();
@@ -759,32 +759,37 @@ if(trophyPopulation&&ecosystemMode){
  for(const [value,p] of Object.entries(activityProfiles)){const o=document.createElement('option');o.value=value;o.textContent=p.label;select.append(o)}
  select.value=bassActivity;select.onchange=()=>{bassActivity=select.value;phoneDirty=true;if(!fishFollow.key())notice.textContent=bassActivity==='normal'?'Natural behavior restored.':'Demonstration mode · feeding not guaranteed.';};
  const make=(id,label)=>{const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText='position:static;min-height:44px;padding:6px 8px;background:#263a2c;border:1px solid #9aaa85;color:#f5e5bb;font:12px system-ui;border-radius:5px';return b;};
- const bertha=make('findBertha','Big Bertha'),hunt=make('watchHunt','Watch hunt');
+ const bertha=make('findBertha','Big Bertha'),hunt=make('watchHunt','Watch hunt'),wolf=make('followWolfPack','Wolf Pack');
+ wolf.hidden=!trophyPopulation.predators().some(p=>p.key.startsWith('wolf-'));
  const notice=document.createElement('div');followNotice=notice;notice.id='predatorNotice';notice.setAttribute('role','status');notice.style.cssText='font-size:10px;line-height:1.3;margin:3px 2px 0;max-width:310px';notice.textContent='Normal · natural behavior';
  const wet=(x,y,z)=>(expandedLake?expansion.wetColumn(x,z,surfaceHeight,.30,swimCeiling):Math.abs(x)<19&&z>-37&&z<13)&&y>surfaceHeight(x,z)+.22&&y<swimCeiling&&!habitatCollision.blocked(x,y,z);
- function observe(key){
+ function observe(key,pack=false){
   const p=trophyPopulation.inspectionTarget(key);if(!p)return false;
-  const view=trackingView(p,null,{wet,ground:surfaceHeight,ceiling:swimCeiling,initial:true});
+  const view=trackingView(p,null,{wet,ground:surfaceHeight,ceiling:swimCeiling,initial:true,pack});
   if(!view)return false;
   clearInput();const eye=view.position;swimmer.set(eye.x,eye.y,eye.z);yaw=Math.atan2(eye.x-p.x,eye.z-p.z);pitch=Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z));aim();return true;
  }
  bertha.onclick=()=>{if(fishFollow.key()==='trophy-0'){releaseFollow('button');return}if(observe('trophy-0')){fishFollow.start('trophy-0');notice.textContent='Big Bertha · tracking locked · move to release';}else notice.textContent='No clear viewing angle; try again.';};
+ wolf.onclick=()=>{if(fishFollow.key()?.startsWith('wolf-')){releaseFollow('button');return}const members=middlePackCandidates(trophyPopulation.predators().filter(p=>p.key.startsWith('wolf-')));const chosen=members.find(p=>observe(p.key,true));if(chosen){fishFollow.start(chosen.key);notice.textContent='Wolf Pack · tracking locked · move to release';}else notice.textContent='No clear pack viewing angle; try again.';};
  hunt.onclick=()=>{releaseFollow('watch hunt');const predators=trophyPopulation.predators().filter(p=>p.huntAllowed),active=predators.filter(p=>p.mode==='approach');const prey=[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[])];
   const candidates=(active.length?active:predators).map(p=>({p,d:prey.reduce((d,q)=>q.length<p.length*.4?Math.min(d,Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)):d,Infinity)})).sort((a,b)=>a.d-b.d);
   const found=candidates.find(c=>observe(c.p.key));notice.textContent=found?(active.length?'Watching an active pursuit.':'Watching a possible feeding opportunity.'):'No active feeding opportunity; try later.';
  };
- row.append(select,bertha,hunt);panel.append(row,notice);document.body.append(panel);
+ row.append(select,bertha,wolf,hunt);panel.append(row,notice);document.body.append(panel);
  window.getPredatorActivity=()=>({activity:bassActivity,captures:visualPredation?.captureCount()??0,attempts:visualPredation?.snapshot().attempts??0});
 }
 function updateFishFollow(dt){
  if(!fishFollow.key()||!trophyPopulation)return;
  const wet=(x,y,z)=>(expandedLake?expansion.wetColumn(x,z,surfaceHeight,.30,swimCeiling):Math.abs(x)<19&&z>-37&&z<13)&&y>surfaceHeight(x,z)+.22&&y<swimCeiling&&!habitatCollision.blocked(x,y,z);
- const v=fishFollow.update(dt,key=>trophyPopulation.inspectionTarget(key),swimmer,{wet,ground:surfaceHeight,ceiling:swimCeiling});
- if(!v){releaseFollow('fish unavailable');return}const p=v.target,eye=v.position;
+ const key=fishFollow.key(),pack=key.startsWith('wolf-');
+ const v=fishFollow.update(dt,key=>trophyPopulation.inspectionTarget(key),swimmer,{wet,ground:surfaceHeight,ceiling:swimCeiling,pack});
+ if(!v){releaseFollow('fish unavailable');return}const eye=v.position;
+ const anchor=pack?trophyPopulation.inspectionTarget(key):null;
+ const p=anchor?packLookTarget({...anchor,key},trophyPopulation.predators().filter(p=>p.key.startsWith('wolf-')),eye):v.target;
  swimmer.set(eye.x,eye.y,eye.z);yaw=Math.atan2(eye.x-p.x,eye.z-p.z);pitch=Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z));aim();
- const msg=v.obstructed?'Big Bertha · tracking · cover obstructs view':'Big Bertha · tracking locked · move to release';if(followNotice&&followNotice.textContent!==msg)followNotice.textContent=msg;
+ const name=pack?'Wolf Pack':'Big Bertha';const msg=v.obstructed?name+' · tracking · cover obstructs view':name+' · tracking locked · move to release';if(followNotice&&followNotice.textContent!==msg)followNotice.textContent=msg;
 }
-window.getFishFollow=()=>{const state=fishFollow.metrics();camera.updateMatrixWorld();const p=state.target;const screen=p?new T.Vector3(p.x,p.y,p.z).project(camera):null;return {...state,camera:swimmer.toArray(),screen:screen?{x:screen.x,y:screen.y,z:screen.z}:null};};
+window.getFishFollow=()=>{const state=fishFollow.metrics();camera.updateMatrixWorld();const p=state.target;const screen=p?new T.Vector3(p.x,p.y,p.z).project(camera):null;return {...state,mode:state.key?.startsWith('wolf-')?'pack':state.active?'bertha':'manual',camera:swimmer.toArray(),screen:screen?{x:screen.x,y:screen.y,z:screen.z}:null};};
 if(expandedLake){
  const {installLakeMap}=await import('./expanded-map.mjs');
  const environmentView=(await import('./lake-environment.mjs')).createLakeEnvironment({surfaceY:8});
