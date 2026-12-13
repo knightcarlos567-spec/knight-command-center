@@ -1,4 +1,5 @@
 import {trainingBrief} from './tank-top-coach-core.mjs';
+import {exerciseGuide,drawPose} from './tank-top-demonstrations.mjs';
 const by=id=>document.getElementById(id),dialog=by('coachDialog'),target=by('coachTarget');
 try{const t=localStorage.getItem('ott-coach-target-v1');if(['1','2','3','4','5'].includes(t))target.value=t}catch{}
 let brief;
@@ -14,7 +15,7 @@ function refresh(){
  by('coachRepeat').disabled=!p;by('coachNext').disabled=!brief.next;
  by('coachNext').textContent=brief.next?'Select '+brief.next:'No other unfinished exercise';
 }
-by('coachOpen').onclick=()=>{refresh();dialog.showModal()};
+by('coachOpen').onclick=()=>{refresh();refreshDemo();dialog.showModal()};
 by('coachClose').onclick=()=>dialog.close();
 target.onchange=()=>{try{localStorage.setItem('ott-coach-target-v1',target.value)}catch{}refresh()};
 by('coachRepeat').onclick=()=>{refresh();const p=brief.previous;if(!p)return;by('reps').value=p.reps;by('weight').value=p.weight;by('logFeedback').textContent='Previous matching set copied — review and log when ready';dialog.close()};
@@ -23,3 +24,13 @@ by('coachSpeak').onclick=()=>{refresh();if(!speakWorkout('Sir. '+by('coachExerci
 by('coachVoice').onclick=()=>{dialog.close();by('voiceWorkout').click()};
 by('coachPlan').onclick=()=>{dialog.close();showTools(true);by('routine').closest('details').open=true;by('routine').scrollIntoView({block:'nearest'})};
 const observer=new MutationObserver(()=>{if(dialog.open)by('coachRest').textContent=by('timerDisplay').textContent});observer.observe(by('timerDisplay'),{childList:true,characterData:true,subtree:true});
+
+const cv=by('coachDemo'),ctx=cv.getContext('2d');let raf=0,pose=0,moveKey='';
+function stopDemo(){if(raf)cancelAnimationFrame(raf);raf=0;by('coachPlay').textContent='Play movement'}
+function refreshDemo(){stopDemo();moveKey=by('exercise').value;const g=exerciseGuide(moveKey);by('coachForm').hidden=!g;by('coachSetup').textContent=g?.setup||'';by('coachMotion').textContent=g?.motion||'';by('coachCue').textContent=g?.cue||'';by('coachDemoWrap').hidden=!g?.pose;pose=0;by('coachPose').textContent='Show end position';if(g?.pose)drawPose(ctx,moveKey,0)}
+by('coachPose').onclick=()=>{stopDemo();pose=1-pose;drawPose(ctx,moveKey,pose);by('coachPose').textContent=pose?'Show start position':'Show end position'};
+by('coachPlay').onclick=()=>{if(raf){stopDemo();return}if(matchMedia('(prefers-reduced-motion: reduce)').matches){by('coachPose').click();return}let start=performance.now();by('coachPlay').textContent='Pause movement';function frame(now){if(!dialog.open||!by('coachForm').open){stopDemo();return}const t=(1-Math.cos((now-start)/2400*Math.PI*2))/2;drawPose(ctx,moveKey,t);raf=requestAnimationFrame(frame)}raf=requestAnimationFrame(frame)};
+dialog.addEventListener('close',stopDemo);by('coachForm').addEventListener('toggle',()=>{if(!by('coachForm').open)stopDemo()});document.addEventListener('visibilitychange',()=>{if(document.hidden)stopDemo()});
+// Place the existing general JARVIS launcher inside the tools drawer, not over workout controls.
+function dock(){const host=document.querySelector('knight-jarvis');if(!host)return false;by('tankJarvisDock').append(host);host.style.position='static';host.style.display='block';host.style.margin='0 0 7px';return true}
+if(!dock()){const watch=new MutationObserver(()=>{if(dock())watch.disconnect()});watch.observe(document.body,{childList:true})}
