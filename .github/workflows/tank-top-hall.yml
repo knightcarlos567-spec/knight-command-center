@@ -1,0 +1,84 @@
+name: Tank Top training hall acceptance
+on:
+  push:
+    branches: [tank-top/medieval-training-hall]
+    paths: ['operation-tank-top-v150.html','tank-top-*.mjs','tank-top-medieval.css','.github/workflows/tank-top-hall.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check tank-top-coach.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {trainingBrief} from './tank-top-coach-core.mjs';
+          const d={day:'today',session:'a',exercise:'Curl',side:'left',unit:'reps',routine:['Curl','Row'],target:2};
+          const sets=[{day:'earlier',session:'z',exercise:'Curl',side:'left',reps:9,weight:25},{day:'today',session:'a',exercise:'Curl',side:'right',reps:12,weight:10},{day:'today',session:'a',exercise:'Curl',side:'left',reps:10,weight:25}];
+          const b=trainingBrief({...d,sets});
+          assert.equal(b.exerciseCount,1);assert.equal(b.todayCount,2);assert.equal(b.previous.weight,25);assert.equal(b.previous.reps,10);assert.equal(b.next,'Row');
+          assert.equal(trainingBrief({...d,sets,side:'both'}).previous,null);
+          assert.equal(trainingBrief({...d,sets,finished:true}).exerciseCount,0);
+          console.log('Coach history and side matching passed');
+          JS
+          npm install --prefix /tmp/tank-browser --no-save --package-lock=false playwright@1.51.1
+          /tmp/tank-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          mkdir -p /tmp/tank-web
+          ln -s "$PWD" /tmp/tank-web/knight-command-center
+          python -m http.server 8080 --directory /tmp/tank-web >/tmp/tank-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/tank-browser/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            const page=await browser.newPage({...devices['iPhone 13']});
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            const url='http://localhost:8080/knight-command-center/operation-tank-top-v150.html';
+            await page.goto(url,{waitUntil:'domcontentloaded'});
+            await page.waitForFunction(()=>typeof D==='object'&&typeof day==='function');
+            await page.waitForFunction(()=>document.querySelector('#coachOpen').onclick);
+            await page.locator('#exercise').selectOption('concentration');
+            await page.locator('#side').selectOption('left');
+            await page.locator('#reps').fill('12');await page.locator('#weight').fill('25');
+            await page.locator('#log').click();
+            await page.waitForFunction(()=>document.querySelector('#logFeedback').textContent.includes('saved'));
+            const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('ott-workout-v1')));
+            assert.equal(saved.sets.length,1);
+            await page.locator('#coachOpen').click();
+            assert.equal(await page.locator('#coachToday').innerText(),'1');
+            assert.equal(await page.locator('#coachSets').innerText(),'1 / 3');
+            assert.match(await page.locator('#coachPrevious').innerText(),/12 reps · 25 lb/);
+            await page.locator('#coachTarget').selectOption('4');
+            assert.equal(await page.locator('#coachSets').innerText(),'1 / 4');
+            fs.mkdirSync('tank-verification',{recursive:true});
+            await page.screenshot({path:'tank-verification/coach-mobile.png'});
+            await page.locator('#coachRepeat').click();
+            assert.equal(await page.locator('#reps').inputValue(),'12');
+            assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ott-workout-v1')).sets.length),1);
+            await page.reload({waitUntil:'domcontentloaded'});
+            await page.waitForFunction(()=>document.querySelector('#coachOpen').onclick);
+            await page.locator('#coachOpen').click();
+            assert.equal(await page.locator('#coachTarget').inputValue(),'4');
+            assert.equal(await page.locator('#coachToday').innerText(),'1');
+            await page.locator('#coachClose').click();
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            assert.equal(await page.locator('#coachOpen').evaluate(el=>getComputedStyle(el).backgroundImage.includes('133, 61, 54')),true);
+            await page.screenshot({path:'tank-verification/training-hall-mobile.png'});
+            assert.deepEqual(errors,[]);
+            console.log('Mobile theme, log, coach, non-writing recall, target and history persistence passed');
+          } finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tank-top-training-hall
+          path: tank-verification/
+          retention-days: 7
