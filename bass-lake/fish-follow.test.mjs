@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {trackingView,createFishFollow,clearTrackLine} from './fish-follow.mjs';
-const ground=()=>-3,ceiling=7.4,wet=(x,y,z)=>Math.abs(x)<20&&Math.abs(z)<20&&y>ground()+.22&&y<ceiling;
+const ground=()=>-4,ceiling=7.4,wet=(x,y,z)=>Math.abs(x)<20&&Math.abs(z)<20&&y>ground()+.22&&y<ceiling;
 const ctx={ground,ceiling,wet},f=createFishFollow();
 let target={x:0,y:0,z:0,length:.7112,yaw:0},camera=trackingView(target,null,{...ctx,initial:true}).position;
 const start={...camera};f.start('trophy-0');
