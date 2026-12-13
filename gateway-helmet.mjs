@@ -45,7 +45,7 @@ export function createHelmet(){
  const rings=[[-1.20,.055,.055,0],[-1.18,.22,.21,0],[-1.12,.42,.39,0],[-1.03,.61,.53,0],[-.88,.73,.63,0],[-.68,.80,.70,0],[-.45,.83,.73,.025],[-.32,.84,.75,.055],[-.28,.86,.77,.07],[-.23,.83,.74,.075],[-.14,.83,.74,.085],[-.11,.87,.78,.105],[-.05,.88,.79,.15],[.10,.84,.77,.24],[.23,.79,.72,.27],[.38,.73,.66,.21],[.54,.65,.61,.125],[.70,.57,.56,.035],[.80,.52,.54,0],[.83,.59,.58,0],[.90,.61,.60,0],[.94,.55,.54,0]];
  const p=(k,j)=>{const [y,rx,rz,front]=rings[k],a=j/N*TAU,c=Math.cos(a),s=Math.sin(a);return [s*rx,y+(k>=12&&k<=17?-.035*Math.max(c,0):0),c*rz+front*Math.max(c,0)**9]};
  const sub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const d=Math.hypot(...a)||1;return a.map(x=>x/d)};
- const normal=(k,j)=>norm(cross(sub(p(Math.min(rings.length-1,k+1),j),p(Math.max(0,k-1),j)),sub(p(k,j+1),p(k,j-1))));
+ const normal=(k,j)=>norm(cross(sub(p(k,j+1),p(k,j-1)),sub(p(Math.min(rings.length-1,k+1),j),p(Math.max(0,k-1),j))));
  const data=[];
  function put(pos,n,mat){data.push(...pos,...n,mat)}
  for(let k=0;k<rings.length-1;k++)for(let j=0;j<N;j++){
