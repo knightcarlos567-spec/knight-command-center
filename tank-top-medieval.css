@@ -39,3 +39,6 @@ header a{color:#e9cd9e!important}.brand-mark,.reactor{flex-shrink:0}
 #coachDemo{display:block;width:min(100%,290px);height:auto;margin:5px auto 10px;border:1px solid #93734a;border-radius:5px}
 #coachDemoWrap[hidden],#coachForm[hidden]{display:none!important}.coach-technique p{font-size:14px;line-height:1.5;color:#e5d7bd;margin:9px 0}.coach-technique b{color:#e9c994}
 #tankJarvisDock knight-jarvis{position:static!important;display:block!important}
+
+.figure{background:#1b1814!important}.figure .specific-muscles,.figure .legend{background:#1b1814!important}
+@media(max-width:760px){#coachDialog{padding:12px}.coach-title h2{font-size:21px}.coach-facts div{padding:7px}.coach-note{margin:9px 0}}
