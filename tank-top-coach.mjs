@@ -11,6 +11,7 @@ function refresh(){
  by('coachRoutine').textContent=brief.total?brief.completed+' / '+brief.total:'Not loaded';
  by('coachRest').textContent=by('timerDisplay').textContent;
  const p=brief.previous;by('coachPrevious').textContent=p?p.reps+' '+unit()+(unit()==='reps'?' · '+p.weight+' lb':'')+' · '+new Date(p.time).toLocaleDateString():'No matching set recorded';
+ const prior=brief.priorWorkout;by('coachPriorDay').textContent=prior?'Previous training day: '+prior.day+' · '+prior.entries+' entries · best '+prior.bestReps+' '+unit()+(unit()==='reps'?' · heaviest '+prior.bestWeight+' lb':''):'No earlier matching training day recorded.';
  by('coachAdvice').textContent=brief.advice;
  by('coachRepeat').disabled=!p;by('coachNext').disabled=!brief.next;
  by('coachNext').textContent=brief.next?'Select '+brief.next:'No other unfinished exercise';
