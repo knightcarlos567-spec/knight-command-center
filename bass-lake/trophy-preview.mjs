@@ -13,7 +13,7 @@ import {createIndividualBiology,advanceIndividualBiology,chooseHabitat} from './
 export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,getPrey=()=>[],getBottomCues=()=>[],bassOnly=false,catfishPhase=false,finalPhases=false,environmentSample=null,advancedBiology=false,getBiologyClock=()=>({hour:12,nest:{state:'idle'}}),getCaptureCounts=()=>({}),getMealEnergy=()=>({}),getFeedingPose=()=>({gape:0,flare:0,throat:0,protrusion:0,stage:'idle'}),wolfPack=false,huntingCover=[]}){
  const loader=new GLTFLoader(),sources=new Map();
  for(const id of (bassOnly?['largemouth-bass']:catfishPhase&&!finalPhases?['largemouth-bass','channel-catfish']:['largemouth-bass','channel-catfish','bluegill'])){
-  const gltf=await loader.loadAsync('/forage-intake/'+id+'.glb');
+  const gltf=await loader.loadAsync('../forage-intake/'+id+'.glb');
   const box=new T.Box3().setFromObject(gltf.scene),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
   if(!(size.z>size.x&&size.z>size.y))throw Error('Unexpected body axis: '+id);
   const swim=gltf.animations.find(a=>a.name==='Swim'),idle=gltf.animations.find(a=>a.name==='Idle');
