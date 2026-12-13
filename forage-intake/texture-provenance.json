@@ -1,0 +1,38 @@
+[
+  {
+    "file": "bark_brown_02_diff_1k.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg",
+    "credit": "Rob Tuytel / Poly Haven",
+    "license": "CC0-1.0",
+    "licenseURL": "https://polyhaven.com/license",
+    "bytes": 659592,
+    "sha256": "920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a"
+  },
+  {
+    "file": "bark_brown_02_nor_gl_1k.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_nor_gl_1k.jpg",
+    "credit": "Rob Tuytel / Poly Haven",
+    "license": "CC0-1.0",
+    "licenseURL": "https://polyhaven.com/license",
+    "bytes": 1015623,
+    "sha256": "0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857"
+  },
+  {
+    "file": "rock_01_diff_1k.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_01/rock_01_diff_1k.jpg",
+    "credit": "Rob Tuytel / Poly Haven",
+    "license": "CC0-1.0",
+    "licenseURL": "https://polyhaven.com/license",
+    "bytes": 688083,
+    "sha256": "0b5f0418eb1e686190c5d33bb54c400b1f9ed58813b5e34aa5e573a5197302b5"
+  },
+  {
+    "file": "rock_01_nor_gl_1k.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_01/rock_01_nor_gl_1k.jpg",
+    "credit": "Rob Tuytel / Poly Haven",
+    "license": "CC0-1.0",
+    "licenseURL": "https://polyhaven.com/license",
+    "bytes": 798807,
+    "sha256": "7a7146f51159a7667233c2c14c34ff18a9f4374cc8869d53a1162648d0941023"
+  }
+]

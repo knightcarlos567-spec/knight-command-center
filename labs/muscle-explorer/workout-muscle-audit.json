@@ -1,0 +1,626 @@
+{
+  "wristrotate": {
+    "primary": [
+      "Deep head of pronator teres",
+      "Pronator quadratus",
+      "Superficial head of pronator teres",
+      "Supinator"
+    ],
+    "secondary": [
+      "Long head of biceps brachii",
+      "Short head of biceps brachii"
+    ],
+    "primaryMeshCount": 8,
+    "secondaryMeshCount": 4
+  },
+  "halo": {
+    "primary": [
+      "Acromial part of deltoid muscle",
+      "Ascending part of trapezius muscle",
+      "Clavicular part of deltoid muscle",
+      "Descending part of trapezius muscle",
+      "Scapular spinal part of deltoid muscle",
+      "Transverse part of trapezius muscle"
+    ],
+    "secondary": [
+      "External abdominal oblique muscle",
+      "Internal abdominal oblique muscle",
+      "Lateral head of triceps brachii",
+      "Long head of biceps brachii",
+      "Long head of triceps brachii",
+      "Medial head of triceps brachii",
+      "Rectus abdominis muscle",
+      "Short head of biceps brachii"
+    ],
+    "primaryMeshCount": 12,
+    "secondaryMeshCount": 16
+  },
+  "swing": {
+    "primary": [
+      "Gluteus maximus muscle",
+      "Long head of biceps femoris",
+      "Semimembranosus muscle",
+      "Semitendinosus muscle",
+      "Short head of biceps femoris"
+    ],
+    "secondary": [
+      "Flexor digitorum longus",
+      "Flexor digitorum profundus",
+      "Humero-ulnar head of flexor digitorum superficialis",
+      "Iliocostalis colli muscle",
+      "Iliocostalis lumborum muscle",
+      "Iliocostalis thoracis muscle",
+      "Longissimus capitis muscle",
+      "Longissimus colli muscle",
+      "Longissimus thoracis muscle",
+      "Radial head of flexor digitorum superficialis",
+      "Rectus abdominis muscle"
+    ],
+    "primaryMeshCount": 10,
+    "secondaryMeshCount": 22
+  },
+  "concentration": {
+    "primary": [
+      "Long head of biceps brachii",
+      "Short head of biceps brachii"
+    ],
+    "secondary": [
+      "Brachialis muscle",
+      "Brachioradialis muscle",
+      "Coracobrachialis muscle",
+      "Flexor carpi radialis",
+      "Humeral head of flexor carpi ulnaris",
+      "Supinator",
+      "Ulnar head of flexor carpi ulnaris"
+    ],
+    "primaryMeshCount": 4,
+    "secondaryMeshCount": 14
+  },
+  "seatedhammer": {
+    "primary": [
+      "Brachialis muscle",
+      "Brachioradialis muscle",
+      "Coracobrachialis muscle"
+    ],
+    "secondary": [
+      "Extensor carpi radialis brevis",
+      "Extensor carpi radialis longus",
+      "Flexor carpi radialis",
+      "Humeral head of extensor carpi ulnaris",
+      "Humeral head of flexor carpi ulnaris",
+      "Long head of biceps brachii",
+      "Short head of biceps brachii",
+      "Ulnar head of extensor carpi ulnaris",
+      "Ulnar head of flexor carpi ulnaris"
+    ],
+    "primaryMeshCount": 6,
+    "secondaryMeshCount": 18
+  },
+  "crosshammer": {
+    "primary": [
+      "Brachialis muscle",
+      "Brachioradialis muscle",
+      "Coracobrachialis muscle"
+    ],
+    "secondary": [
+      "Extensor carpi radialis brevis",
+      "Extensor carpi radialis longus",
+      "Flexor carpi radialis",
+      "Humeral head of extensor carpi ulnaris",
+      "Humeral head of flexor carpi ulnaris",
+      "Long head of biceps brachii",
+      "Short head of biceps brachii",
+      "Ulnar head of extensor carpi ulnaris",
+      "Ulnar head of flexor carpi ulnaris"
+    ],
+    "primaryMeshCount": 6,
+    "secondaryMeshCount": 18
+  },
+  "shrug": {
+    "primary": [
+      "Descending part of trapezius muscle",
+      "Levator scapulae"
+    ],
+    "secondary": [
+      "Flexor carpi radialis",
+      "Flexor digitorum longus",
+      "Flexor digitorum profundus",
+      "Humeral head of flexor carpi ulnaris",
+      "Humero-ulnar head of flexor digitorum superficialis",
+      "Radial head of flexor digitorum superficialis",
+      "Ulnar head of flexor carpi ulnaris"
+    ],
+    "primaryMeshCount": 4,
+    "secondaryMeshCount": 14
+  },
+  "counterpush": {
+    "primary": [
+      "Abdominal part of pectoralis major muscle",
+      "Clavicular head of pectoralis major muscle",
+      "Lateral head of triceps brachii",
+      "Long head of triceps brachii",
+      "Medial head of triceps brachii",
+      "Sternocostal head of pectoralis major muscle"
+    ],
+    "secondary": [
+      "Ascending part of trapezius muscle",
+      "Clavicular part of deltoid muscle",
+      "Descending part of trapezius muscle",
+      "Rectus abdominis muscle",
+      "Serratus anterior muscle",
+      "Transverse part of trapezius muscle"
+    ],
+    "primaryMeshCount": 12,
+    "secondaryMeshCount": 12
+  },
+  "walking": {
+    "primary": [
+      "Gluteus maximus muscle",
+      "Lateral head of gastrocnemius",
+      "Medial head of gastrocnemius",
+      "Rectus femoris muscle",
+      "Soleus muscle",
+      "Vastus intermedius muscle",
+      "Vastus lateralis muscle",
+      "Vastus medialis muscle"
+    ],
+    "secondary": [
+      "External abdominal oblique muscle",
+      "Gluteus medius muscle",
+      "Internal abdominal oblique muscle",
+      "Long head of biceps femoris",
+      "Rectus abdominis muscle",
+      "Semimembranosus muscle",
+      "Semitendinosus muscle",
+      "Short head of biceps femoris",
+      "Tibialis anterior muscle"
+    ],
+    "primaryMeshCount": 16,
+    "secondaryMeshCount": 18
+  },
+  "curl": {
+    "primary": [
+      "Long head of biceps brachii",
+      "Short head of biceps brachii"
+    ],
+    "secondary": [
+      "Brachialis muscle",
+      "Brachioradialis muscle",
+      "Coracobrachialis muscle",
+      "Flexor carpi radialis",
+      "Humeral head of flexor carpi ulnaris",
+      "Supinator",
+      "Ulnar head of flexor carpi ulnaris"
+    ],
+    "primaryMeshCount": 4,
+    "secondaryMeshCount": 14
+  },
+  "hammer": {
+    "primary": [
+      "Brachialis muscle",
+      "Brachioradialis muscle",
+      "Coracobrachialis muscle"
+    ],
+    "secondary": [
+      "Extensor carpi radialis brevis",
+      "Extensor carpi radialis longus",
+      "Flexor carpi radialis",
+      "Humeral head of extensor carpi ulnaris",
+      "Humeral head of flexor carpi ulnaris",
+      "Long head of biceps brachii",
+      "Short head of biceps brachii",
+      "Ulnar head of extensor carpi ulnaris",
+      "Ulnar head of flexor carpi ulnaris"
+    ],
+    "primaryMeshCount": 6,
+    "secondaryMeshCount": 18
+  },
+  "triceps": {
+    "primary": [
+      "Lateral head of triceps brachii",
+      "Long head of triceps brachii",
+      "Medial head of triceps brachii"
+    ],
+    "secondary": [
+      "Anconeus muscle"
+    ],
+    "primaryMeshCount": 6,
+    "secondaryMeshCount": 2
+  },
+  "wristcurl": {
+    "primary": [
+      "Flexor carpi radialis",
+      "Humeral head of flexor carpi ulnaris",
+      "Palmaris longus muscle",
+      "Ulnar head of flexor carpi ulnaris"
+    ],
+    "secondary": [
+      "Flexor digitorum longus",
+      "Flexor digitorum profundus",
+      "Humero-ulnar head of flexor digitorum superficialis",
+      "Radial head of flexor digitorum superficialis"
+    ],
+    "primaryMeshCount": 8,
+    "secondaryMeshCount": 8
+  },
+  "reversewrist": {
+    "primary": [
+      "Extensor carpi radialis brevis",
+      "Extensor carpi radialis longus",
+      "Humeral head of extensor carpi ulnaris",
+      "Ulnar head of extensor carpi ulnaris"
+    ],
+    "secondary": [
+      "Extensor digitorum",
+      "Extensor digitorum longus",
+      "Tendon of extensor digitorum longus"
+    ],
+    "primaryMeshCount": 8,
+    "secondaryMeshCount": 6
+  },
+  "grip": {
+    "primary": [
+      "Deep head of flexor pollicis brevis",
+      "Flexor digitorum longus",
+      "Flexor digitorum profundus",
+      "Flexor pollicis longus",
+      "Humero-ulnar head of flexor digitorum superficialis",
+      "Radial head of flexor digitorum superficialis",
+      "Superficial head of flexor pollicis brevis"
+    ],
+    "secondary": [
+      "Extensor carpi radialis brevis",
+      "Extensor carpi radialis longus",
+      "Flexor carpi radialis",
+      "Humeral head of extensor carpi ulnaris",
+      "Humeral head of flexor carpi ulnaris",
+      "Ulnar head of extensor carpi ulnaris",
+      "Ulnar head of flexor carpi ulnaris"
+    ],
+    "primaryMeshCount": 14,
+    "secondaryMeshCount": 14
+  },
+  "pushup": {
+    "primary": [
+      "Abdominal part of pectoralis major muscle",
+      "Clavicular head of pectoralis major muscle",
+      "Lateral head of triceps brachii",
+      "Long head of triceps brachii",
+      "Medial head of triceps brachii",
+      "Sternocostal head of pectoralis major muscle"
+    ],
+    "secondary": [
+      "Ascending part of trapezius muscle",
+      "Clavicular part of deltoid muscle",
+      "Descending part of trapezius muscle",
+      "External abdominal oblique muscle",
+      "Internal abdominal oblique muscle",
+      "Rectus abdominis muscle",
+      "Serratus anterior muscle",
+      "Transverse part of trapezius muscle"
+    ],
+    "primaryMeshCount": 12,
+    "secondaryMeshCount": 16
+  },
+  "bench": {
+    "primary": [
+      "Abdominal part of pectoralis major muscle",
+      "Clavicular head of pectoralis major muscle",
+      "Lateral head of triceps brachii",
+      "Long head of triceps brachii",
+      "Medial head of triceps brachii",
+      "Sternocostal head of pectoralis major muscle"
+    ],
+    "secondary": [
+      "Clavicular part of deltoid muscle"
+    ],
+    "primaryMeshCount": 12,
+    "secondaryMeshCount": 2
+  },
+  "row": {
+    "primary": [
+      "Latissimus dorsi muscle",
+      "Rhomboid major muscle",
+      "Rhomboid minor muscle"
+    ],
+    "secondary": [
+      "Brachialis muscle",
+      "Coracobrachialis muscle",
+      "Flexor digitorum longus",
+      "Flexor digitorum profundus",
+      "Humero-ulnar head of flexor digitorum superficialis",
+      "Long head of biceps brachii",
+      "Radial head of flexor digitorum superficialis",
+      "Scapular spinal part of deltoid muscle",
+      "Short head of biceps brachii"
+    ],
+    "primaryMeshCount": 6,
+    "secondaryMeshCount": 18
+  },
+  "press": {
+    "primary": [
+      "Acromial part of deltoid muscle",
+      "Clavicular part of deltoid muscle",
+      "Lateral head of triceps brachii",
+      "Long head of triceps brachii",
+      "Medial head of triceps brachii",
+      "Scapular spinal part of deltoid muscle"
+    ],
+    "secondary": [
+      "Descending part of trapezius muscle",
+      "Serratus anterior muscle"
+    ],
+    "primaryMeshCount": 12,
+    "secondaryMeshCount": 4
+  },
+  "squat": {
+    "primary": [
+      "Gluteus maximus muscle",
+      "Rectus femoris muscle",
+      "Vastus intermedius muscle",
+      "Vastus lateralis muscle",
+      "Vastus medialis muscle"
+    ],
+    "secondary": [
+      "Adductor magnus",
+      "Iliocostalis colli muscle",
+      "Iliocostalis lumborum muscle",
+      "Iliocostalis thoracis muscle",
+      "Longissimus capitis muscle",
+      "Longissimus colli muscle",
+      "Longissimus thoracis muscle"
+    ],
+    "primaryMeshCount": 10,
+    "secondaryMeshCount": 14
+  },
+  "lunge": {
+    "primary": [
+      "Gluteus maximus muscle",
+      "Rectus femoris muscle",
+      "Vastus intermedius muscle",
+      "Vastus lateralis muscle",
+      "Vastus medialis muscle"
+    ],
+    "secondary": [
+      "Adductor magnus",
+      "Gluteus medius muscle",
+      "Lateral head of gastrocnemius",
+      "Medial head of gastrocnemius"
+    ],
+    "primaryMeshCount": 10,
+    "secondaryMeshCount": 8
+  },
+  "calf": {
+    "primary": [
+      "Lateral head of gastrocnemius",
+      "Medial head of gastrocnemius",
+      "Soleus muscle"
+    ],
+    "secondary": [],
+    "primaryMeshCount": 6,
+    "secondaryMeshCount": 0
+  },
+  "plank": {
+    "primary": [
+      "External abdominal oblique muscle",
+      "Internal abdominal oblique muscle",
+      "Rectus abdominis muscle",
+      "Transversus abdominis muscle"
+    ],
+    "secondary": [
+      "Acromial part of deltoid muscle",
+      "Clavicular part of deltoid muscle",
+      "Gluteus maximus muscle",
+      "Scapular spinal part of deltoid muscle"
+    ],
+    "primaryMeshCount": 8,
+    "secondaryMeshCount": 8
+  },
+  "pulldown": {
+    "primary": [
+      "Latissimus dorsi muscle",
+      "Teres major muscle"
+    ],
+    "secondary": [
+      "Brachialis muscle",
+      "Brachioradialis muscle",
+      "Coracobrachialis muscle",
+      "Long head of biceps brachii",
+      "Short head of biceps brachii"
+    ],
+    "primaryMeshCount": 4,
+    "secondaryMeshCount": 10
+  },
+  "pullup": {
+    "primary": [
+      "Latissimus dorsi muscle",
+      "Teres major muscle"
+    ],
+    "secondary": [
+      "Brachialis muscle",
+      "Brachioradialis muscle",
+      "Coracobrachialis muscle",
+      "Long head of biceps brachii",
+      "Short head of biceps brachii"
+    ],
+    "primaryMeshCount": 4,
+    "secondaryMeshCount": 10
+  },
+  "deadlift": {
+    "primary": [
+      "Gluteus maximus muscle",
+      "Iliocostalis colli muscle",
+      "Iliocostalis lumborum muscle",
+      "Iliocostalis thoracis muscle",
+      "Long head of biceps femoris",
+      "Longissimus capitis muscle",
+      "Longissimus colli muscle",
+      "Longissimus thoracis muscle",
+      "Semimembranosus muscle",
+      "Semitendinosus muscle",
+      "Short head of biceps femoris"
+    ],
+    "secondary": [
+      "Flexor digitorum longus",
+      "Flexor digitorum profundus",
+      "Humero-ulnar head of flexor digitorum superficialis",
+      "Radial head of flexor digitorum superficialis",
+      "Rectus femoris muscle",
+      "Vastus intermedius muscle",
+      "Vastus lateralis muscle",
+      "Vastus medialis muscle"
+    ],
+    "primaryMeshCount": 22,
+    "secondaryMeshCount": 16
+  },
+  "rdl": {
+    "primary": [
+      "Gluteus maximus muscle",
+      "Long head of biceps femoris",
+      "Semimembranosus muscle",
+      "Semitendinosus muscle",
+      "Short head of biceps femoris"
+    ],
+    "secondary": [
+      "Flexor digitorum longus",
+      "Flexor digitorum profundus",
+      "Humero-ulnar head of flexor digitorum superficialis",
+      "Iliocostalis colli muscle",
+      "Iliocostalis lumborum muscle",
+      "Iliocostalis thoracis muscle",
+      "Longissimus capitis muscle",
+      "Longissimus colli muscle",
+      "Longissimus thoracis muscle",
+      "Radial head of flexor digitorum superficialis"
+    ],
+    "primaryMeshCount": 10,
+    "secondaryMeshCount": 20
+  },
+  "hipthrust": {
+    "primary": [
+      "Gluteus maximus muscle"
+    ],
+    "secondary": [
+      "Long head of biceps femoris",
+      "Semimembranosus muscle",
+      "Semitendinosus muscle",
+      "Short head of biceps femoris"
+    ],
+    "primaryMeshCount": 2,
+    "secondaryMeshCount": 8
+  },
+  "legext": {
+    "primary": [
+      "Rectus femoris muscle",
+      "Vastus intermedius muscle",
+      "Vastus lateralis muscle",
+      "Vastus medialis muscle"
+    ],
+    "secondary": [],
+    "primaryMeshCount": 8,
+    "secondaryMeshCount": 0
+  },
+  "legcurl": {
+    "primary": [
+      "Long head of biceps femoris",
+      "Semimembranosus muscle",
+      "Semitendinosus muscle",
+      "Short head of biceps femoris"
+    ],
+    "secondary": [
+      "Lateral head of gastrocnemius",
+      "Medial head of gastrocnemius"
+    ],
+    "primaryMeshCount": 8,
+    "secondaryMeshCount": 4
+  },
+  "lateral": {
+    "primary": [
+      "Acromial part of deltoid muscle",
+      "Clavicular part of deltoid muscle",
+      "Scapular spinal part of deltoid muscle"
+    ],
+    "secondary": [
+      "Descending part of trapezius muscle",
+      "Supraspinatus muscle"
+    ],
+    "primaryMeshCount": 6,
+    "secondaryMeshCount": 4
+  },
+  "facepull": {
+    "primary": [
+      "Infraspinatus muscle",
+      "Rhomboid major muscle",
+      "Rhomboid minor muscle",
+      "Scapular spinal part of deltoid muscle",
+      "Teres minor muscle"
+    ],
+    "secondary": [
+      "Ascending part of trapezius muscle",
+      "Descending part of trapezius muscle",
+      "Long head of biceps brachii",
+      "Short head of biceps brachii",
+      "Transverse part of trapezius muscle"
+    ],
+    "primaryMeshCount": 10,
+    "secondaryMeshCount": 10
+  },
+  "dip": {
+    "primary": [
+      "Abdominal part of pectoralis major muscle",
+      "Clavicular head of pectoralis major muscle",
+      "Lateral head of triceps brachii",
+      "Long head of triceps brachii",
+      "Medial head of triceps brachii",
+      "Sternocostal head of pectoralis major muscle"
+    ],
+    "secondary": [
+      "Acromial part of deltoid muscle",
+      "Clavicular part of deltoid muscle",
+      "Scapular spinal part of deltoid muscle"
+    ],
+    "primaryMeshCount": 12,
+    "secondaryMeshCount": 6
+  },
+  "crunch": {
+    "primary": [
+      "Rectus abdominis muscle"
+    ],
+    "secondary": [
+      "External abdominal oblique muscle",
+      "Internal abdominal oblique muscle"
+    ],
+    "primaryMeshCount": 2,
+    "secondaryMeshCount": 4
+  },
+  "sideplank": {
+    "primary": [
+      "External abdominal oblique muscle",
+      "Internal abdominal oblique muscle",
+      "Quadratus lumborum muscle"
+    ],
+    "secondary": [
+      "Acromial part of deltoid muscle",
+      "Clavicular part of deltoid muscle",
+      "Gluteus medius muscle",
+      "Scapular spinal part of deltoid muscle"
+    ],
+    "primaryMeshCount": 6,
+    "secondaryMeshCount": 8
+  },
+  "reversefly": {
+    "primary": [
+      "Rhomboid major muscle",
+      "Rhomboid minor muscle",
+      "Scapular spinal part of deltoid muscle"
+    ],
+    "secondary": [
+      "Ascending part of trapezius muscle",
+      "Descending part of trapezius muscle",
+      "Infraspinatus muscle",
+      "Transverse part of trapezius muscle"
+    ],
+    "primaryMeshCount": 6,
+    "secondaryMeshCount": 8
+  }
+}

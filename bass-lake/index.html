@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Project Deepwater | Underwater exploration</title><meta name="theme-color" content="#173a3c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="./mobile-explorer.css">
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#173a3c;color:#e2efea;font:14px system-ui}canvas{display:block;width:100%;height:100%;touch-action:none}#status{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;pointer-events:none;text-shadow:0 1px 4px #000}button{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));right:16px;padding:12px;border:1px solid #b0cac5;border-radius:8px;background:#173a3c;color:white}#swim{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:max(18px,env(safe-area-inset-left));width:112px;height:112px;border-radius:50%;background:#163c3c88;border:1px solid #b0cac588;touch-action:none}#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;background:#b8d0c4aa;transform:translate(-50%,-50%);pointer-events:none}#depth{position:absolute;right:16px;bottom:max(76px,calc(env(safe-area-inset-bottom) + 60px));display:grid;gap:10px}#depth button{position:static;min-width:76px;touch-action:none}#hint{position:absolute;top:max(40px,calc(env(safe-area-inset-top) + 30px));left:12px;pointer-events:none;text-shadow:0 1px 4px #000;font-size:12px}</style></head>
+<body><canvas id="view" aria-label="Interactive freshwater habitat prototype"></canvas><div id="status" role="status">Initializing 3D engine…</div><div id="hint">Drag scene to look · joystick to swim</div><div id="swim" role="group" aria-label="Swimming joystick"><div id="knob"></div></div><div id="depth"><button id="up">Rise</button><button id="down">Dive</button></div><button id="reset">Reset view</button>
+<script type="importmap">{"imports":{"three":"/bass-lake/vendor/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+const status=document.getElementById('status'),canvas=document.getElementById('view');
+const mobileMode=new URLSearchParams(location.search).get('mobile')==='1';
+let phonePaused=false,phoneDirty=true,phoneQuality='balanced',phoneUI=null;
+if(mobileMode)document.body.classList.add('mobile-explorer');
+try{
+async function loadLakeEngine(importModule,show){
+ const sources=['./vendor/three.module.js','https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js','https://unpkg.com/three@0.160.0/build/three.module.js'];
+ const failures=[];
+ for(let i=0;i<sources.length;i++){
+  show('Loading 3D engine · source '+(i+1)+'/'+sources.length);
+  let timer;
+  try{
+   const module=await Promise.race([importModule(sources[i]),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),7000)})]);
+   if(String(module.REVISION)!=='160'||typeof module.WebGLRenderer!=='function')throw Error('unexpected engine version');
+   return module;
+  }catch(e){failures.push(String(e.message||e));}
+  finally{clearTimeout(timer)}
+ }
+ console.warn('Bass Laboratory engine sources failed',failures);
+ throw Error('3D engine unavailable. Check connection and reload.');
+}
+const T=await loadLakeEngine(url=>import(url),message=>{status.textContent=message});
+const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+let shaderFailure=false;
+// Three r160 exposes a shader-error callback; stop rather than silently reporting FPS on a broken scene.
+renderer.debug.checkShaderErrors=true;
+renderer.debug.onShaderError=(gl,program,vs,fs)=>{shaderFailure=true;console.error('Bass Laboratory shader error',gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs));status.textContent='Graphics shader failed. Reload to retry.';};
+const mobileModule=mobileMode?await import('./mobile-explorer.mjs'):null;
+const maxDpr=Math.min(devicePixelRatio||1,1.65);let renderDpr=mobileMode?mobileModule.phoneScale(phoneQuality,Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),maxDpr,1):Math.min(maxDpr,1.15);renderer.shadowMap.enabled=false;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.32;
+const scene=new T.Scene();scene.background=new T.Color(0x264d4a);// Water extinction and in-scattering are evaluated once in the material shaders.
+const camera=new T.PerspectiveCamera(60,1,.1,100);
+scene.add(new T.HemisphereLight(0xd0d8ce,0x403b34,.85));
+const sun=new T.DirectionalLight(0xffefd1,2.05);sun.position.set(-11,22,2);sun.target.position.set(0,0,-14);sun.castShadow=false;
+sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-32,right:32,top:31,bottom:-31,near:.5,far:75});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.045;sun.shadow.bias=-.00015;scene.add(sun,sun.target);renderer.shadowMap.needsUpdate=true;
+
+const lakeSelection=new URLSearchParams(location.search).get('lake');
+const reservoirModule=lakeSelection?await import('./reservoir-profiles.mjs'):null;
+const reservoirProfile=lakeSelection?reservoirModule.getReservoir(lakeSelection):null;
+if(reservoirProfile)window.getReservoirProfile=()=>reservoirModule.reservoirReview(reservoirProfile);
+let seed=8271;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+function height(x,z){return .30*Math.sin(x*.20+z*.13)+.21*Math.cos(z*.29-x*.14)+.055*Math.sin(x*.84+z*.61)+.04*Math.cos(x*1.23-z*.45)+.65/(1+Math.exp(-(x-8)*.32))-.82/(1+Math.exp((z+14)*.25))+(reservoirProfile?reservoirModule.localTerrainOffset(reservoirProfile,x,z):0)}
+const gridSize=100,gridSegments=144,gridStep=gridSize/gridSegments;
+const g=new T.PlaneGeometry(gridSize,gridSize,gridSegments,gridSegments);g.rotateX(-Math.PI/2);
+const p=g.attributes.position,colors=[],c=new T.Color(),a=new T.Color(0x81735b),b=new T.Color(0x45483c);
+for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,height(x,z));const slope=Math.hypot(height(x+.35,z)-height(x-.35,z),height(x,z+.35)-height(x,z-.35))/.7;const basin=.5+.5*Math.sin(x*.19+Math.sin(z*.17)*1.2);const deposits=T.MathUtils.clamp(.12+.30*basin+.24*(1-Math.min(1,slope))+.11*rand(),0,1);c.copy(a).lerp(b,deposits);colors.push(c.r,c.g,c.b)}
+g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+// Interpolate the actual rendered terrain triangles, not the analytical height.
+function surfaceHeight(x,z){const u=T.MathUtils.clamp((x+gridSize/2)/gridStep,0,gridSegments),v=T.MathUtils.clamp((z+gridSize/2)/gridStep,0,gridSegments);const i=Math.min(gridSegments-1,Math.floor(u)),j=Math.min(gridSegments-1,Math.floor(v)),a=u-i,b=v-j;const k=j*(gridSegments+1)+i;const h00=p.getY(k),h10=p.getY(k+1),h01=p.getY(k+gridSegments+1),h11=p.getY(k+gridSegments+2);return a+b<=1?h00+a*(h10-h00)+b*(h01-h00):h11+(1-a)*(h01-h11)+(1-b)*(h10-h11);}
+const texCanvas=document.createElement('canvas');texCanvas.width=texCanvas.height=512;const ctx=texCanvas.getContext('2d');ctx.fillStyle='#aaa79c';ctx.fillRect(0,0,512,512);
+for(let i=0;i<34000;i++){const v=Math.floor(65+rand()*150);ctx.fillStyle='rgb('+v+','+v+','+v+')';ctx.globalAlpha=.15+rand()*.5;const s=.5+rand()*3;ctx.fillRect(rand()*512,rand()*512,s,s)}
+ctx.globalAlpha=1;const tex=new T.CanvasTexture(texCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(32,32);tex.colorSpace=T.SRGBColorSpace;
+// Multiscale silt with coarse gravel and fine mineral grains, generated locally.
+const seedBeforeSilt=seed;
+for(let i=0;i<2300;i++){const x=rand()*512,y=rand()*512,rx=.7+rand()*4,ry=.4+rand()*2.5;ctx.globalAlpha=.16+rand()*.27;ctx.fillStyle=['#736e63','#bbb6aa','#8b8374','#d0c9b8'][i%4];ctx.beginPath();ctx.ellipse(x,y,rx,ry,rand()*6.28,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;seed=seedBeforeSilt;tex.needsUpdate=true;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+const floor=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,map:tex,bumpMap:tex,bumpScale:.014,roughness:.95}));floor.material.userData.habitat='sediment';floor.receiveShadow=true;scene.add(floor);
+// Spatial grid for large rocks and solid branches. Small gravel and plant leaves are not solid.
+function makeLakeCollision(cellSize=3,padding=.20){
+ const cells=new Map(),index=n=>Math.floor(n/cellSize),key=(x,z)=>x+':'+z;
+ function register(minX,maxX,minZ,maxZ,contains){
+  for(let x=index(minX-padding);x<=index(maxX+padding);x++)
+   for(let z=index(minZ-padding);z<=index(maxZ+padding);z++){
+    const k=key(x,z);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(contains);
+   }
+ }
+ function capsule(a,b,r){
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,den=dx*dx+dy*dy+dz*dz,rp=r+padding;
+  register(Math.min(a.x,b.x)-r,Math.max(a.x,b.x)+r,Math.min(a.z,b.z)-r,Math.max(a.z,b.z)+r,(x,y,z)=>{
+   const t=den?Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy+(z-a.z)*dz)/den)):0;
+   return (x-a.x-t*dx)**2+(y-a.y-t*dy)**2+(z-a.z-t*dz)**2<rp*rp;
+  });
+ }
+ function ellipsoid(center,extent,inverseRotate){
+  const bound=Math.hypot(extent.x,extent.y,extent.z);
+  register(center.x-bound,center.x+bound,center.z-bound,center.z+bound,(x,y,z)=>{
+   const q=inverseRotate(x-center.x,y-center.y,z-center.z);
+   return (q.x/(extent.x+padding))**2+(q.y/(extent.y+padding))**2+(q.z/(extent.z+padding))**2<1;
+  });
+ }
+ function blocked(x,y,z){const bucket=cells.get(key(index(x),index(z)));return !!bucket&&bucket.some(test=>test(x,y,z))}
+ return {capsule,ellipsoid,blocked};
+}
+const habitatCollision=makeLakeCollision();
+// Preserve the existing exposed pebble foundation; restored timber is built below.
+const dummy=new T.Object3D();
+// Rounded water-worn gravel; retain smooth sphere normals after modest deformation.
+const pebbleGeo=new T.SphereGeometry(1,10,6);
+const pp=pebbleGeo.attributes.position, pebbleColors=[];
+for(let i=0;i<pp.count;i++){
+ const x=pp.getX(i),y=pp.getY(i),z=pp.getZ(i);
+ const f=1+.065*Math.sin(x*4.3+z*2.1)*Math.cos(y*3.2)+.035*Math.sin(z*5-y*3);
+ pp.setXYZ(i,x*f,y*f,z*f);
+ // Approximate underside occlusion, not a physical cast shadow.
+ const shade=T.MathUtils.lerp(.60,1,T.MathUtils.smoothstep(y,-.7,.65));
+ pebbleColors.push(shade,shade,shade);
+}
+pebbleGeo.setAttribute('color',new T.Float32BufferAttribute(pebbleColors,3));
+pebbleGeo.computeBoundingSphere();
+const pebbleMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.96});
+pebbleMat.userData.habitat='pebble';
+// Spatially bounded batches allow the renderer to skip offscreen gravel without changing the seeded placement.
+const pebbleCount=1200,pebbleTiles=new Map(),pebbleTileSize=8;
+let placed=0;
+for(let attempt=0;placed<pebbleCount&&attempt<20000;attempt++){
+ const x=(rand()-.5)*46,z=-12+(rand()-.5)*55;
+ // Match the photo-gravel mask: exposed stones concentrate in the same deposits.
+ const patch=gravelDeposit(x,z);
+ if(rand()>.035+.86*patch)continue;
+ const s=.006+Math.pow(rand(),2)*.029;
+ dummy.position.set(x,surfaceHeight(x,z)-s*.03,z);
+ dummy.rotation.set(rand()*.65,rand()*6.283,rand()*.45);
+ dummy.scale.set(s*(.8+rand()*.7),s*(.38+rand()*.35),s*(.65+rand()*.6));
+ dummy.updateMatrix();
+ c.setHSL(.055+rand()*.07,.12+rand()*.18,.065+rand()*.13);
+ const tileKey=Math.floor(x/pebbleTileSize)+','+Math.floor(z/pebbleTileSize);
+ if(!pebbleTiles.has(tileKey))pebbleTiles.set(tileKey,[]);
+ pebbleTiles.get(tileKey).push({matrix:dummy.matrix.clone(),color:c.clone()});placed++;
+}
+for(const entries of pebbleTiles.values()){
+ const batch=new T.InstancedMesh(pebbleGeo,pebbleMat,entries.length);
+ entries.forEach((p,i)=>{batch.setMatrixAt(i,p.matrix);batch.setColorAt(i,p.color)});
+ batch.instanceMatrix.needsUpdate=true;batch.instanceColor.needsUpdate=true;
+ batch.receiveShadow=true;batch.computeBoundingSphere();scene.add(batch);
+}
+const sedimentDetail={value:tex},sedimentPhotoMix={value:0},gravelPhotoReady={value:0},sandNormal={value:tex},sandNormalReady={value:0};
+
+/* Phase 4: approximate freshwater optics, in scene units treated as meters. */
+const waterTime={value:0},waterSurface={value:8},waterColor={value:new T.Color(0x45645b)};
+scene.background.copy(waterColor.value);
+const waterSun={value:sun.position.clone().sub(sun.target.position).normalize()};
+const enhancedLighting=new URLSearchParams(location.search).get('lightingRestoration')!=='off';
+const heroVisual=new URLSearchParams(location.search).get('heroVisual')!=='off';
+const realism=heroVisual&&new URLSearchParams(location.search).get('realism')==='1';
+const cinematic=realism&&new URLSearchParams(location.search).get('cinematic')==='1';
+if(heroVisual){waterColor.value.set(cinematic?0x3b604b:realism?0x355746:0x385d43);scene.background.copy(waterColor.value);renderer.toneMappingExposure=cinematic?1.38:realism?1.27:1.48;}
+if(reservoirProfile){waterColor.value.set(reservoirProfile.shape.water);scene.background.copy(waterColor.value);}
+const timberShadowSegments=[];
+if(enhancedLighting){scene.children.find(o=>o.isHemisphereLight) .intensity=cinematic?.55:.70;sun.intensity=cinematic?3.35:realism?2.75:heroVisual?3.10:2.45;}
+// Shared freshwater transport: approximate two-segment single scattering,
+// directional wave focusing and wavelength-dependent attenuation. No extra render pass.
+// The beams are analytic, not shadow-mapped volumetric occlusion.
+const lakeOptics=`
+uniform float waterTime;
+uniform float waterSurface;
+uniform vec3 waterColor;
+uniform vec3 waterSun;
+vec2 lakeProjectedUV(vec3 p){
+ float depth=max(0.0,waterSurface-p.y);
+ return p.xz+waterSun.xz*depth/max(.2,waterSun.y);
+}
+float lakeBroad(vec2 uv){
+ float t=waterTime*.43;
+ return smoothstep(.22,.91,.5+.5*sin(dot(uv,vec2(.28,-.18))+sin(uv.x*.21+t*.35)));
+}
+float lakeFocus(vec3 p){
+ vec2 uv=lakeProjectedUV(p);
+ float t=waterTime*.43;
+ float a=sin(dot(uv,vec2(1.12,.42))+sin(uv.y*.73+t)*.72+t);
+ float b=sin(dot(uv,vec2(-.39,1.64))+sin(uv.x*.81-t)*.54-t*.73);
+ float fine=pow(clamp(1.0-abs(a+b)*.78,0.0,1.0),5.0);
+ return (.35+.65*lakeBroad(uv))*(.18+.82*fine);
+}
+vec3 lakeScatterSource(vec3 p,float forwardPhase){
+ float sunFade=exp(-max(0.0,waterSurface-p.y)*.19);
+ float beam=lakeBroad(lakeProjectedUV(p));
+ ${enhancedLighting?'vec2 u=lakeProjectedUV(p); float shaft=smoothstep(.34,.84,.5+.5*sin(dot(u,vec2(.78,-.34))+sin(u.y*.31+waterTime*.12)*.8)); beam=mix(beam,beam*shaft,.62);':''}
+ return waterColor*(${enhancedLighting?'.76+.25*sunFade':'.82+.22*sunFade'})+vec3(.13,.20,.13)*beam*sunFade*forwardPhase*${enhancedLighting?'1.12':'.45'};
+}
+// Direction-dependent water radiance shared by the backdrop and distant objects.
+vec3 lakeBackdrop(vec3 ray){
+ float elevation=smoothstep(-.34,.68,ray.y);
+ float toward=pow(max(0.0,dot(ray,waterSun)),3.0);
+ vec2 u=lakeProjectedUV(cameraPosition+ray*12.0);
+ float a=(u.x+u.y*.16+3.7+.26*sin(u.y*.37+waterTime*.11))/.95;
+ float b=(u.x-u.y*.09+1.0+.22*sin(u.y*.37+waterTime*.11))/.68;
+ float shafts=clamp(exp(-a*a)+.72*exp(-b*b),0.0,1.0);
+ return waterColor*(.62+.75*elevation)+vec3(.17,.23,.115)*(.18+.82*elevation)*(.32+.68*toward)*shafts;
+}
+vec3 lakeTransport(vec3 radiance,vec3 world){
+ vec3 delta=world-cameraPosition;
+ float distanceToPoint=length(delta);
+ vec3 ray=delta/max(distanceToPoint,.0001);
+ vec3 segmentT=exp(-distanceToPoint*.5*vec3(${cinematic?'.115,.063,.087':enhancedLighting?'.076,.041,.050':'.065,.035,.044'}));
+ float forwardPhase=${enhancedLighting?'.34+.66*pow(max(0.0,dot(ray,waterSun)),3.0)':'.22+.78*pow(max(0.0,dot(ray,waterSun)),4.0)'};
+ vec3 sourceNear=lakeScatterSource(cameraPosition+delta*.25,forwardPhase);
+ vec3 sourceFar=lakeScatterSource(cameraPosition+delta*.75,forwardPhase);
+ vec3 scatter=(vec3(1.0)-segmentT)*(sourceNear+segmentT*sourceFar);
+ ${heroVisual?`// Integrate three softly focused, slanted shafts along the actual view ray.
+ vec3 shafts=vec3(0.0);
+ for(int i=0;i<6;i++){
+  float t=(float(i)+.5)/6.0;
+  vec3 q=cameraPosition+delta*t;
+  vec2 uv=lakeProjectedUV(q);
+  float warp=.32*sin(uv.y*.37+waterTime*.11);
+  float xa=(uv.x+uv.y*.16+3.7+warp)/.78; float a=exp(-xa*xa);
+  float xb=(uv.x-uv.y*.09+1.0+warp)/.52; float b=exp(-xb*xb);
+  float xc=(uv.x+uv.y*.11-3.1+warp)/1.05; float c=exp(-xc*xc);
+  float focus=clamp(a+.66*b+.48*c,0.0,1.0);
+  float d=max(0.0,waterSurface-q.y);
+  shafts+=vec3(${cinematic?'.42,.54,.23':'.24,.33,.13'})*focus*exp(-d*.12)*exp(-distanceToPoint*t*.045)*(.5+.5*forwardPhase);
+ }
+ scatter+=shafts*min(distanceToPoint*${cinematic?'.045, .45':'.037, .32'});`:''}
+ vec3 transported=radiance*segmentT*segmentT+scatter;
+ ${cinematic?'transported=mix(transported,lakeBackdrop(ray),smoothstep(9.0,26.0,distanceToPoint));':realism?'// Match distant surfaces and backdrop in the same linear-light color space.\n transported=mix(transported,waterColor*.82,smoothstep(17.0,42.0,distanceToPoint));':''}
+ return transported;
+}
+`;
+// Bake seamless material variation once into a compact texture; sample rather than evaluate
+// four layers of 3D hash noise at every shaded pixel. No scene RNG changes.
+const patternSize=256,patternBytes=new Uint8Array(patternSize*patternSize*4);
+function patternHash(x,y,n,seed){let h=Math.imul((x%n+n)%n+seed,374761393)^Math.imul((y%n+n)%n+seed*3,668265263);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295}
+function tileNoise(u,v,n,seed){const px=u*n,py=v*n,x=Math.floor(px),y=Math.floor(py);let a=px-x,b=py-y;a=a*a*(3-2*a);b=b*b*(3-2*b);const top=T.MathUtils.lerp(patternHash(x,y,n,seed),patternHash(x+1,y,n,seed),a),bottom=T.MathUtils.lerp(patternHash(x,y+1,n,seed),patternHash(x+1,y+1,n,seed),a);return T.MathUtils.lerp(top,bottom,b)}
+for(let y=0;y<patternSize;y++)for(let x=0;x<patternSize;x++){const u=x/patternSize,v=y/patternSize,k=(y*patternSize+x)*4;patternBytes[k]=Math.round(255*(tileNoise(u,v,8,71)*.58+tileNoise(u,v,24,93)*.29+tileNoise(u,v,64,119)*.13));patternBytes[k+1]=Math.round(255*tileNoise(u,v,5,173));patternBytes[k+2]=0;patternBytes[k+3]=255}
+// Two nonparallel, differently scaled noise fields break visible repeating deposit grids.
+// The CPU placement mask uses the same texture sampling coordinates as the shader.
+function gravelDeposit(x,z){
+ const a=tileNoise(x*.085,z*.085,5,173);
+ const b=tileNoise((x*.8-z*.6)*.037+.31,(x*.6+z*.8)*.037+.17,5,173);
+ return T.MathUtils.smoothstep(.64*a+.36*b,.36,.64);
+}
+const habitatPattern=new T.DataTexture(patternBytes,patternSize,patternSize,T.RGBAFormat);habitatPattern.wrapS=habitatPattern.wrapT=T.RepeatWrapping;habitatPattern.magFilter=T.LinearFilter;habitatPattern.minFilter=T.LinearMipmapLinearFilter;habitatPattern.generateMipmaps=true;habitatPattern.needsUpdate=true;
+const {buildMicroHabitat,layoutMicroHabitat}=await import('./micro-habitat.mjs');
+const habitatEnabled=new URLSearchParams(location.search).get('habitat')!=='off';
+const baselineLayout=habitatEnabled?layoutMicroHabitat(surfaceHeight,gravelDeposit):{rocks:[],grass:[],twigs:[],leaves:[]};
+const timberEnabled=habitatEnabled&&new URLSearchParams(location.search).get('timber')!=='off';
+const timberCounts=timberEnabled?(await import('./restored-timber.mjs')).restoreTimber(T,scene,surfaceHeight,habitatCollision,renderer,enhancedLighting?timberShadowSegments:null):{standingTrees:0,fallenLogs:0,brushPiles:0,segments:0,collisionSegments:0,batches:0,collisionProbe:false};
+const denseRestoration=habitatEnabled&&new URLSearchParams(location.search).get('grassRestoration')!=='off';
+const augmented=denseRestoration?(await import('./grass-restoration.mjs')).augmentGrass(baselineLayout,surfaceHeight,gravelDeposit,habitatCollision.blocked):{...baselineLayout,restorationCount:0};
+const {restorationCount,...contactLayout}=augmented;
+const heroReport=heroVisual&&habitatEnabled&&timberEnabled?(await import('./hero-habitat.mjs')).addHeroHabitat(T,scene,surfaceHeight,habitatCollision,enhancedLighting?timberShadowSegments:null):{paths:0,casters:0,cobbles:0,triangles:0,vertices:0};
+// Grow an irregular foreground canopy while keeping every original rooted clump.
+const coverUpgrade=heroVisual&&denseRestoration?(await import('./grass-restoration.mjs')).addLakeCover(contactLayout,surfaceHeight,gravelDeposit,habitatCollision.blocked):{...contactLayout,extraCoverCount:0,coverBedCount:0};
+contactLayout.grass=coverUpgrade.grass;
+window.getLakeHabitatUpgrade=()=>({extraCoverCount:coverUpgrade.extraCoverCount,coverBedCount:coverUpgrade.coverBedCount,totalPlants:contactLayout.grass.length,tallCoverCount:contactLayout.grass.filter(p=>p.tallCover).length,additionalSolidCover:heroReport.additionalCover??0});
+if(heroVisual)contactLayout.grass=contactLayout.grass.map(p=>p.restoration&&!p.tallCover&&p.z> -11?{...p,height:p.height*(1.16+.42*(.5+.5*Math.sin(p.x*2.1+p.z*1.7))),hero:true,realism}:p);
+const habitatCounts=buildMicroHabitat(T,scene,surfaceHeight,gravelDeposit,habitatEnabled,contactLayout);
+// Bake localized contact occlusion into a world-space texture once. It is not a cast shadow;
+// the lake's existing optics still control lighting and scattering after this local shading.
+function contactBytes(layout,N=1024){
+ const bytes=new Uint8Array(N*N*4);
+ for(let i=3;i<bytes.length;i+=4)bytes[i]=255;
+ const minX=-20,minZ=-40,spanX=40,spanZ=56;
+ function stamp(x,z,rx,rz,yaw,strength){
+  const radius=3*Math.max(rx,rz),c=Math.cos(yaw),s=Math.sin(yaw);
+  const ix0=Math.max(0,Math.floor((x-radius-minX)/spanX*N)),ix1=Math.min(N-1,Math.ceil((x+radius-minX)/spanX*N));
+  const iz0=Math.max(0,Math.floor((z-radius-minZ)/spanZ*N)),iz1=Math.min(N-1,Math.ceil((z+radius-minZ)/spanZ*N));
+  for(let j=iz0;j<=iz1;j++)for(let i=ix0;i<=ix1;i++){
+   const dx=minX+(i+.5)*spanX/N-x,dz=minZ+(j+.5)*spanZ/N-z;
+   const u=(dx*c+dz*s)/rx,v=(-dx*s+dz*c)/rz,q=u*u+v*v;
+   if(q>=9)continue;
+   const value=Math.round(255*strength*(Math.exp(-.5*q)-Math.exp(-4.5))/(1-Math.exp(-4.5)));
+   const k=(j*N+i)*4;bytes[k]=Math.max(bytes[k],value);
+  }
+ }
+ for(const p of layout.rocks)stamp(p.x,p.z,p.r*.72+.015,p.rz*.72+.015,p.yaw,.47);
+ for(const p of layout.grass)stamp(p.x,p.z,.043+p.height*.22,.043+p.height*.22,0,.30);
+ for(const p of layout.twigs)stamp((p.x+p.endX)*.5,(p.z+p.endZ)*.5,Math.hypot(p.endX-p.x,p.endZ-p.z)*.31,.016+p.r,Math.atan2(p.endZ-p.z,p.endX-p.x),.21);
+ // Small contact marks anchor decaying leaves without adding geometry or cast shadows.
+ for(const p of layout.leaves||[])stamp(p.x+Math.cos(p.yaw)*p.length*.5,p.z+Math.sin(p.yaw)*p.length*.5,p.length*.25,p.width*.32,p.yaw,.13);
+ return bytes;
+}
+const contactSize=habitatEnabled?1024:1;
+const contactData=contactBytes(contactLayout,contactSize);
+const shadowReport=enhancedLighting&&timberEnabled?(await import('./timber-shadows.mjs')).bakeTimberShadows(contactData,contactSize,timberShadowSegments,surfaceHeight,waterSun.value):{casters:0,stamps:0,peak:0};
+const contactTexture=new T.DataTexture(contactData,contactSize,contactSize,T.RGBAFormat);
+contactTexture.magFilter=T.LinearFilter;contactTexture.minFilter=T.LinearMipmapLinearFilter;contactTexture.generateMipmaps=true;contactTexture.needsUpdate=true;
+const enhancedTextures=habitatEnabled&&new URLSearchParams(location.search).get('textureRestoration')!=='off';
+const restoredWood=new Set();scene.traverse(o=>{if(o.name==='Restored submerged timber')restoredWood.add(o.material)});
+let particleReport={count:0,drawObjects:0,worldAnchored:false};
+if(cinematic){
+ const horizon=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+ uniforms:{waterColor,waterSun,waterTime,waterSurface,invProjection:{value:camera.projectionMatrixInverse},cameraWorld:{value:camera.matrixWorld}},
+ depthTest:false,depthWrite:false,
+ vertexShader:'uniform mat4 invProjection; uniform mat4 cameraWorld; varying vec3 waterRay; void main(){vec4 v=invProjection*vec4(position.xy,1.0,1.0);waterRay=mat3(cameraWorld)*(v.xyz/v.w);gl_Position=vec4(position.xy,.9999,1.0);}',
+ fragmentShader:'varying vec3 waterRay;\n'+lakeOptics+'\nvoid main(){gl_FragColor=vec4(lakeBackdrop(normalize(waterRay)),1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+ }));
+ horizon.frustumCulled=false;horizon.renderOrder=-10000;scene.add(horizon);
+ particleReport=(await import('./water-particles.mjs')).makeWaterParticles(T,scene,surfaceHeight,habitatCollision.blocked,waterTime,waterColor,waterSun,waterSurface);
+}else if(realism){
+ const horizon=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{waterColor},depthTest:false,depthWrite:false,vertexShader:'void main(){gl_Position=vec4(position.xy,.9999,1.0);}',fragmentShader:'uniform vec3 waterColor;\nvoid main(){gl_FragColor=vec4(waterColor*.82,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));horizon.frustumCulled=false;horizon.renderOrder=-10000;scene.add(horizon);
+}
+const opticalMaterials=new Set();scene.traverse(o=>{if(o.isMesh&&!o.material?.isShaderMaterial){for(const m of (Array.isArray(o.material)?o.material:[o.material]))opticalMaterials.add(m)}});
+for(const m of opticalMaterials){
+m.onBeforeCompile=shader=>{
+shader.uniforms.waterTime=waterTime;shader.uniforms.waterSurface=waterSurface;shader.uniforms.waterColor=waterColor;shader.uniforms.waterSun=waterSun;
+shader.vertexShader='varying vec3 lakeWorld; uniform float waterTime;\n'+shader.vertexShader;
+if(m.userData.habitat==='plant'){shader.vertexShader='attribute float plantFlex;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+float flex=plantFlex*plantFlex;
+// Shared slow current with a smaller leaf-tip ripple; roots remain immobile.
+float flow=sin(position.x*.65+position.z*.33+waterTime*.62);
+float ripple=sin(position.y*17.0+position.z*2.3-waterTime*1.25);
+transformed.x+=(.021*flow+.006*ripple*plantFlex)*flex;
+transformed.z+=(.013*sin(position.x*.44-position.z*.41+waterTime*.48)+.004*ripple)*flex;`);}
+shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
+vec4 lakeP=vec4(transformed,1.0);
+#ifdef USE_INSTANCING
+lakeP=instanceMatrix*lakeP;
+#endif
+lakeWorld=(modelMatrix*lakeP).xyz;`);
+shader.fragmentShader='varying vec3 lakeWorld;\n'+lakeOptics+shader.fragmentShader;
+shader.uniforms.habitatPattern={value:habitatPattern};
+if(enhancedLighting&&m.userData.habitat==='plant'){
+ shader.uniforms.habitatContact={value:contactTexture};
+ shader.fragmentShader='uniform sampler2D habitatContact;\n'+shader.fragmentShader;
+ shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`vec2 shadowUV=(lakeWorld.xz+vec2(20.0,40.0))/vec2(40.0,56.0);\n outgoingLight*=1.0-.58*texture2D(habitatContact,clamp(shadowUV,0.0,1.0)).g;\n#include <opaque_fragment>`);
+}
+shader.fragmentShader='uniform sampler2D habitatPattern;\n'+shader.fragmentShader;
+if(m.userData.habitat==='sediment'){
+ shader.uniforms.habitatContact={value:contactTexture};
+ shader.uniforms.sedimentDetail=sedimentDetail;shader.uniforms.sedimentPhotoMix=sedimentPhotoMix;shader.uniforms.gravelPhotoReady=gravelPhotoReady;shader.uniforms.sandNormal=sandNormal;shader.uniforms.sandNormalReady=sandNormalReady;
+ shader.fragmentShader='uniform sampler2D habitatContact; uniform sampler2D sedimentDetail; uniform float sedimentPhotoMix; uniform float gravelPhotoReady; uniform sampler2D sandNormal; uniform float sandNormalReady;\n'+shader.fragmentShader;
+ shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+ vec2 sandUV=vec2(lakeWorld.x,-lakeWorld.z)/2.0;
+ vec2 bedXZ=lakeWorld.xz;
+ vec2 depositTurn=vec2(.8*bedXZ.x-.6*bedXZ.y,.6*bedXZ.x+.8*bedXZ.y);
+ float depositA=texture2D(habitatPattern,bedXZ*.085).g;
+ float depositB=texture2D(habitatPattern,depositTurn*.037+vec2(.31,.17)).g;
+ float gravelPatch=smoothstep(.36,.64,.64*depositA+.36*depositB);
+ float sandWeight=sedimentPhotoMix*(1.0-gravelPatch);
+ vec3 sandColor=texture2D(sedimentDetail,sandUV).rgb;
+ diffuseColor.rgb=mix(diffuseColor.rgb,sandColor,sandWeight);
+ `);
+ shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#if defined( USE_NORMALMAP_TANGENTSPACE )
+ vec3 gravelN=texture2D(normalMap,vNormalMapUv).xyz*2.0-1.0;
+ vec3 sandN=texture2D(sandNormal,sandUV).xyz*2.0-1.0;
+ vec3 mapN=mix(gravelN,sandN,sandWeight*sandNormalReady);
+ mapN.xy*=normalScale;
+ normal=normalize(tbn*mapN);
+ #else
+ #include <normal_fragment_maps>
+ #endif`);
+}
+if(enhancedTextures&&m.userData.habitat==='plant'){
+ shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.72,.16);`);
+}
+if(m.userData.habitat==='plant'){
+ shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec2 leafMottle=texture2D(habitatPattern,lakeWorld.xz*9.0+lakeWorld.y*vec2(3.7,5.2)).rg;
+ diffuseColor.rgb*=mix(.82,1.12,leafMottle.r);
+ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.10,.91,.70),smoothstep(.61,.83,leafMottle.g)*.35);`);
+}
+if(m.userData.habitat==='rock'||m.userData.habitat==='wood'||m.userData.habitat==='sediment'){
+const kind=m.userData.habitat;
+shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',(kind==='sediment'?`vec3 sedimentUntinted=diffuseColor.rgb;\n#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,sedimentUntinted,.70*max(gravelPhotoReady,sandWeight));\n`:`#include <color_fragment>\n`)+`vec2 grainA=texture2D(habitatPattern,lakeWorld.xz*.29+lakeWorld.y*.12).rg;
+vec2 grainB=texture2D(habitatPattern,lakeWorld.xy*.29+lakeWorld.z*.09).rg;
+vec2 mineral=mix(grainA,grainB,.43);
+float mottle=mineral.r;
+float film=smoothstep(.49,.76,mineral.g);
+diffuseColor.rgb*=mix(.70,1.22,mottle);
+
+`+(kind!=='sediment'?`vec2 fineGrain=texture2D(habitatPattern,lakeWorld.xz*6.5+lakeWorld.y*vec2(3.1,4.7)).rg;\ndiffuseColor.rgb*=mix(.79,1.15,fineGrain.r);\nfloat smallFilm=smoothstep(.61,.86,fineGrain.g);\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.91,.62),smallFilm*.30);\n`:'')+(kind==='rock'?`float bedLayer=sin((lakeWorld.y+lakeWorld.x*.14+lakeWorld.z*.09)*19.0+mineral.r*4.0);\nfloat layerMask=smoothstep(.60,.94,bedLayer);\ndiffuseColor.rgb*=mix(1.0,.80,layerMask*.60);\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.81,.92,.73),film*.30);`:kind==='wood'?`diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.73,.88,.64),film*.48);`:`diffuseColor.rgb*=mix(.78,1.12,film);`));
+}
+// Additional low-frequency biological film and fine sediment grain, layered over original photo materials.
+if(enhancedTextures&&['wood','rock','sediment'].includes(m.userData.habitat)){
+ const kind=m.userData.habitat;
+ shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+ vec2 algaeA=texture2D(habitatPattern,lakeWorld.xz*.81+lakeWorld.y*vec2(.44,.63)).rg;
+ vec2 algaeB=texture2D(habitatPattern,lakeWorld.xy*3.1+lakeWorld.z*vec2(2.9,1.7)).rg;
+ float algaeMask=smoothstep(.50,.78,algaeA.g*.72+algaeB.r*.28);
+ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.71,1.09,.54),algaeMask*${kind==='sediment'?'.18':'.62'});
+ roughnessFactor=mix(roughnessFactor,.82,algaeMask*.24);
+ `);
+}
+// Subtle rock-only bump detail from the existing seamless mineral texture.
+// Derivatives are in view space; perturb the existing normal rather than replacing lighting.
+if(m.userData.habitat==='rock')shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ vec2 rockUV=lakeWorld.xz*5.7+lakeWorld.y*vec2(3.8,2.9);
+ float rockRelief=texture2D(habitatPattern,rockUV).r*.0025;
+ vec3 rockDx=dFdx(-vViewPosition),rockDy=dFdy(-vViewPosition);
+ vec3 rockR1=cross(rockDy,normal),rockR2=cross(normal,rockDx);
+ float rockDet=dot(rockDx,rockR1);
+ vec3 rockGrad=sign(rockDet)*(dFdx(rockRelief)*rockR1+dFdy(rockRelief)*rockR2);
+ if(abs(rockDet)>1e-9)normal=normalize(abs(rockDet)*normal-rockGrad);
+ `);
+if(m.userData.habitat==='sediment')shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`vec2 contactUV=(lakeWorld.xz+vec2(20.0,40.0))/vec2(40.0,56.0);\nfloat contact=texture2D(habitatContact,clamp(contactUV,0.0,1.0)).r;\noutgoingLight*=1.0-contact*.85;\n${enhancedLighting?'outgoingLight*=1.0-.82*texture2D(habitatContact,clamp(contactUV,0.0,1.0)).g;':''}\n#include <opaque_fragment>`);
+shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+float depth=max(0.0,waterSurface-lakeWorld.y);
+float caustic=lakeFocus(lakeWorld)*${enhancedLighting?'.70':'.48'}*exp(-depth*.24);
+vec3 spectral=exp(-depth*vec3(.080,.035,.047));
+outgoingLight*=spectral*(.96+caustic);
+outgoingLight=lakeTransport(outgoingLight,lakeWorld);
+#include <opaque_fragment>`);
+};m.customProgramCacheKey=()=> 'lake-optics-sediment-v7-'+(m.userData.habitat||'default')+'-'+enhancedTextures+'-'+enhancedLighting+'-'+heroVisual+'-'+realism+'-'+cinematic;m.needsUpdate=true;
+}
+// Poly Haven CC0: gravelly_sand is 2.5 m wide; damp_sand is 2 m wide.
+// Use small 1K diffuse/normal maps; keep the local procedural fallback if unavailable.
+const photoStates={gravel:'pending',sand:'pending'};
+const photoLoader=new T.TextureLoader();photoLoader.setCrossOrigin('anonymous');
+function photoURL(id,kind){return 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/'+id+'/'+id+'_'+kind+'_1k.jpg'}
+function tryPhoto(url){return new Promise(resolve=>{let settled=false;const timer=setTimeout(()=>{settled=true;resolve(null)},6500);photoLoader.load(url,t=>{if(settled){t.dispose();return}clearTimeout(timer);settled=true;resolve(t)},undefined,()=>{if(!settled){clearTimeout(timer);settled=true;resolve(null)}})})}
+async function photoMap(id,kind){return await tryPhoto('./assets/'+id+'_'+kind+'_1k.jpg')||await tryPhoto(photoURL(id,kind))}
+function configurePhoto(t,kind,repeat){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.colorSpace=kind==='diff'?T.SRGBColorSpace:T.NoColorSpace;t.needsUpdate=true;return t}
+async function loadSediment(){
+ const [gravel,normal,sand,sNormal]=await Promise.all([photoMap('gravelly_sand','diff'),photoMap('gravelly_sand','nor_gl'),photoMap('damp_sand','diff'),photoMap('damp_sand','nor_gl')]);
+ // Use matched diffuse/normal pairs; a failed map never silently reports a full material.
+ if(gravel&&normal){
+  floor.material.map=configurePhoto(gravel,'diff',40);
+  floor.material.normalMap=configurePhoto(normal,'nor_gl',40);
+  floor.material.normalScale.setScalar(.54);floor.material.bumpMap=null;gravelPhotoReady.value=1;
+  photoStates.gravel='photo';
+ }else{gravel?.dispose();normal?.dispose();photoStates.gravel='fallback';}
+ // The sand normal is blended in the same tangent frame as the gravel normal.
+ if(sand&&sNormal&&gravelPhotoReady.value){
+  sedimentDetail.value=configurePhoto(sand,'diff',1);sandNormal.value=configurePhoto(sNormal,'nor_gl',1);
+  sedimentPhotoMix.value=1;sandNormalReady.value=1;photoStates.sand='photo';
+ }else{sand?.dispose();sNormal?.dispose();photoStates.sand='fallback';}
+ floor.material.needsUpdate=true;
+}
+loadSediment().catch(()=>{photoStates.gravel=photoStates.sand='fallback'});
+const textureRestorationState={bark:enhancedTextures?'pending':'off',rock:enhancedTextures?'pending':'off'};
+async function restorePhotoMaterial(id,materials,key,repeat,strength){
+ const [diff,normal]=await Promise.all([photoMap(id,'diff'),photoMap(id,'nor_gl')]);
+ if(!diff||!normal||!materials.size){diff?.dispose();normal?.dispose();textureRestorationState[key]='fallback';return;}
+ configurePhoto(diff,'diff',repeat);configurePhoto(normal,'nor_gl',repeat);
+ for(const m of materials){m.map=diff;m.normalMap=normal;m.normalScale.setScalar(strength);m.bumpMap=null;m.needsUpdate=true;}
+ textureRestorationState[key]='photo';
+}
+if(enhancedTextures){
+ restorePhotoMaterial('bark_brown_02',restoredWood,'bark',1,.65).catch(()=>textureRestorationState.bark='fallback');
+ restorePhotoMaterial('rock_01',new Set([...opticalMaterials].filter(m=>m.userData.habitat==='rock')),'rock',1,.43).catch(()=>textureRestorationState.rock='fallback');
+}
+function photoSummary(){const values=Object.values(photoStates);return values.filter(x=>x==='photo').length+'/2 photo materials'+(values.includes('pending')?' loading':values.includes('fallback')||values.includes('partial')?' · fallback/partial':'')}
+const surfaceGeo=new T.PlaneGeometry(100,100,48,48);surfaceGeo.rotateX(Math.PI/2);
+// Analytic irregular wave field: several nonparallel wavelengths, view-dependent
+// underwater transmission and a distorted Snell window, without a second scene render.
+const surfaceMat=new T.ShaderMaterial({uniforms:{uTime:waterTime,waterTime,waterColor,waterSurface,waterSun},side:T.DoubleSide,transparent:false,
+vertexShader:`uniform float uTime; varying vec3 vP;
+void main(){vec3 p=position;
+p.y+=.082*sin(dot(p.xz,vec2(.73,.38))+uTime*.63)+.036*sin(dot(p.xz,vec2(-.54,1.37))-uTime*.91)+.018*cos(dot(p.xz,vec2(2.1,-.77))+uTime*1.34);
+vec4 world=modelMatrix*vec4(p,1.0);vP=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,
+fragmentShader:lakeOptics+`uniform float uTime; varying vec3 vP;
+void main(){
+vec2 p=vP.xz;
+float a=dot(p,vec2(.73,.38))+uTime*.63;
+float b=dot(p,vec2(-.54,1.37))-uTime*.91;
+float c=dot(p,vec2(2.1,-.77))+uTime*1.34;
+float d=dot(p,vec2(-1.19,-2.73))+uTime*1.63;
+vec2 slope=.082*cos(a)*vec2(.73,.38)+.036*cos(b)*vec2(-.54,1.37)-.018*sin(c)*vec2(2.1,-.77)+.009*cos(d)*vec2(-1.19,-2.73);
+vec3 normal=normalize(vec3(-slope.x,1.0,-slope.y));
+vec3 ray=normalize(vP-cameraPosition);
+float incidence=clamp(dot(ray,normal),0.0,1.0);
+float windowMask=smoothstep(.62,.73,incidence);
+vec3 transmitted=mix(vec3(.15,.25,.23),vec3(.49,.59,.52),pow(incidence,1.8));
+float glint=pow(max(0.0,dot(ray,waterSun)),28.0);
+transmitted+=vec3(.22,.21,.15)*glint*${enhancedLighting?'1.8':'1.0'};
+vec3 reflected=mix(waterColor,vec3(.045,.075,.063),.25+.13*sin(a+b));
+vec3 col=mix(reflected,transmitted,windowMask);
+col=lakeTransport(col,vP);
+gl_FragColor=vec4(col,1.0);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});
+const waterRoof=new T.Mesh(surfaceGeo,surfaceMat);waterRoof.position.y=waterSurface.value;scene.add(waterRoof);
+// Single draw call for suspended sediment; soft point sprites with distance attenuation.
+const nParticles=650,particlePos=new Float32Array(nParticles*3),particleBase=new Float32Array(nParticles*3);
+for(let i=0;i<nParticles;i++){const x=(rand()-.5)*42,z=(rand()-.5)*42-8,lo=surfaceHeight(x,z)+.15;particleBase.set([x,lo+rand()*Math.max(.2,7.6-lo),z],i*3)}
+particlePos.set(particleBase);const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(particlePos,3).setUsage(T.DynamicDrawUsage));
+const pm=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:waterTime},vertexShader:`uniform float uTime; varying float vAlpha; void main(){vec3 p=position; p.x+=.28*sin(uTime*.18+p.z);p.z+=.17*cos(uTime*.13+p.x);p.y+=.09*sin(uTime*.25+p.x+p.z);vec4 mv=modelViewMatrix*vec4(p,1.0);float d=max(1.0,-mv.z);gl_PointSize=clamp(10.0/d,1.0,3.5);vAlpha=.26*exp(-d*.07)*smoothstep(.5,2.0,d);gl_Position=projectionMatrix*mv;}`,fragmentShader:`varying float vAlpha;void main(){float a=1.0-smoothstep(.1,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(.68,.74,.60,a*vAlpha);}`});
+scene.add(new T.Points(pg,pm));
+// Existing terrain, vegetation and debris have fixed object transforms.
+// Water, plant and particle motion remains shader-driven. Future movable
+// objects retain Three.js default automatic matrix updates.
+scene.traverse(object=>{
+ if(object.isMesh||object.isPoints){
+  object.updateMatrix();
+  object.matrixAutoUpdate=false;
+ }
+});
+
+
+const {advanceSwimmer}=await import('./swim-physics.mjs');
+// Optional environmental inspection; model is not linked to a measured lake yet.
+const environmentMode=new URLSearchParams(location.search).get('environment')==='1';
+const environment=environmentMode?(await import('./lake-environment.mjs')).createLakeEnvironment({surfaceY:waterSurface.value}):null;
+function safeSpawn(){
+ const offsets=[0,1,-1,2,-2,3,-3,4,-4];
+ for(const y of [2.5,3.5,4.5,5.5,6.5])for(const x of offsets)for(const z of offsets){
+  const py=Math.max(y,surfaceHeight(x,5+z)+.65);
+  if(py<waterSurface.value-.6&&!habitatCollision.blocked(x,py,5+z))return [x,py,5+z];
+ }
+ return [0,waterSurface.value-.6,5];
+}
+let yaw=0,pitch=-.32;
+const spawn=safeSpawn();
+// Optional deterministic, read-only camera views for checking surface detail and repetition.
+const reviewMode=new URLSearchParams(location.search).get('review');
+// Frame a complete living clump rather than clipping it at the edge of the close-up.
+function plantReviewView(){
+ const target=contactLayout.grass.reduce((best,p)=>!best||Math.hypot(p.x+.42,p.z-4.30)<Math.hypot(best.x+.42,best.z-4.30)?p:best,null);
+ if(!target)return [0,5,.72,-.83,0];
+ const x=target.x+.12,z=target.z+.76,h=.65,eyeY=surfaceHeight(x,z)+h;
+ const dx=target.x-x,dz=target.z-z,dy=target.y+target.height*.43-eyeY;
+ return [x,z,h,Math.atan2(dy,Math.hypot(dx,dz)),Math.atan2(-dx,-dz)];
+}
+// Keep the previous three cameras unchanged; add a dedicated stone and debris view.
+function debrisReviewView(){
+ const target=contactLayout.rocks.reduce((best,p)=>!best||Math.hypot(p.x-.15,p.z-3.65)<Math.hypot(best.x-.15,best.z-3.65)?p:best,null);
+ if(!target)return plantReviewView();
+ const x=target.x+.10,z=target.z+.45,h=.65,eyeY=surfaceHeight(x,z)+h;
+ const dx=target.x-x,dz=target.z-z,dy=target.y+target.ry*.35-eyeY;
+ return [x,z,h,Math.atan2(dy,Math.hypot(dx,dz)),Math.atan2(-dx,-dz)];
+}
+const reviewViews={hero:[0,5.1,2.05,-.34,0],trophy:[7,-20.5,2.2,-.20,0],bass:[-1.4,-1.4,1.6,-.27,0],fingerling:[0,0,1.5,-.15,0],adultBass:[3,-11,1.8,-.15,0],crappie:[-2.4,-4.5,2.0,-.20,0],crappieDeep:[2.2,-10.5,2.0,-.20,0],catfish:[2,-3.3,1.1,-.41,0],catfishMid:[0,-10,1.1,-.41,0],catfishDeep:[-2,-17,1.2,-.41,0],forage:[0,4.15,1.65,-.18,0],anatomy:[0,4.15,1.65,-.06,0],bluegill:[.75,4.3,1.0,-.12,-.40],crayfish:[-1.15,4.6,.60,-.39,0],cover:[0,5,1.7,-.24,0],roots:[-2.15,4.3,1.15,-.32,.30],near:plantReviewView(),mid:[0,5,2.4,-.48,0],wide:[0,5,5.3,-.60,0],debris:debrisReviewView(),
+ bed:[-2.7,.8,.78,-.32,.05],distant:[-5.2,-10.2,1.25,-.38,.05],surface:[0,0,6.8,.62,0]};
+const review=Object.hasOwn(reviewViews,reviewMode)?reviewViews[reviewMode]:null;
+function initialView(){return review?[review[0],surfaceHeight(review[0],review[1])+review[2],review[1]]:spawn;}
+if(review){pitch=review[3];yaw=review[4]||0;}
+const swimmer=new T.Vector3(...initialView()), forward=new T.Vector3(),right=new T.Vector3();
+function aim(){camera.position.copy(swimmer);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);phoneDirty=true}aim();
+const pad=document.getElementById('swim'),knob=document.getElementById('knob');
+let joyX=0,joyY=0,joyId=null;const held=new Set(),depthHeld=new Set();
+function moveJoy(e){const b=pad.getBoundingClientRect(),dx=(e.clientX-b.left-b.width/2)/(b.width*.34),dy=(e.clientY-b.top-b.height/2)/(b.height*.34),n=Math.max(1,Math.hypot(dx,dy));joyX=dx/n;joyY=dy/n;knob.style.transform='translate(-50%,-50%) translate('+joyX*37+'px,'+joyY*37+'px)'}
+function stopJoy(){joyId=null;joyX=joyY=0;knob.style.transform='translate(-50%,-50%)'}
+pad.addEventListener('pointerdown',e=>{if(joyId!==null||phonePaused)return;joyId=e.pointerId;pad.setPointerCapture(e.pointerId);moveJoy(e)});
+pad.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(event,e=>{if(e.pointerId===joyId)stopJoy()});
+for(const id of ['up','down']){const btn=document.getElementById(id);btn.addEventListener('pointerdown',e=>{if(phonePaused)return;btn.setPointerCapture(e.pointerId);depthHeld.add(id+e.pointerId)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(ev,e=>depthHeld.delete(id+e.pointerId))}
+const keyset=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e'];
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyset.includes(k)&&!phonePaused&&!['INPUT','SELECT','BUTTON','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();held.add(k)}});window.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
+function clearInput(){held.clear();depthHeld.clear();stopJoy();pointer=null}window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput()});
+function swim(dt){const key=(...k)=>k.some(v=>held.has(v))?1:0;let sx=joyX+key('d','arrowright')-key('a','arrowleft'),sz=-joyY+key('w','arrowup')-key('s','arrowdown');const n=Math.max(1,Math.hypot(sx,sz));sx/=n;sz/=n;
+forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
+
+const rise=key('e')||[...depthHeld].some(v=>v.startsWith('up')),dive=key('q')||[...depthHeld].some(v=>v.startsWith('down'));
+// Preserve movement speed at ordinary low frame rates while retaining the
+// original 50 ms collision-step limit. Discard long pauses instead of teleporting.
+const vx=(forward.x*sz+right.x*sx)*1.8,vy=(Number(rise)-Number(dive))*1.2,vz=(forward.z*sz+right.z*sx)*1.8;
+// A stationary swimmer in this static terrain needs no collision substeps.
+if(vx===0&&vy===0&&vz===0)return;
+const next=advanceSwimmer(swimmer,vx,vy,vz,dt,surfaceHeight,waterSurface.value-.6,habitatCollision.blocked);
+swimmer.set(next.x,next.y,next.z);
+aim()}
+
+const {createRenderSizer,fixedReviewScale}=await import('./render-sizing.mjs');
+// Fixed-scale review mode provides comparable measurements across builds.
+const benchmarkScale=fixedReviewScale(review,new URLSearchParams(location.search).get('scale'));
+if(benchmarkScale!==null)renderDpr=benchmarkScale;
+const applyRenderSize=createRenderSizer(renderer,camera);
+function resize(){if(mobileMode&&benchmarkScale===null)renderDpr=mobileModule.phoneScale(phoneQuality,Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),maxDpr,renderDpr);phoneDirty=true;return applyRenderSize(canvas.clientWidth,canvas.clientHeight,renderDpr)}
+window.addEventListener('resize',resize);if(mobileMode){window.visualViewport?.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>{clearInput();requestAnimationFrame(resize)});}resize();
+let pointer=null,x=0,y=0;canvas.addEventListener('pointerdown',e=>{if(pointer!==null||phonePaused)return;pointer=e.pointerId;x=e.clientX;y=e.clientY;canvas.setPointerCapture(pointer)});canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;const d=mobileMode?mobileModule.lookDelta(e.clientX-x,e.clientY-y):{yaw:-(e.clientX-x)*.004,pitch:-(e.clientY-y)*.004};yaw+=d.yaw;pitch=Math.max(-1.3,Math.min(1.3,pitch+d.pitch));x=e.clientX;y=e.clientY;aim()});for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(e.pointerId===pointer)pointer=null});
+document.getElementById('reset').onclick=()=>{yaw=review?(review[4]||0):0;pitch=review?review[3]:-.32;swimmer.set(...initialView());clearInput();aim()};
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();status.textContent='Graphics context lost. Reload to retry.';renderer.setAnimationLoop(null)});canvas.addEventListener('webglcontextrestored',()=>location.reload());
+let frames=0,start=performance.now(),last=start,slowWindows=0,fastWindows=0,measuredFps=null;
+let reviewFrames=0,reviewLastFrame=null;
+const reviewIntervals=[];
+function resetReviewTiming(){reviewIntervals.length=0;reviewLastFrame=null;}
+function noteReviewFrame(stamp){
+ if(!review)return;
+ if(reviewLastFrame!==null&&stamp>reviewLastFrame){
+  reviewIntervals.push(stamp-reviewLastFrame);
+  if(reviewIntervals.length>120)reviewIntervals.shift();
+ }
+ reviewLastFrame=stamp;reviewFrames++;
+}
+function reviewMetrics(){
+ const sorted=reviewIntervals.slice().sort((a,b)=>a-b);
+ const quantile=q=>sorted.length?sorted[Math.floor((sorted.length-1)*q)]:null;
+ return {frames:reviewFrames,position:{x:swimmer.x,y:swimmer.y,z:swimmer.z},yaw,pitch,
+  floor:surfaceHeight(swimmer.x,swimmer.z),ceiling:waterSurface.value-.6,
+  viewport:{width:canvas.clientWidth,height:canvas.clientHeight},
+  render:{width:canvas.width,height:canvas.height,dpr:renderDpr,fixedScale:benchmarkScale,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles},
+  timing:{samples:sorted.length,medianMs:quantile(.5),p95Ms:quantile(.95),meanMs:sorted.length?sorted.reduce((a,b)=>a+b,0)/sorted.length:null,maxMs:sorted.length?sorted[sorted.length-1]:null,over50Ms:sorted.filter(v=>v>50).length},
+  realism,cinematic,particleReport,heroVisual:{enabled:heroVisual,...heroReport},lightingRestoration:{enabled:enhancedLighting,...shadowReport},textureRestorationState:{...textureRestorationState},timberCounts,grassRestorationCount:restorationCount,baselineGrassCount:baselineLayout.grass.length,photoSummary:photoSummary(),shaderFailure,contextLost:renderer.getContext().isContextLost()};
+}
+if(review){window.getLakeReviewState=reviewMetrics;window.resetLakeReviewTiming=resetReviewTiming;}
+if(environmentMode){window.getLakeEnvironment=()=>({scenario:environment.scenario,...environment.sample(swimmer.x,swimmer.y,swimmer.z)});}
+// Diagnostic-only forage clock; advance a representative water-column sample explicitly.
+if(environmentMode&&new URLSearchParams(location.search).get('forage')==='1'){
+ const {createForageModel}=await import('./forage-model.mjs');
+ const forage=createForageModel();
+ window.getLakeForage=()=>forage.snapshot();
+ window.advanceLakeForage=days=>forage.advance(days,environment.sample(0,waterSurface.value-2,0));
+}
+function resetFrameWindow(){frames=0;start=last=performance.now();slowWindows=fastWindows=0;measuredFps=null;resetReviewTiming();}
+document.addEventListener('visibilitychange',resetFrameWindow);
+const advancedBiology=new URLSearchParams(location.search).get('advancedBiology')==='1';
+const ecosystemMode=advancedBiology||new URLSearchParams(location.search).get('ecosystem')==='1';
+let ecology=null,visualPredation=null,foodField=null,foodVisuals=null;
+if(ecosystemMode){const {createLivingEcosystem}=await import('./living-ecosystem.mjs');const {createVisualPredation}=await import('./visual-predation.mjs');ecology=createLivingEcosystem({},{dayOfYear:125,hour:12});visualPredation=createVisualPredation();}
+if(ecosystemMode){
+ const {createFoodField}=await import('./local-food-field.mjs');
+ const {createFoodVisuals}=await import('./local-food-visuals.mjs');
+ foodField=createFoodField({ground:surfaceHeight,wet:(x,y,z)=>x>-19&&x<19&&z>-37&&z<13&&y>surfaceHeight(x,z)+.35&&y<waterSurface.value-.8&&!habitatCollision.blocked(x,y,z),cover:contactLayout.grass.filter(p=>p.tallCover)});
+ foodVisuals=createFoodVisuals(T,scene,foodField,waterTime);
+ window.getLocalFoodWeb=()=>({...foodField.snapshot(),visuals:foodVisuals});
+}
+let candidateSchool=null;
+const livingForage=new URLSearchParams(location.search).get('livingForage')==='1';
+if(livingForage||reviewMode==='anatomy'||new URLSearchParams(location.search).get('candidateSchool')==='1'){
+ const {createForageSchool}=await import('./forage-school-preview.mjs');
+ candidateSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living:livingForage,realism,anatomy:realism&&new URLSearchParams(location.search).get('shadAnatomy')==='1',inspection:reviewMode==='anatomy',natural:realism&&new URLSearchParams(location.search).get('naturalSchools')==='1',large:realism&&new URLSearchParams(location.search).get('schoolDensity')==='large',expanded:realism&&new URLSearchParams(location.search).get('schoolDensity')==='expanded',instanced:new URLSearchParams(location.search).get('fishBatching')!=='off',ecosystem:ecosystemMode,foodField,cover:contactLayout.grass.filter(p=>p.tallCover),replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
+ window.getCandidateSchool=()=>candidateSchool.metrics();
+}
+let speciesDiversity=null;
+if(new URLSearchParams(location.search).get('speciesDiversity')==='1'){
+ const {createSpeciesDiversity}=await import('./species-diversity.mjs');
+ speciesDiversity=await createSpeciesDiversity(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish:cinematic,advancedBiology,foodField,camera,ecosystem:ecosystemMode,cover:contactLayout.grass.filter(p=>p.tallCover),abundant:new URLSearchParams(location.search).get('forageAbundance')==='1'});
+ window.getSpeciesDiversity=()=>speciesDiversity.metrics();
+ const credit=document.createElement('div');credit.dataset.phoneDetail='true';credit.style.cssText='position:absolute;top:42px;left:10px;max-width:85%;font:10px system-ui;color:#e6eee3;background:#162b24b3;padding:4px 6px;border-radius:4px;z-index:3';
+ const link=document.createElement('a');link.href='https://vinish.dev/free-3d-models/freshwater-fish';link.textContent='Bluegill: vinish.dev';link.style.color='inherit';link.target='_blank';link.rel='noopener';
+ credit.append(link,' · ');const license=document.createElement('a');license.href='https://creativecommons.org/licenses/by/4.0/';license.textContent='CC BY 4.0';license.style.color='inherit';license.target='_blank';license.rel='noopener';credit.append(license,' · Crayfish: Mint CC0 (adapted)');document.body.append(credit);
+}
+let shinerSchool=null;
+if(new URLSearchParams(location.search).get('forageAbundance')==='1'){
+ const {createForageSchool}=await import('./forage-school-preview.mjs');
+ shinerSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living:true,realism:true,instanced:true,natural:true,shiner:true,ecosystem:ecosystemMode,foodField,cover:contactLayout.grass.filter(p=>p.tallCover),replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
+ window.getShinerSchool=()=>shinerSchool.metrics();
+}
+let trophyPopulation=null,fishInspection=null;
+if(new URLSearchParams(location.search).get('trophyPopulation')==='1'){
+ const {createTrophyPopulation}=await import('./trophy-preview.mjs');
+ trophyPopulation=await createTrophyPopulation(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,bassOnly:new URLSearchParams(location.search).get('bassOnly')==='1',catfishPhase:new URLSearchParams(location.search).get('catfishPhase')==='1',finalPhases:new URLSearchParams(location.search).get('finalPhases')==='1',environmentSample:ecology?(x,y,z)=>ecology.environment().sample(x,y,z):null,advancedBiology,getBiologyClock:()=>ecology?.clock()??{hour:12,nest:{state:'idle'}},wolfPack:new URLSearchParams(location.search).get('wolfPack')==='1',huntingCover:[...contactLayout.grass.filter(p=>p.tallCover).map(p=>({...p,kind:'weed-bed'})),...timberShadowSegments.filter(s=>s.r>.10).filter((s,i)=>i%9===0).map(s=>({x:(s.a.x+s.b.x)/2,z:(s.a.z+s.b.z)/2,height:.75,kind:'submerged-timber'}))],getFeedingPose:key=>visualPredation?.pose(key)??{gape:0,flare:0,stage:'idle'},getCaptureCounts:()=>visualPredation?.counts()??{},getMealEnergy:()=>visualPredation?.mealEnergy()??{},getBottomCues:()=>speciesDiversity?.prey().filter(a=>a.species==='crayfish')??[],getPrey:()=>[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[])]});
+ window.getTrophyPopulation=()=>trophyPopulation.metrics();
+ if(advancedBiology)window.getIndividualBiology=()=>trophyPopulation.metrics().animals.map(a=>({key:a.key,species:a.species,length:a.length,position:a.position,mode:a.mode,...a.biology}));
+ // Frame the real actor, not guessed world coordinates. Only review cameras move.
+ const reviewKey={bass:'juvenile-0',fingerling:'fingerling-0',adultBass:'adult-0',trophy:'trophy-0',catfish:'catfish-0',catfishMid:'catfish-1',catfishDeep:'catfish-2',crappie:'crappie-0-0',crappieDeep:'crappie-1-0'}[reviewMode];
+ if(review&&reviewKey){
+  const p=trophyPopulation.inspectionTarget(reviewKey);
+  if(!p)throw Error('Inspection fish unavailable: '+reviewKey);
+  const wet=(x,y,z)=>Math.abs(x)<19&&z>-37&&z<13&&y>surfaceHeight(x,z)+.22&&y<waterSurface.value-.6&&!habitatCollision.blocked(x,y,z);
+  let eye=null;
+  for(const d of [Math.max(.28,p.length*(reviewMode==='trophy'?1.30:2.35)),Math.max(.38,p.length*2.35),Math.max(.52,p.length*3.2),Math.max(.65,p.length*4.0)]){
+   for(const a of [Math.PI/2,-Math.PI/2,1.08,-1.08,2.05,-2.05,0,Math.PI]){
+    const angle=p.yaw+a,ex=p.x+Math.sin(angle)*d,ez=p.z+Math.cos(angle)*d,ey=Math.max(p.y+d*.14,surfaceHeight(ex,ez)+.26);
+    if(!wet(ex,ey,ez))continue;
+    const n=Math.ceil(d/.05);
+    if(!Array.from({length:n},(_,i)=>(i+1)/n).every(t=>wet(ex+(p.x-ex)*t,ey+(p.y-ey)*t,ez+(p.z-ez)*t)))continue;
+    eye={x:ex,y:ey,z:ez};break;
+   }
+   if(eye)break;
+  }
+  if(!eye)throw Error('No unobstructed review angle for '+reviewKey);
+  swimmer.set(eye.x,eye.y,eye.z);
+  yaw=Math.atan2(eye.x-p.x,eye.z-p.z);
+  pitch=Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z));aim();
+  fishInspection={key:reviewKey,target:{x:p.x,y:p.y,z:p.z},cameraClearance:eye.y-surfaceHeight(eye.x,eye.z),distance:Math.hypot(p.x-eye.x,p.y-eye.y,p.z-eye.z)};
+ }
+ window.getFishInspection=()=>{if(!fishInspection)return null;const p=trophyPopulation.inspectionTarget(fishInspection.key);camera.updateMatrixWorld();const screen=new T.Vector3(p.x,p.y,p.z).project(camera);return {...fishInspection,liveTarget:{x:p.x,y:p.y,z:p.z},screen:{x:screen.x,y:screen.y,z:screen.z},targetInFrame:Math.abs(screen.x)<.90&&Math.abs(screen.y)<.90&&screen.z>-1&&screen.z<1};};
+ const credit=document.createElement('div');credit.dataset.phoneDetail='true';credit.style.cssText='position:absolute;top:62px;left:10px;max-width:85%;font:10px system-ui;color:#e6eee3;background:#162b24b3;padding:4px 6px;border-radius:4px;z-index:3';
+ const link=document.createElement('a');link.href='https://vinish.dev/free-3d-models/freshwater-fish';link.textContent='Bass, catfish and modified bluegill: vinish.dev';link.style.color='inherit';link.target='_blank';link.rel='noopener';credit.append(link,' · ');const license=document.createElement('a');license.href='https://creativecommons.org/licenses/by/4.0/';license.textContent='CC BY 4.0';license.style.color='inherit';credit.append(license,' · Crappie stand-in; trophy scenario');document.body.append(credit);
+}
+if(reservoirProfile){
+ const info=document.createElement('aside');info.dataset.phoneDetail='true';info.style.cssText='position:absolute;top:126px;left:10px;max-width:min(360px,85vw);background:#162b24e6;color:#e6eee3;font:11px system-ui;border-radius:5px;padding:7px;z-index:5';
+ const name=document.createElement('strong');name.textContent=reservoirProfile.name+' · scenario, not survey';info.append(name,document.createElement('br'));
+ const detail=document.createElement('span');detail.textContent='City gauge '+reservoirProfile.reportedDepthFt+' ft · '+reservoirProfile.reportedPercentFull+'% full · '+reservoirProfile.snapshotDate+' · local simulated habitat, not mapped lakebed';info.append(detail,document.createElement('br'));
+ const sel=document.createElement('select');sel.setAttribute('aria-label','Select reservoir');sel.style.cssText='max-width:100%;margin-top:4px;background:#173a3c;color:white;padding:4px;';
+ for(const p of Object.values(reservoirModule.reservoirs)){const opt=document.createElement('option');opt.value=p.id;opt.textContent=p.name;opt.selected=p.id===lakeSelection;sel.append(opt);}
+ sel.onchange=()=>{const u=new URL(location.href);u.searchParams.set('lake',sel.value);location.href=u.href;};
+ const src=document.createElement('a');src.href=reservoirProfile.levelSource;src.textContent='City source';src.target='_blank';src.rel='noopener';src.style.cssText='color:inherit;margin-left:8px';
+ info.append(sel,src);document.body.append(info);
+ const note=document.createElement('div');note.textContent='Generic demonstration wildlife; lake-specific census not established.';info.append(note);
+ const outline=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Mapped outline (not bathymetry)';outline.append(summary);const fish=document.createElement('div');fish.textContent='City angling groups: '+reservoirProfile.reportedFishGroups.join(', ')+'. Not a complete census.';outline.append(fish);info.append(outline);
+ let outlineState={status:'unavailable'};
+ window.getReservoirOutline=window.getReservoirOutlineStatus=()=>({...outlineState});
+ try{
+  const res=await fetch('/forage-intake/reservoir-outlines.json');
+  if(!res.ok)throw Error('No outline file');
+  const entry=(await res.json())[lakeSelection];
+  const {outlinePaths}=await import('./reservoir-outline.mjs'),p=outlinePaths(entry);
+  if(!p)throw Error('No validated named outline');
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 240 128');svg.setAttribute('width','240');svg.setAttribute('aria-label','Candidate mapped reservoir outline, north up');
+  for(const d of p.paths){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','#5c9f9c');path.setAttribute('fill-rule','evenodd');path.setAttribute('stroke','#bce0d2');path.setAttribute('stroke-width','.6');svg.append(path);}
+  outline.append(svg);const credit=document.createElement('div');credit.textContent='SanGIS · mapping date and water elevation unknown';outline.append(credit);
+  outlineState={status:'candidate',bounds:p.bounds,featureCount:p.featureCount,source:p.source,limitation:p.limitation};
+ }catch{const unavailable=document.createElement('div');unavailable.textContent='Mapped outline unavailable; no synthetic outline substituted.';outline.append(unavailable);}
+
+}
+const {createSimulationClock,daylightProfile}=await import('./lake-runtime.mjs');
+const simulationClock=createSimulationClock(.05,2);
+let ecologyClock=0,ecologyRunning=false,ecologyLight=1,ecologyHud=null,visualTick=0;
+let lightProfile=daylightProfile(12);
+if(ecology){
+ const panel=document.createElement('div');panel.dataset.phoneDetail='true';panel.style.cssText='position:absolute;top:84px;left:10px;max-width:85%;font:11px system-ui;color:#e6eee3;background:#162b24db;padding:7px;border-radius:5px;z-index:4;display:flex;gap:6px;align-items:center;flex-wrap:wrap';
+ ecologyHud=document.createElement('span');panel.append(ecologyHud);
+ const advance=document.createElement('button');advance.textContent='+1 day';advance.onclick=()=>{ecology.advance(1);updateEcologyHud();};
+ const hours=document.createElement('button');hours.textContent='+6 hours';hours.onclick=()=>{ecology.advance(.25);updateEcologyHud();};
+ const play=document.createElement('button');play.textContent='Run clock';play.onclick=()=>{ecologyRunning=!ecologyRunning;play.textContent=ecologyRunning?'Pause clock':'Run clock';};
+ for(const b of [advance,hours,play])b.style.cssText='position:static;flex:0 0 auto;padding:6px 9px;touch-action:manipulation';panel.append(advance,play);document.body.append(panel);
+ window.getLivingEcosystem=()=>({model:ecology.snapshot(),visual:visualPredation.snapshot(),running:ecologyRunning});
+ window.advanceLivingEcosystem=days=>{const s=ecology.advance(days);updateEcologyHud();return s;};
+}
+const baseWater=waterColor.value.clone(),baseExposure=renderer.toneMappingExposure;
+const baselineSun=sun.intensity,hemisphere=scene.children.find(o=>o.isHemisphereLight),baselineHemi=hemisphere?.intensity??.7;
+function updateEcologyHud(){
+ if(!ecology)return;phoneDirty=true;
+ const state=ecology.snapshot(),h=state.hour,daylight=h<=6||h>=18?0:Math.sin(Math.PI*(h-6)/12);
+ lightProfile=daylightProfile(h,waterSurface.value-swimmer.y);ecologyLight=lightProfile.sun;
+ sun.intensity=baselineSun*lightProfile.sun;if(hemisphere)hemisphere.intensity=baselineHemi*lightProfile.ambient;
+ waterColor.value.copy(baseWater).multiplyScalar(lightProfile.water);scene.background.copy(waterColor.value);renderer.toneMappingExposure=baseExposure*lightProfile.exposure;
+ if(ecologyHud)ecologyHud.textContent='ECOSYSTEM · day '+state.dayOfYear+' · '+String(Math.floor(h)).padStart(2,'0')+':00 · '+state.environment.tempC.toFixed(1)+'°C · nest '+state.nest.state+' · strikes '+visualPredation.snapshot().captures+' · recruits '+[candidateSchool,shinerSchool].filter(Boolean).reduce((n,s)=>n+s.metrics().recruits,0)+' · model units ≠ fish counts';
+}
+updateEcologyHud();
+function tickEcosystem(dt){
+ if(!ecology)return;
+ const delta=Math.min(.1,Math.max(0,dt));
+ if(ecologyRunning){ecologyClock+=delta;if(ecologyClock>=5){const hours=Math.floor(ecologyClock/5);ecologyClock-=hours*5;ecology.advance(hours/24);updateEcologyHud();}}
+ visualTick+=delta;if(visualTick<.05)return;
+ const step=Math.min(.25,visualTick);visualTick=0;
+ const predators=trophyPopulation?.predators()??[];
+ const schools=[candidateSchool,shinerSchool].filter(Boolean);
+ const foodEnv=ecology.environment().sample(0,5,0);foodField?.update(step,{light:foodEnv.relativeLight,oxygen:foodEnv.oxygenMgL});
+ const current=foodEnv.currentMps;
+ for(const school of schools)school.setEcosystemContext(predators,current);
+ speciesDiversity?.setPredators(predators);
+ const prey=[...schools.flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[])];
+ const clear=(a,b)=>{const n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)/.035));return Array.from({length:n},(_,i)=>(i+1)/n).every(t=>{const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,z=a.z+(b.z-a.z)*t;return y>surfaceHeight(x,z)+.009&&y<waterSurface.value-.6&&!habitatCollision.blocked(x,y,z);});};
+ const before=visualPredation.captureCount();
+ visualPredation.step(step,predators,prey,id=>schools.some(s=>s.capture(id))||!!speciesDiversity?.capture(id),clear,(id,target,d,dt)=>schools.some(s=>s.drawToward(id,target,d,dt))||!!speciesDiversity?.drawToward(id,target,d,dt));
+ if(visualPredation.captureCount()!==before)updateEcologyHud();
+}
+if(mobileMode){
+ phoneUI=mobileModule.installMobileExplorer({status,hint:document.getElementById('hint'),canvas,pad,depth:document.getElementById('depth'),reset:document.getElementById('reset'),clearInput,
+ onPause:p=>{phonePaused=p;phoneDirty=true;simulationClock.reset();resetFrameWindow();},
+ onQuality:q=>{phoneQuality=q;renderDpr=mobileModule.mobileQuality[q].initial;resize();resetFrameWindow();},
+ onLook:action=>{const d=.18;if(action==='look-left')yaw+=d;if(action==='look-right')yaw-=d;if(action==='look-up')pitch=Math.min(1.3,pitch+d);if(action==='look-down')pitch=Math.max(-1.3,pitch-d);aim();},
+ onStep:action=>{const f=(action==='forward'?1:action==='back'?-1:0),r=(action==='right'?1:action==='left'?-1:0),u=(action==='rise'?1:action==='dive'?-1:0);const p=advanceSwimmer(swimmer,(-Math.sin(yaw)*f+Math.cos(yaw)*r)*1.8,u*1.2,(-Math.cos(yaw)*f-Math.sin(yaw)*r)*1.8,.2,surfaceHeight,waterSurface.value-.6,habitatCollision.blocked);swimmer.set(p.x,p.y,p.z);aim();},
+ metrics:()=>({position:swimmer.toArray(),yaw,pitch,dpr:renderDpr,width:canvas.clientWidth,height:canvas.clientHeight,bufferWidth:canvas.width,bufferHeight:canvas.height,joy:[joyX,joyY],depthHeld:depthHeld.size,shaderFailure,contextLost:renderer.getContext().isContextLost(),floor:surfaceHeight(swimmer.x,swimmer.z),ceiling:waterSurface.value-.6})});
+ document.querySelectorAll('[data-phone-detail]').forEach(el=>phoneUI.details.append(el));
+ window.getMobileExplorer=phoneUI.metrics;
+ window.getLakeRuntime=()=>({simulation:simulationClock.snapshot(),lighting:{...lightProfile},fps:measuredFps,renderCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,bufferPixels:canvas.width*canvas.height,contextLost:renderer.getContext().isContextLost(),shaderFailure});
+ document.addEventListener('knight-jarvis-open',()=>phoneUI.setPaused(true));
+ if(document.querySelector('knight-jarvis')?.shadowRoot?.querySelector('dialog')?.open)phoneUI.setPaused(true);
+ status.setAttribute('aria-live','off');
+}
+renderer.setAnimationLoop(()=>{const stamp=performance.now();if(mobileMode&&(phonePaused||document.hidden)){last=stamp;simulationClock.reset();if(phoneDirty&&!document.hidden){renderer.render(scene,camera);phoneDirty=false;}return;}const dt=Math.max(0,(stamp-last)*.001);swim(dt);simulationClock.advance(dt,step=>{candidateSchool?.update(step);shinerSchool?.update(step);speciesDiversity?.update(step);trophyPopulation?.update(step);tickEcosystem(step);waterTime.value+=step;});last=stamp;frames++;const now=performance.now();if(now-start>2000){const fps=frames*1000/(now-start);measuredFps=fps;slowWindows=fps<28?slowWindows+1:0;fastWindows=fps>54?fastWindows+1:0;let next=renderDpr;if(benchmarkScale===null){if(mobileMode)next=mobileModule.nextPhoneScale({quality:phoneQuality,width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight),dpr:maxDpr,current:renderDpr,fps,slow:slowWindows,fast:fastWindows});else if(fps<15)next=Math.max(.5,renderDpr*.72);else if(slowWindows>=2)next=Math.max(.5,renderDpr-.12);else if(fastWindows>=4)next=Math.min(maxDpr,renderDpr+.10);}if(next!==renderDpr){renderDpr=next;resize();slowWindows=fastWindows=0}status.textContent='BASS LAB | Micro-habitat'+(review?' / '+reviewMode:'')+' · '+(fps<1?fps.toFixed(2):fps.toFixed(1))+' FPS · '+(waterSurface.value-swimmer.y).toFixed(1)+' m depth · '+Math.round(renderDpr*100)+'% scale'+(benchmarkScale!==null?' fixed':'')+' · '+photoSummary();frames=0;start=now}renderer.render(scene,camera);noteReviewFrame(performance.now());if(shaderFailure){renderer.setAnimationLoop(null);return}});
+// Explicit review capture renders and reads pixels in the same task; avoids stale or
+// cleared WebGL buffers during adaptive resolution changes. Only enabled in review URLs.
+if(review)window.captureLakeReview=()=>{
+ if(shaderFailure||photoSummary()!=='2/2 photo materials')throw Error('Review materials or shaders not ready');
+ const prior=renderDpr,priorTime=waterTime.value;
+ try{
+  // Fixed animation phase makes successive review captures comparable.
+  waterTime.value=3.25;
+  applyRenderSize(canvas.clientWidth,canvas.clientHeight,1);renderer.render(scene,camera);
+  const gl=renderer.getContext();
+  if(shaderFailure||gl.isContextLost())throw Error('Review rendering failed');
+  const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight;
+  const pixels=new Uint8Array(width*height*4);gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+  let count=0,sum=0,sq=0,min=255,max=0;const colors=new Set();
+  for(let y=0;y<Math.floor(height*.8);y+=4)for(let x=4;x<width-4;x+=4){
+   const k=(y*width+x)*4,v=.2126*pixels[k]+.7152*pixels[k+1]+.0722*pixels[k+2];
+   sum+=v;sq+=v*v;count++;min=Math.min(min,v);max=Math.max(max,v);
+   colors.add((pixels[k]>>3)*1024+(pixels[k+1]>>3)*32+(pixels[k+2]>>3));
+  }
+  const mean=sum/count,variance=Math.max(0,sq/count-mean*mean);
+  return {png:canvas.toDataURL('image/png'),width,height,mean,variance,min,max,distinctColors:colors.size,renderCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,observedSoftwareFps:measuredFps,habitatCounts};
+ }finally{waterTime.value=priorTime;applyRenderSize(canvas.clientWidth,canvas.clientHeight,prior);renderer.render(scene,camera);resetFrameWindow();}
+};
+// A one-shot preview for the HQ card; only accepts a same-origin parent and uses actual scene pixels.
+if(new URLSearchParams(location.search).get('preview')==='station'&&review&&window.parent!==window){
+ let attempts=0;const capture=()=>{if(++attempts>90){renderer.setAnimationLoop(null);return}
+  if(shaderFailure||renderer.getContext().isContextLost())return;
+  if(photoSummary()!=='2/2 photo materials'||(trophyPopulation?.metrics()?.ticks??0)<8){setTimeout(capture,250);return}
+  try{const shot=window.captureLakeReview();if(shot.variance<4||shot.distinctColors<16)throw Error('Preview too flat');window.parent.postMessage({type:'KNIGHT_LAKE_STILL',image:shot.png},location.origin);renderer.setAnimationLoop(null)}catch{setTimeout(capture,250)}
+ };setTimeout(capture,250);
+}
+status.textContent=mobileMode?'Ready · drag to look · hold to swim':'Micro-habitat · drag to look';
+}catch(e){status.textContent='Graphics initialization failed: '+e.message;if(mobileMode){const b=document.createElement('button');b.textContent='Retry exploration';b.style.cssText='position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);right:auto;bottom:auto;z-index:12;min-height:44px';b.onclick=()=>location.reload();document.body.append(b);}}
+</script><script type="module" src="../jarvis-panel.mjs"></script>
+</body></html>

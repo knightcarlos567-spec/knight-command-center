@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#14161c" />
+    <script>
+      // Apply the theme before first paint: the saved choice, else dark (see src/theme.ts).
+      (function () {
+        var t;
+        try { t = localStorage.getItem('free-muscle.theme'); } catch (e) {}
+        if (t !== 'light') t = 'dark';
+        document.documentElement.dataset.theme = t;
+        document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#e9ecf1' : '#14161c';
+      })();
+    </script>
+    <link rel="icon" href="data:," />
+    <title>Free Muscle</title>
+    <meta name="description" content="Interactive 3D muscle map: tap a muscle to see every exercise that trains it." />
+    <meta property="og:title" content="Free Muscle" />
+    <meta property="og:description" content="Interactive 3D muscle map: tap a muscle to see every exercise that trains it." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://tiralonghipol.github.io/free-muscles/" />
+    <meta property="og:image" content="https://tiralonghipol.github.io/free-muscles/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Free Muscle app: a 3D muscle map with the lats selected and a pull-up exercise open." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="module" crossorigin src="./assets/index-Ck2f6QbJ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C-Y3diNn.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
