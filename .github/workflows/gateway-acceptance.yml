@@ -1,7 +1,7 @@
 name: Knight gateway acceptance
 on:
   push:
-    branches: [gateway/knight-hall, gateway/cinematic-art]
+    branches: [gateway/knight-hall, gateway/cinematic-art, gateway/signature-knight]
 permissions:
   contents: read
 jobs:
@@ -35,9 +35,16 @@ jobs:
             assert.equal(await p.locator('#helm').getAttribute('data-renderer'),'webgl');
             assert.equal(await p.locator('.station-art.cinematic-art').count(),4);
             assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            await p.waitForFunction(()=>document.body.dataset.portrait==='ready');
+            assert.equal(await p.locator('#signaturePortrait').isVisible(),true);
+            assert.equal(await p.locator('#signaturePortrait').evaluate(i=>i.naturalWidth),1000);
+            assert.equal(await p.locator('#helm').isVisible(),false);
+            await p.screenshot({path:'gateway-verification/mobile-portrait.png'});
+            await p.locator('#rotation').click();
+            assert.equal(await p.locator('#helm').isVisible(),true);
             const snap=()=>p.locator('#helm').evaluate(c=>c.toDataURL());
             const a=await snap();await p.waitForTimeout(300);assert.notEqual(await snap(),a);
-            await p.locator('#rotation').click();const still=await snap();await p.waitForTimeout(250);assert.equal(await snap(),still);
+            await p.locator('#rotation').click();assert.equal(await p.locator('#signaturePortrait').isVisible(),true);const still=await snap();await p.waitForTimeout(250);assert.equal(await snap(),still);
             await p.screenshot({path:'gateway-verification/mobile-gate.png'});
             await p.locator('#enter').click();await p.waitForTimeout(800);
             assert.ok((await p.locator('#stations').boundingBox()).y<100);
@@ -50,7 +57,9 @@ jobs:
             await d.waitForFunction(()=>document.querySelector('#rotation').onclick);
             await d.waitForFunction(()=>document.body.dataset.art==='ready');
             assert.equal(await d.locator('#helm').getAttribute('data-renderer'),'webgl');
-            assert.equal(await d.locator('#rotation').innerText(),'Rotate helmet');
+            await d.waitForFunction(()=>document.body.dataset.portrait==='ready');
+            assert.equal(await d.locator('#rotation').innerText(),'View rotating helmet');
+            assert.equal(await d.locator('#signaturePortrait').isVisible(),true);
             await d.screenshot({path:'gateway-verification/desktop-gate.png'});
             await d.locator('#enter').click();await d.screenshot({path:'gateway-verification/desktop-stations.png'});
             assert.deepEqual(errors,[]);

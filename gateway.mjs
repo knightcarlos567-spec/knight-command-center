@@ -1,3 +1,4 @@
+import portrait from './gateway-art/signature-knight.mjs';
 import {createHelmet} from './gateway-helmet.mjs';
 import hall from './gateway-art/hall.mjs';
 import forge from './gateway-art/forge.mjs';
@@ -46,5 +47,9 @@ toggle.onclick=()=>{running=!running;state();if(running)start();else{cancelAnima
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0}else start()});
 if('IntersectionObserver'in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible)start();else{cancelAnimationFrame(raf);raf=0}},{threshold:.05}).observe(cv);
 render();state();start();
+const portraitImg=document.getElementById('signaturePortrait');
+let portraitMode=false;
+function portraitState(){portraitImg.hidden=!portraitMode;cv.hidden=portraitMode;toggle.textContent=portraitMode?'View rotating helmet':'Return to signature knight';toggle.setAttribute('aria-pressed',String(!portraitMode));if(portraitMode){running=false;cancelAnimationFrame(raf);raf=0}else{running=!matchMedia('(prefers-reduced-motion: reduce)').matches;render();start()}}
+portraitImg.onload=()=>{portraitMode=true;portraitState();document.body.dataset.portrait='ready';toggle.onclick=()=>{portraitMode=!portraitMode;portraitState()}};portraitImg.onerror=()=>{document.body.dataset.portrait='fallback'};portraitImg.src=portrait;
 const artwork=[['.entrance',hall],['.forge .station-art',forge],['.valor .station-art',valor],['.bass .station-art',bass],['.lake .station-art',field]];
 Promise.all(artwork.map(([selector,src])=>new Promise(resolve=>{const image=new Image();image.onload=()=>{const el=document.querySelector(selector);el.style.setProperty('--scene','url("'+src+'")');el.classList.add('cinematic-art');resolve(true)};image.onerror=()=>resolve(false);image.src=src}))).then(results=>document.body.dataset.art=results.every(Boolean)?'ready':'partial');
