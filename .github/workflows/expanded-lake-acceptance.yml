@@ -1,7 +1,7 @@
 name: Expanded lake acceptance
 on:
   push:
-    branches: [bass/expanded-lake]
+    branches: [bass/expanded-lake, bass/bertha-follow]
 permissions:
   contents: read
 jobs:
@@ -65,6 +65,21 @@ jobs:
             assert.ok(visits[0].lake.environment.tempC>visits[5].lake.environment.tempC);
             await p.locator('#bassActivity').selectOption('frenzy');assert.equal(await p.evaluate(()=>getPredatorActivity().activity),'frenzy');
             await p.locator('#findBertha').click();assert.match(await p.locator('#predatorNotice').innerText(),/Big Bertha/);
+            await p.waitForFunction(()=>getFishFollow().frames>=4,{},{timeout:60000});
+            const lock=await p.evaluate(()=>getFishFollow());assert.equal(lock.key,'trophy-0');assert.ok(Math.abs(lock.screen.x)<.02&&Math.abs(lock.screen.y)<.02);
+            await p.locator('#bassActivity').selectOption('aggressive');assert.equal(await p.evaluate(()=>getFishFollow().active),true);
+            await p.locator('#bassActivity').selectOption('frenzy');assert.equal(await p.evaluate(()=>getFishFollow().active),true);
+            await p.waitForFunction(n=>getFishFollow().frames>=n+12,lock.frames,{timeout:90000});
+            const tracked=await p.evaluate(()=>getFishFollow());assert.equal(tracked.key,'trophy-0');assert.ok(Math.abs(tracked.screen.x)<.02&&Math.abs(tracked.screen.y)<.02);
+            await p.screenshot({path:'lake-expansion-review/bertha-follow.png',timeout:60000});
+            await p.locator('#swim').tap();assert.equal(await p.evaluate(()=>getFishFollow().active),false);
+            await p.locator('#findBertha').click();await p.waitForFunction(()=>getFishFollow().active);
+            await p.locator('#up').tap();assert.equal(await p.evaluate(()=>getFishFollow().reason),'depth');
+            await p.locator('#findBertha').click();await p.waitForFunction(()=>getFishFollow().active);
+            await p.locator('#lakeMapToggle').click();await p.locator('[data-destination="home"]').click();assert.equal(await p.evaluate(()=>getFishFollow().reason),'map');
+            await p.locator('#findBertha').click();await p.waitForFunction(()=>getFishFollow().active);
+            await p.mouse.move(180,400);await p.mouse.down();await p.mouse.move(210,410);await p.mouse.up();assert.equal(await p.evaluate(()=>getFishFollow().reason),'look');
+            console.log('Big Bertha camera remained centered in frenzy and released on swim, depth, map and drag.');
             assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             fs.writeFileSync('lake-expansion-review/metrics.json',JSON.stringify({initial,visits,errors},null,2));
             assert.deepEqual(errors,[]);

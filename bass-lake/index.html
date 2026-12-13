@@ -528,17 +528,20 @@ const review=Object.hasOwn(reviewViews,reviewMode)?reviewViews[reviewMode]:null;
 function initialView(){return review?[review[0],surfaceHeight(review[0],review[1])+review[2],review[1]]:spawn;}
 if(review){pitch=review[3];yaw=review[4]||0;}
 const swimmer=new T.Vector3(...initialView()), forward=new T.Vector3(),right=new T.Vector3();
+const {createFishFollow,trackingView}=await import('./fish-follow.mjs');
+const fishFollow=createFishFollow();let followNotice=null;
+function releaseFollow(reason='manual'){if(!fishFollow.key())return;fishFollow.stop(reason);if(followNotice)followNotice.textContent='Manual camera · free swimming';}
 function aim(){camera.position.copy(swimmer);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);phoneDirty=true}aim();
 const pad=document.getElementById('swim'),knob=document.getElementById('knob');
 let joyX=0,joyY=0,joyId=null;const held=new Set(),depthHeld=new Set();
 function moveJoy(e){const b=pad.getBoundingClientRect(),dx=(e.clientX-b.left-b.width/2)/(b.width*.34),dy=(e.clientY-b.top-b.height/2)/(b.height*.34),n=Math.hypot(dx,dy),m=Math.max(0,Math.min(1,(n-.12)/.88));joyX=n?dx/n*m:0;joyY=n?dy/n*m:0;knob.style.transform='translate(-50%,-50%) translate('+joyX*pad.clientWidth*.30+'px,'+joyY*pad.clientHeight*.30+'px)'}
 function stopJoy(){joyId=null;joyX=joyY=0;knob.style.transform='translate(-50%,-50%)'}
-pad.addEventListener('pointerdown',e=>{if(joyId!==null||phonePaused)return;joyId=e.pointerId;pad.setPointerCapture(e.pointerId);moveJoy(e)});
+pad.addEventListener('pointerdown',e=>{if(joyId!==null||phonePaused)return;releaseFollow('swim');joyId=e.pointerId;pad.setPointerCapture(e.pointerId);moveJoy(e)});
 pad.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(event,e=>{if(e.pointerId===joyId)stopJoy()});
-for(const id of ['up','down']){const btn=document.getElementById(id);btn.addEventListener('pointerdown',e=>{if(phonePaused)return;btn.setPointerCapture(e.pointerId);depthHeld.add(id+e.pointerId)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(ev,e=>depthHeld.delete(id+e.pointerId))}
+for(const id of ['up','down']){const btn=document.getElementById(id);btn.addEventListener('pointerdown',e=>{if(phonePaused)return;releaseFollow('depth');btn.setPointerCapture(e.pointerId);depthHeld.add(id+e.pointerId)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(ev,e=>depthHeld.delete(id+e.pointerId))}
 const keyset=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e'];
-window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyset.includes(k)&&!phonePaused&&!['INPUT','SELECT','BUTTON','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();held.add(k)}});window.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyset.includes(k)&&!phonePaused&&!['INPUT','SELECT','BUTTON','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();releaseFollow('keyboard');held.add(k)}});window.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
 function clearInput(){held.clear();depthHeld.clear();stopJoy();pointer=null}window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput()});
 function swim(dt){const key=(...k)=>k.some(v=>held.has(v))?1:0;let sx=joyX+key('d','arrowright')-key('a','arrowleft'),sz=-joyY+key('w','arrowup')-key('s','arrowdown');const n=Math.max(1,Math.hypot(sx,sz));sx/=n;sz/=n;
 forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
@@ -560,8 +563,8 @@ if(benchmarkScale!==null)renderDpr=benchmarkScale;
 const applyRenderSize=createRenderSizer(renderer,camera);
 function resize(){if(mobileMode&&benchmarkScale===null)renderDpr=mobileModule.phoneScale(phoneQuality,Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),maxDpr,renderDpr);phoneDirty=true;return applyRenderSize(canvas.clientWidth,canvas.clientHeight,renderDpr)}
 window.addEventListener('resize',resize);if(mobileMode){window.visualViewport?.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>{clearInput();requestAnimationFrame(resize)});}resize();
-let pointer=null,x=0,y=0;canvas.addEventListener('pointerdown',e=>{if(pointer!==null||phonePaused)return;pointer=e.pointerId;x=e.clientX;y=e.clientY;canvas.setPointerCapture(pointer)});canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;const d=mobileMode?mobileModule.lookDelta(e.clientX-x,e.clientY-y):{yaw:-(e.clientX-x)*.004,pitch:-(e.clientY-y)*.004};yaw+=d.yaw;pitch=Math.max(-1.3,Math.min(1.3,pitch+d.pitch));x=e.clientX;y=e.clientY;aim()});for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(e.pointerId===pointer)pointer=null});
-document.getElementById('reset').onclick=()=>{yaw=review?(review[4]||0):0;pitch=review?review[3]:-.32;swimmer.set(...initialView());clearInput();aim()};
+let pointer=null,x=0,y=0;canvas.addEventListener('pointerdown',e=>{if(pointer!==null||phonePaused)return;pointer=e.pointerId;x=e.clientX;y=e.clientY;canvas.setPointerCapture(pointer)});canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;if(Math.hypot(e.clientX-x,e.clientY-y)>0)releaseFollow('look');const d=mobileMode?mobileModule.lookDelta(e.clientX-x,e.clientY-y):{yaw:-(e.clientX-x)*.004,pitch:-(e.clientY-y)*.004};yaw+=d.yaw;pitch=Math.max(-1.3,Math.min(1.3,pitch+d.pitch));x=e.clientX;y=e.clientY;aim()});for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(e.pointerId===pointer)pointer=null});
+document.getElementById('reset').onclick=()=>{releaseFollow('reset');yaw=review?(review[4]||0):0;pitch=review?review[3]:-.32;swimmer.set(...initialView());clearInput();aim()};
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();status.textContent='Graphics context lost. Reload to retry.';renderer.setAnimationLoop(null)});canvas.addEventListener('webglcontextrestored',()=>location.reload());
 let frames=0,start=performance.now(),last=start,slowWindows=0,fastWindows=0,measuredFps=null;
 let reviewFrames=0,reviewLastFrame=null;
@@ -737,8 +740,8 @@ if(mobileMode){
  phoneUI=mobileModule.installMobileExplorer({status,hint:document.getElementById('hint'),canvas,pad,depth:document.getElementById('depth'),reset:document.getElementById('reset'),clearInput,
  onPause:p=>{phonePaused=p;phoneDirty=true;simulationClock.reset();resetFrameWindow();},
  onQuality:q=>{phoneQuality=q;renderDpr=mobileModule.mobileQuality[q].initial;resize();resetFrameWindow();},
- onLook:action=>{const d=.18;if(action==='look-left')yaw+=d;if(action==='look-right')yaw-=d;if(action==='look-up')pitch=Math.min(1.3,pitch+d);if(action==='look-down')pitch=Math.max(-1.3,pitch-d);aim();},
- onStep:action=>{const f=(action==='forward'?1:action==='back'?-1:0),r=(action==='right'?1:action==='left'?-1:0),u=(action==='rise'?1:action==='dive'?-1:0);const p=advanceSwimmer(swimmer,(-Math.sin(yaw)*f+Math.cos(yaw)*r)*1.8,u*1.2,(-Math.cos(yaw)*f-Math.sin(yaw)*r)*1.8,.2,surfaceHeight,swimCeiling,habitatCollision.blocked,swimBounds);swimmer.set(p.x,p.y,p.z);aim();},
+ onLook:action=>{releaseFollow('look');const d=.18;if(action==='look-left')yaw+=d;if(action==='look-right')yaw-=d;if(action==='look-up')pitch=Math.min(1.3,pitch+d);if(action==='look-down')pitch=Math.max(-1.3,pitch-d);aim();},
+ onStep:action=>{releaseFollow('swim');const f=(action==='forward'?1:action==='back'?-1:0),r=(action==='right'?1:action==='left'?-1:0),u=(action==='rise'?1:action==='dive'?-1:0);const p=advanceSwimmer(swimmer,(-Math.sin(yaw)*f+Math.cos(yaw)*r)*1.8,u*1.2,(-Math.cos(yaw)*f-Math.sin(yaw)*r)*1.8,.2,surfaceHeight,swimCeiling,habitatCollision.blocked,swimBounds);swimmer.set(p.x,p.y,p.z);aim();},
  metrics:()=>({position:swimmer.toArray(),yaw,pitch,dpr:renderDpr,width:canvas.clientWidth,height:canvas.clientHeight,bufferWidth:canvas.width,bufferHeight:canvas.height,joy:[joyX,joyY],depthHeld:depthHeld.size,shaderFailure,contextLost:renderer.getContext().isContextLost(),floor:surfaceHeight(swimmer.x,swimmer.z),ceiling:swimCeiling})});
  document.querySelectorAll('[data-phone-detail]').forEach(el=>phoneUI.details.append(el));
  window.getMobileExplorer=phoneUI.metrics;
@@ -754,39 +757,41 @@ if(trophyPopulation&&ecosystemMode){
  const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:5px;flex-wrap:wrap';
  const select=document.createElement('select');select.id='bassActivity';select.setAttribute('aria-label','Bass activity');select.style.cssText='font:13px system-ui;background:#213e32;color:#fff2db;border:1px solid #8da88f;border-radius:5px;min-height:44px;max-width:140px';
  for(const [value,p] of Object.entries(activityProfiles)){const o=document.createElement('option');o.value=value;o.textContent=p.label;select.append(o)}
- select.value=bassActivity;select.onchange=()=>{bassActivity=select.value;phoneDirty=true;notice.textContent=bassActivity==='normal'?'Natural behavior restored.':'Demonstration mode · feeding not guaranteed.';};
+ select.value=bassActivity;select.onchange=()=>{bassActivity=select.value;phoneDirty=true;if(!fishFollow.key())notice.textContent=bassActivity==='normal'?'Natural behavior restored.':'Demonstration mode · feeding not guaranteed.';};
  const make=(id,label)=>{const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText='position:static;min-height:44px;padding:6px 8px;background:#263a2c;border:1px solid #9aaa85;color:#f5e5bb;font:12px system-ui;border-radius:5px';return b;};
  const bertha=make('findBertha','Big Bertha'),hunt=make('watchHunt','Watch hunt');
- const notice=document.createElement('div');notice.id='predatorNotice';notice.setAttribute('role','status');notice.style.cssText='font-size:10px;line-height:1.3;margin:3px 2px 0;max-width:310px';notice.textContent='Normal · natural behavior';
+ const notice=document.createElement('div');followNotice=notice;notice.id='predatorNotice';notice.setAttribute('role','status');notice.style.cssText='font-size:10px;line-height:1.3;margin:3px 2px 0;max-width:310px';notice.textContent='Normal · natural behavior';
  const wet=(x,y,z)=>(expandedLake?expansion.wetColumn(x,z,surfaceHeight,.30,swimCeiling):Math.abs(x)<19&&z>-37&&z<13)&&y>surfaceHeight(x,z)+.22&&y<swimCeiling&&!habitatCollision.blocked(x,y,z);
  function observe(key){
   const p=trophyPopulation.inspectionTarget(key);if(!p)return false;
-  for(const d of [Math.max(.65,p.length*2.1),Math.max(.85,p.length*3),Math.max(1.2,p.length*4.2),Math.max(.38,p.length*1.3)]){
-   for(const a of [Math.PI/2,-Math.PI/2,1.08,-1.08,2.05,-2.05,0,Math.PI]){
-    const ang=p.yaw+a,ex=p.x+Math.sin(ang)*d,ez=p.z+Math.cos(ang)*d,ey=Math.max(p.y+d*.14,surfaceHeight(ex,ez)+.27);
-    if(!wet(ex,ey,ez))continue;
-    const n=Math.ceil(d/.05);
-    if(!Array.from({length:n},(_,i)=>(i+1)/n).every(t=>wet(ex+(p.x-ex)*t,ey+(p.y-ey)*t,ez+(p.z-ez)*t)))continue;
-    clearInput();swimmer.set(ex,ey,ez);yaw=Math.atan2(ex-p.x,ez-p.z);pitch=Math.atan2(p.y-ey,Math.hypot(p.x-ex,p.z-ez));aim();return true;
-   }
-  }
-  return false;
+  const view=trackingView(p,null,{wet,ground:surfaceHeight,ceiling:swimCeiling,initial:true});
+  if(!view)return false;
+  clearInput();const eye=view.position;swimmer.set(eye.x,eye.y,eye.z);yaw=Math.atan2(eye.x-p.x,eye.z-p.z);pitch=Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z));aim();return true;
  }
- bertha.onclick=()=>{notice.textContent=observe('trophy-0')?'Big Bertha · 20 lb scenario female':'No clear viewing angle; try again.'};
- hunt.onclick=()=>{const predators=trophyPopulation.predators().filter(p=>p.huntAllowed),active=predators.filter(p=>p.mode==='approach');const prey=[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[])];
+ bertha.onclick=()=>{if(fishFollow.key()==='trophy-0'){releaseFollow('button');return}if(observe('trophy-0')){fishFollow.start('trophy-0');notice.textContent='Big Bertha · tracking locked · move to release';}else notice.textContent='No clear viewing angle; try again.';};
+ hunt.onclick=()=>{releaseFollow('watch hunt');const predators=trophyPopulation.predators().filter(p=>p.huntAllowed),active=predators.filter(p=>p.mode==='approach');const prey=[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[])];
   const candidates=(active.length?active:predators).map(p=>({p,d:prey.reduce((d,q)=>q.length<p.length*.4?Math.min(d,Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)):d,Infinity)})).sort((a,b)=>a.d-b.d);
   const found=candidates.find(c=>observe(c.p.key));notice.textContent=found?(active.length?'Watching an active pursuit.':'Watching a possible feeding opportunity.'):'No active feeding opportunity; try later.';
  };
  row.append(select,bertha,hunt);panel.append(row,notice);document.body.append(panel);
  window.getPredatorActivity=()=>({activity:bassActivity,captures:visualPredation?.captureCount()??0,attempts:visualPredation?.snapshot().attempts??0});
 }
+function updateFishFollow(dt){
+ if(!fishFollow.key()||!trophyPopulation)return;
+ const wet=(x,y,z)=>(expandedLake?expansion.wetColumn(x,z,surfaceHeight,.30,swimCeiling):Math.abs(x)<19&&z>-37&&z<13)&&y>surfaceHeight(x,z)+.22&&y<swimCeiling&&!habitatCollision.blocked(x,y,z);
+ const v=fishFollow.update(dt,key=>trophyPopulation.inspectionTarget(key),swimmer,{wet,ground:surfaceHeight,ceiling:swimCeiling});
+ if(!v){releaseFollow('fish unavailable');return}const p=v.target,eye=v.position;
+ swimmer.set(eye.x,eye.y,eye.z);yaw=Math.atan2(eye.x-p.x,eye.z-p.z);pitch=Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z));aim();
+ const msg=v.obstructed?'Big Bertha · tracking · cover obstructs view':'Big Bertha · tracking locked · move to release';if(followNotice&&followNotice.textContent!==msg)followNotice.textContent=msg;
+}
+window.getFishFollow=()=>{const state=fishFollow.metrics();camera.updateMatrixWorld();const p=state.target;const screen=p?new T.Vector3(p.x,p.y,p.z).project(camera):null;return {...state,camera:swimmer.toArray(),screen:screen?{x:screen.x,y:screen.y,z:screen.z}:null};};
 if(expandedLake){
  const {installLakeMap}=await import('./expanded-map.mjs');
  const environmentView=(await import('./lake-environment.mjs')).createLakeEnvironment({surfaceY:8});
- const map=installLakeMap({ground:surfaceHeight,blocked:habitatCollision.blocked,position:()=>swimmer,travel:(p,site)=>{clearInput();swimmer.set(p.x,p.y,p.z);yaw=Math.atan2(p.x-site.look[0],p.z-site.look[1]);pitch=site.id==='lilies'?.38:site.id==='shallows'?.18:site.id==='basin'?.14:-.10;aim();expandedHabitat?.update(camera);},sample:()=>ecology?.environment().sample(swimmer.x,swimmer.y,swimmer.z)??environmentView.sample(swimmer.x,swimmer.y,swimmer.z)});
+ const map=installLakeMap({ground:surfaceHeight,blocked:habitatCollision.blocked,position:()=>swimmer,travel:(p,site)=>{releaseFollow('map');clearInput();swimmer.set(p.x,p.y,p.z);yaw=Math.atan2(p.x-site.look[0],p.z-site.look[1]);pitch=site.id==='lilies'?.38:site.id==='shallows'?.18:site.id==='basin'?.14:-.10;aim();expandedHabitat?.update(camera);},sample:()=>ecology?.environment().sample(swimmer.x,swimmer.y,swimmer.z)??environmentView.sample(swimmer.x,swimmer.y,swimmer.z)});
  window.getExpandedLake=()=>({bounds:expansion.bounds,position:swimmer.toArray(),bottom:surfaceHeight(swimmer.x,swimmer.z),depth:8-swimmer.y,habitat:expandedHabitat.metrics(),terrainTiles:{total:terrainTiles.length,visible:terrainTiles.filter(t=>t.visible).length},environment:ecology?.environment().sample(swimmer.x,swimmer.y,swimmer.z)??environmentView.sample(swimmer.x,swimmer.y,swimmer.z),...map.metrics()});
 }
-renderer.setAnimationLoop(()=>{expandedHabitat?.update(camera);updateTerrainTiles();const stamp=performance.now();if(mobileMode&&(phonePaused||document.hidden)){last=stamp;simulationClock.reset();if(phoneDirty&&!document.hidden){renderer.render(scene,camera);phoneDirty=false;}return;}const dt=Math.max(0,(stamp-last)*.001);swim(dt);simulationClock.advance(dt,step=>{candidateSchool?.update(step);shinerSchool?.update(step);speciesDiversity?.update(step);trophyPopulation?.update(step);tickEcosystem(step);waterTime.value+=step;});last=stamp;frames++;const now=performance.now();if(now-start>2000){const fps=frames*1000/(now-start);measuredFps=fps;slowWindows=fps<28?slowWindows+1:0;fastWindows=fps>54?fastWindows+1:0;let next=renderDpr;if(benchmarkScale===null){if(mobileMode)next=mobileModule.nextPhoneScale({quality:phoneQuality,width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight),dpr:maxDpr,current:renderDpr,fps,slow:slowWindows,fast:fastWindows});else if(fps<15)next=Math.max(.5,renderDpr*.72);else if(slowWindows>=2)next=Math.max(.5,renderDpr-.12);else if(fastWindows>=4)next=Math.min(maxDpr,renderDpr+.10);}if(next!==renderDpr){renderDpr=next;resize();slowWindows=fastWindows=0}status.textContent=(expandedLake?'BASS LAB | Expanded lake':'BASS LAB | Micro-habitat')+(review?' / '+reviewMode:'')+' · '+(fps<1?fps.toFixed(2):fps.toFixed(1))+' FPS · '+(waterSurface.value-swimmer.y).toFixed(1)+' m depth · '+Math.round(renderDpr*100)+'% scale'+(benchmarkScale!==null?' fixed':'')+' · '+photoSummary();frames=0;start=now}renderer.render(scene,camera);noteReviewFrame(performance.now());if(shaderFailure){renderer.setAnimationLoop(null);return}});
+renderer.setAnimationLoop(()=>{expandedHabitat?.update(camera);updateTerrainTiles();const stamp=performance.now();if(mobileMode&&(phonePaused||document.hidden)){last=stamp;simulationClock.reset();if(phoneDirty&&!document.hidden){renderer.render(scene,camera);phoneDirty=false;}return;}const dt=Math.max(0,(stamp-last)*.001);swim(dt);simulationClock.advance(dt,step=>{candidateSchool?.update(step);shinerSchool?.update(step);speciesDiversity?.update(step);trophyPopulation?.update(step);tickEcosystem(step);waterTime.value+=step;});updateFishFollow(dt);last=stamp;frames++;const now=performance.now();if(now-start>2000){const fps=frames*1000/(now-start);measuredFps=fps;slowWindows=fps<28?slowWindows+1:0;fastWindows=fps>54?fastWindows+1:0;let next=renderDpr;if(benchmarkScale===null){if(mobileMode)next=mobileModule.nextPhoneScale({quality:phoneQuality,width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight),dpr:maxDpr,current:renderDpr,fps,slow:slowWindows,fast:fastWindows});else if(fps<15)next=Math.max(.5,renderDpr*.72);else if(slowWindows>=2)next=Math.max(.5,renderDpr-.12);else if(fastWindows>=4)next=Math.min(maxDpr,renderDpr+.10);}if(next!==renderDpr){renderDpr=next;resize();slowWindows=fastWindows=0}status.textContent=(expandedLake?'BASS LAB | Expanded lake':'BASS LAB | Micro-habitat')+(review?' / '+reviewMode:'')+' · '+(fps<1?fps.toFixed(2):fps.toFixed(1))+' FPS · '+(waterSurface.value-swimmer.y).toFixed(1)+' m depth · '+Math.round(renderDpr*100)+'% scale'+(benchmarkScale!==null?' fixed':'')+' · '+photoSummary();frames=0;start=now}renderer.render(scene,camera);noteReviewFrame(performance.now());if(shaderFailure){renderer.setAnimationLoop(null);return}});
 // Explicit review capture renders and reads pixels in the same task; avoids stale or
 // cleared WebGL buffers during adaptive resolution changes. Only enabled in review URLs.
 if(review)window.captureLakeReview=()=>{
