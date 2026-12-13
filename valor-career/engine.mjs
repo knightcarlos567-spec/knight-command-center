@@ -25,8 +25,47 @@ const names=['Sir Aldric','Lady Isolde','Sir Rowan','Sir Gareth','Lady Eleanor',
 export function opponent(k,round=0){const i=(k.day+round*3+k.location)%names.length,level=regions[k.location].level+round*5;const o=rival(names[i],clamp(level));o.colors=['Azure','Silver','Gold','Green'][i%4];o.horse.name=['Bay charger','Grey destrier','Chestnut courser'][i%3];o.skill=clamp(level+(i%3-1)*6);o.strength=clamp(level+(i%4-2)*4);return o;}
 export function enter(k){if(k.event||!available(k)||k.gold<regions[k.location].fee)return false;k.gold-=regions[k.location].fee;k.event={round:0,pass:0,score:[0,0],opponent:opponent(k),region:k.location};return true;}
 function impact(attacker,defender,rng){const p=matchOdds(attacker,defender),r=rng();const points=r<p*.54?2:r<.28+p*.65?1:0;const force=clamp(attacker.strength*.42+attacker.horse.speed*.22+attacker.lance.quality*.24+rng()*20);const protection=defender.armor.quality*.35+defender.armor.condition*.25+defender.horsemanship*.3;const unhorsed=points>0&&rng()<clamp((force-protection+25)/115,.025,.65);return {points,unhorsed,force,zone:zones[Math.floor(rng()*zones.length)],broken:points>0&&rng()<.7};}
-export function careerBout(k,o,rng=Math.random){if(!available(k))return null;const a=structuredClone(k),b=structuredClone(o);const p=impact(a,b,rng),q=impact(b,a,rng);const zone=q.zone,damage=q.points?Math.max(1,Math.round(q.force*.22*(1-k.armor.quality/180))):0;k.plates[zone]=clamp(k.plates[zone]-damage);k.armor.condition=zones.reduce((n,z)=>n+k.plates[z],0)/zones.length;k.lances--;k.fatigue=clamp(k.fatigue+9);k.horse.fatigue=clamp(k.horse.fatigue+8);k.horse.feed=clamp(k.horse.feed-2);if(q.unhorsed){const hurt=Math.round(5+rng()*32);k.injury=clamp(k.injury+hurt);if(hurt>33&&rng()<.03)k.lasting=clamp((k.lasting||0)+3);if(rng()<.08)k.horse.health=clamp(k.horse.health-8);}k.experience++;k.skill=clamp(k.skill+.3);k.horse.courage=clamp(k.horse.courage+.2);const winner=p.unhorsed!==q.unhorsed?p.unhorsed?0:1:p.points===q.points?-1:p.points>q.points?0:1;const record={winner,probability:matchOdds(a,b),zone,damage,fallen:q.unhorsed,opponentFallen:p.unhorsed,player:p,enemy:q,opponent:o.name};k.history.push(record);return record;}
+function applyImpact(k,incoming,rng){
+ const zone=incoming.zone,damage=incoming.points?Math.max(1,Math.round(incoming.force*.22*(1-k.armor.quality/180))):0;
+ if(!k.plates)k.plates=Object.fromEntries(zones.map(z=>[z,k.armor.condition]));
+ k.plates[zone]=clamp(k.plates[zone]-damage);
+ k.armor.condition=zones.reduce((n,z)=>n+k.plates[z],0)/zones.length;
+ if(Number.isInteger(k.lances))k.lances=Math.max(0,k.lances-1);
+ k.fatigue=clamp(k.fatigue+9);k.horse.fatigue=clamp(k.horse.fatigue+8);k.horse.feed=clamp(k.horse.feed-2);
+ if(incoming.unhorsed){const hurt=Math.round(5+rng()*32);k.injury=clamp(k.injury+hurt);if(hurt>33&&rng()<.03)k.lasting=clamp((k.lasting||0)+3);if(rng()<.08)k.horse.health=clamp(k.horse.health-8);}
+ k.experience++;k.skill=clamp(k.skill+.3);k.horse.courage=clamp(k.horse.courage+.2);
+ return {zone,damage};
+}
+export function careerBout(k,o,rng=Math.random){
+ if(!available(k))return null;
+ const a=structuredClone(k),b=structuredClone(o),p=impact(a,b,rng),q=impact(b,a,rng);
+ const {zone,damage}=applyImpact(k,q,rng),enemyWear=applyImpact(o,p,rng);
+ const winner=p.unhorsed!==q.unhorsed?p.unhorsed?0:1:p.points===q.points?-1:p.points>q.points?0:1;
+ const record={winner,probability:matchOdds(a,b),zone,damage,enemyWear,fallen:q.unhorsed,opponentFallen:p.unhorsed,player:p,enemy:q,opponent:o.name};
+ k.history.push(record);return record;
+}
 export function withdraw(k){if(!k.event)return false;k.event=null;k.reputation=Math.max(0,k.reputation-1);return true;}
-export function compete(k,rng=Math.random){if(!k.event)return null;const t=k.event,r=careerBout(k,t.opponent,rng);if(!r)return null;t.pass++;t.score[0]+=r.player.points;t.score[1]+=r.enemy.points;let outcome='pass',purse=0;if(r.fallen||r.opponentFallen||t.pass>=3||!available(k)){const win=!r.fallen&&available(k)&&(r.opponentFallen||t.score[0]>t.score[1]);if(win){k.reputation+=5;t.round++;if(t.round===3){purse=regions[t.region].prize;k.gold+=purse;k.reputation+=15;k.event=null;outcome='champion';}else{t.pass=0;t.score=[0,0];t.opponent=opponent(k,t.round);outcome='round won';}}else{purse=8;k.gold+=purse;k.reputation++;k.event=null;outcome='eliminated';}}return {...r,outcome,purse};}
+export function compete(k,rng=Math.random){
+ if(!k.event)return null;
+ const t=k.event,r=careerBout(k,t.opponent,rng);if(!r)return null;
+ t.pass++;t.score[0]+=r.player.points;t.score[1]+=r.enemy.points;
+ let outcome='pass',purse=0;
+ const rivalReady=t.opponent.injury<=40&&t.opponent.fatigue<=85&&t.opponent.horse.health>=40&&t.opponent.horse.feed>=15;
+ const decisive=r.fallen||r.opponentFallen||!rivalReady;
+ const tied=t.score[0]===t.score[1];
+ if(decisive||t.pass>=3&&!tied||t.pass>=5||!available(k)){
+  // Decisive falls override points; an expended last lance never reverses an already won pass.
+  let win=false;
+  if(r.fallen!==r.opponentFallen)win=r.opponentFallen;
+  else if(!r.fallen&&!r.opponentFallen){
+   if(!rivalReady)win=true;
+   else if(t.pass>=3&&!tied)win=t.score[0]>t.score[1];
+   else if(t.pass>=5&&tied)win=rng()<matchOdds(k,t.opponent);
+  }
+  if(win){k.reputation+=5;t.round++;if(t.round===3){purse=regions[t.region].prize;k.gold+=purse;k.reputation+=15;k.event=null;outcome='champion';}else if(available(k)){t.pass=0;t.score=[0,0];t.opponent=opponent(k,t.round);outcome='round won';}else{k.event=null;purse=8;k.gold+=purse;outcome='round won; unable to continue';}}
+  else{purse=8;k.gold+=purse;k.reputation++;k.event=null;outcome='eliminated';}
+ }
+ return {...r,outcome,purse};
+}
 export function retire(k){if(k.event)return false;k.retired=true;return true;}
 export function restore(raw){const d=newCareer();if(!raw||typeof raw!=='object'||!Number.isFinite(raw.gold)||raw.gold<0||!Number.isInteger(raw.day)||raw.day<1||!raw.horse||!raw.armor||!raw.lance)return d;const k={...d,...raw,horse:{...d.horse,...raw.horse},armor:{...d.armor,...raw.armor},lance:{...d.lance,...raw.lance},plates:{...d.plates,...raw.plates}};if(!regions[k.location]||!Number.isInteger(k.lances)||k.lances<0||!Array.isArray(k.history))return d;return k;}
