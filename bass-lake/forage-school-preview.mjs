@@ -159,7 +159,7 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
     let best=3;
     for(const p of threats)for(let i=0;i<g.state.length;i++){
      const f=g.state[i],d=Math.hypot(p.x-f.x,p.y-f.y,p.z-f.z);
-     if(p.length>=g.meshes[i].scale.x*2.5&&d<best){best=d;threat=p;}
+     if(p.length>=g.meshes[i].scale.x*2.5&&d<best&&sight(f,p)){best=d;threat=p;}
     }
     if(threat)alarmSteps++;
    }
