@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {bassCondition,shapeCondition,huntingDrive,nextSchoolTarget,schoolCenter} from './deepwater-realism.mjs';
+import {stepShadSchool} from './shad-schooling.mjs';
+import {createMetabolism} from './fish-metabolism.mjs';
+import {createBassMotion,stepBassMotion} from './bass-swim-motion.mjs';
+import {createPredator,stepPredator} from './predator-behavior.mjs';
+import {createVisualPredation,mouthPosition} from './visual-predation.mjs';
+import {stepAmbush} from './bass-hunting-styles.mjs';
+const bertha=bassCondition({id:'trophy',length:.7112,phase:0}),roamer=bassCondition({id:'wolf',length:.41,phase:1});
+assert.equal(bertha.name,'Big Bertha');assert.ok(bertha.belly>roamer.belly+.7);assert.ok(bertha.width>roamer.width+.3);
+const m=createMetabolism(.71);assert.ok(shapeCondition(bertha,{...m,stomach:.6}).belly>shapeCondition(bertha,m).belly);
+assert.equal(huntingDrive(m,'inactive',bertha).allowed,false);assert.ok(huntingDrive(m,'aggressive',bertha).drive>huntingDrive(m,'normal',bertha).drive);
+assert.equal(huntingDrive({...m,stomach:.8},'frenzy',bertha).allowed,false);assert.equal(huntingDrive(m,'frenzy',bertha,{oxygenMgL:2}).allowed,false);
+let swim=createBassMotion({length:.71});for(let i=0;i<100;i++)swim=stepBassMotion(swim,.05,{velocity:{x:0,y:0,z:0},mode:'hold'});const hover=swim.drive;assert.equal(swim.stage,'hover');
+for(let i=0;i<100;i++)swim=stepBassMotion(swim,.05,{velocity:{x:1,y:0,z:.5},mode:'approach'});assert.equal(swim.stage,'burst');assert.ok(swim.drive>hover*5);assert.ok(swim.tailHz>1);
+const wet=(x,y,z)=>Math.abs(x)<12&&Math.abs(z)<12&&y>.2&&y<6;
+const route=[{x:0,y:3,z:0},{x:1,y:3,z:1},{x:-1,y:3,z:-1}];
+let fish=Array.from({length:12},(_,i)=>({id:'f'+i,x:.17*(i%4),y:3+.16*Math.floor(i/4),z:0,phase:i*2.39996,velocity:{x:.1,y:0,z:.3}})),nav={},targets=new Set();
+for(let i=0;i<2400;i++){nav=nextSchoolTarget(nav,fish,route,wet,i*.05);targets.add(JSON.stringify(nav.target));fish=stepShadSchool(fish,.05,{natural:true,profile:'shad',target:nav.target,isWet:wet,time:i*.05});assert.ok(fish.every(f=>wet(f.x,f.y,f.z)&&Number.isFinite(f.velocity.x)));}
+assert.ok(targets.size>=8);assert.ok(nav.serial>=8);
+const threat={x:fish[0].x+.1,y:fish[0].y,z:fish[0].z,length:.7,key:'pred'};
+let escape=fish;for(let i=0;i<8;i++)escape=stepShadSchool(escape,.05,{natural:true,profile:'shad',target:nav.target,isWet:wet,predators:[threat],time:120+i*.05});
+assert.ok(escape.some(f=>f.alarm>.2));assert.ok(escape.some(f=>f.mode==='escape'));
+for(let i=0;i<180;i++)escape=stepShadSchool(escape,.05,{natural:true,profile:'shad',target:nav.target,isWet:wet,time:121+i*.05});assert.ok(escape.every(f=>f.alarm<.13));
+let p=createPredator('largemouth-bass',{x:0,y:3,z:0},.71);const prey={id:'bait',length:.075,x:0,y:3,z:1.2,velocity:{x:0,y:0,z:0}};
+for(let i=0;i<60;i++)p=stepAmbush(p,.05,{wet,home:p.home,prey:[prey],drive:1.5});assert.ok(p.position.z>.3);assert.ok(wet(p.position.x,p.position.y,p.position.z));
+let mode='inactive',captures=0,forage=[{...prey,x:0,y:3,z:.36}];const pred={x:0,y:3,z:0,key:'trophy-0',species:'largemouth-bass',length:.71,yaw:0,pitch:0,mode:'approach',huntAllowed:true,targetId:'bait'};
+const visual=createVisualPredation({getActivity:()=>mode});
+const take=id=>{const i=forage.findIndex(x=>x.id===id);if(i<0)return false;forage.splice(i,1);captures++;return true};
+const pull=(id,q,d)=>{const f=forage.find(x=>x.id===id);if(!f)return false;Object.assign(f,q);return true};
+for(let i=0;i<10;i++)visual.step(.05,[pred],forage,take,()=>true,pull);assert.equal(visual.snapshot().attempts,0);
+mode='frenzy';let maxGape=0;for(let i=0;i<30;i++){visual.step(.05,[pred],forage,take,()=>true,pull);maxGape=Math.max(maxGape,visual.pose(pred.key).gape);}
+assert.equal(captures,1);assert.ok(maxGape>.46);assert.equal(visual.captureCount(),1);assert.equal(visual.snapshot().recentEvents[0].sequence,'aim-suction-swallow');
+const blocked=createVisualPredation();blocked.step(.05,[pred],[{...prey,z:.36}],()=>{throw Error('capture through cover')},()=>false);assert.equal(blocked.snapshot().attempts,0);
+console.log(JSON.stringify({bodyCondition:bertha.belly,roamer:roamer.belly,schoolSteps:2400,distinctDestinations:targets.size,captures,maxGape,allPassed:true}));
