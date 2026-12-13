@@ -25,7 +25,7 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
  const material=source.material.clone();
  if(realism){material.color.multiplyScalar(.69);material.roughness=.50;material.metalness=.14;}
  material.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun});
+  Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,lakeLamp:waterTime.lamp??{value:0}});
   shader.vertexShader=(anatomy?'attribute float dorsalRay; varying float fishRay;\n':'')+'uniform float waterTime; varying vec3 fishWorld; varying vec3 fishLocal;\n'+shader.vertexShader;
   if(realism)shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
    vec3 origin=modelMatrix[3].xyz;
