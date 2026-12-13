@@ -1,3 +1,4 @@
+import {nextSchoolTarget} from './deepwater-realism.mjs';
 // Candidate-only integration. Herring source remains intact; not approved as threadfin shad.
 // Uses actual local GLB geometry, existing textures, shared geometry and GPU body waves.
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -152,7 +153,7 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
  function update(dt){acc=Math.min(.2,acc+Math.max(0,dt));while(acc>=.05){
   for(const g of groups){
    if(inspection||!g.state.length)continue;
-   if(living){const next=advanceRoute(g.route,g.index,g.state);if(next!==g.index)g.visits++;g.index=next;}
+   if(living&&!natural){const next=advanceRoute(g.route,g.index,g.state);if(next!==g.index)g.visits++;g.index=next;}
    let threat=null;
    if(ecosystem){
     let best=3;
@@ -162,8 +163,9 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
     }
     if(threat)alarmSteps++;
    }
-   let target=natural?glideTarget(g.route,g.index,g.state,wet):g.route[g.index];
-   if(foodField&&!threat){if(steps%12===0||g.foodTarget===undefined){const center=g.state.reduce((a,p)=>({x:a.x+p.x/g.state.length,y:a.y+p.y/g.state.length,z:a.z+p.z/g.state.length}),{x:0,y:0,z:0});g.foodTarget=foodField.target(profile,center,1.6,sight)}if(g.foodTarget){target=g.foodTarget;for(const p of g.state)if(foodField.eat(profile,p.id,p,g.foodTarget.id))p.lastMeal=steps*.05}}
+   if(natural&&living&&!threat){const old=g.nav?.serial??0;g.nav=nextSchoolTarget(g.nav??{},g.state,g.route,wet,steps*.05,shiner);if(g.nav.serial!==old)g.visits++;}
+   let target=natural&&living?g.nav?.target??g.route[g.index]:g.route[g.index];
+   if(foodField&&!threat&&(!natural||steps%180<55)){if(steps%12===0||g.foodTarget===undefined){const center=g.state.reduce((a,p)=>({x:a.x+p.x/g.state.length,y:a.y+p.y/g.state.length,z:a.z+p.z/g.state.length}),{x:0,y:0,z:0});g.foodTarget=foodField.target(profile,center,1.6,sight)}if(g.foodTarget){target=g.foodTarget;for(const p of g.state)if(foodField.eat(profile,p.id,p,g.foodTarget.id))p.lastMeal=steps*.05}}
    g.state=stepShadSchool(g.state,.05,{target,isWet:wet,current:ecosystem?currentFlow:{x:.015,y:0,z:0},threat:null,predators:ecosystem?threats:[],clear:sight,profile:ecosystem?profile:'legacy',natural,time:steps*.05});
   }
   if(recruitEnabled)recruitment.update(.05,recruit);
@@ -201,5 +203,5 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
    captures++;if(recruitEnabled)recruitment.record(g);return true;
   }return false;
  }
- return {update,setEcosystemContext,capture,drawToward,prey:()=>groups.flatMap(g=>g.state.map((p,i)=>({id:p.id,x:p.x,y:p.y,z:p.z,velocity:{...p.velocity},species:profile,alarm:p.alarm??0,mode:p.mode??'school',length:g.meshes[i].scale.x}))),metrics:()=>{const state=groups.flatMap(g=>g.state);return {count:state.length,steps,originalCount,behaviorProfile:profile,feedingGuild:shiner?'plankton-and-small-invertebrates':'plankton',captures,recruits:recruitment.snapshot().recruits,pendingRecruits:recruitment.snapshot().pending,replenishmentEnabled:recruitEnabled,alarmSteps,ecosystem,prey:groups.flatMap(g=>g.state.map((p,i)=>({id:p.id,x:p.x,y:p.y,z:p.z,velocity:{...p.velocity},species:profile,alarm:p.alarm??0,mode:p.mode??'school',length:g.meshes[i].scale.x}))),positions:state.map(({x,y,z})=>({x,y,z})),allWet:state.every(p=>wet(p.x,p.y,p.z)),sharedGeometry:meshes.every(m=>m.geometry===geometry)&&batches.every(m=>m.geometry===geometry),instanced:useBatches,renderObjects:useBatches?batches.length:meshes.length,renderedInstances:useBatches?batches.reduce((n,b)=>n+b.count,0):meshes.length,schoolCount:groups.length,worldAnchored:living,routeVisits:groups.map(g=>g.visits),routes:groups.map(g=>g.route),realism,expanded,anatomy,anatomyReport,inspection,natural,large,fishLengths:meshes.map(m=>m.scale.x),shiner,speciesStatus:shiner?'golden shiner candidate; adapted herring, not exact species':'unapproved herring adaptation'};}};
+ return {update,setEcosystemContext,capture,drawToward,prey:()=>groups.flatMap(g=>g.state.map((p,i)=>({id:p.id,x:p.x,y:p.y,z:p.z,velocity:{...p.velocity},species:profile,alarm:p.alarm??0,mode:p.mode??'school',length:g.meshes[i].scale.x}))),metrics:()=>{const state=groups.flatMap(g=>g.state);return {count:state.length,steps,originalCount,behaviorProfile:profile,feedingGuild:shiner?'plankton-and-small-invertebrates':'plankton',captures,recruits:recruitment.snapshot().recruits,pendingRecruits:recruitment.snapshot().pending,replenishmentEnabled:recruitEnabled,alarmSteps,ecosystem,prey:groups.flatMap(g=>g.state.map((p,i)=>({id:p.id,x:p.x,y:p.y,z:p.z,velocity:{...p.velocity},species:profile,alarm:p.alarm??0,mode:p.mode??'school',length:g.meshes[i].scale.x}))),positions:state.map(({x,y,z})=>({x,y,z})),allWet:state.every(p=>wet(p.x,p.y,p.z)),sharedGeometry:meshes.every(m=>m.geometry===geometry)&&batches.every(m=>m.geometry===geometry),instanced:useBatches,renderObjects:useBatches?batches.length:meshes.length,renderedInstances:useBatches?batches.reduce((n,b)=>n+b.count,0):meshes.length,schoolCount:groups.length,worldAnchored:living,routeVisits:groups.map(g=>g.visits),navigation:natural?'open-water variable destinations':'fixed route',schoolTargets:groups.map(g=>g.nav?.target??null),routes:groups.map(g=>g.route),realism,expanded,anatomy,anatomyReport,inspection,natural,large,fishLengths:meshes.map(m=>m.scale.x),shiner,speciesStatus:shiner?'golden shiner candidate; adapted herring, not exact species':'unapproved herring adaptation'};}};
 }
