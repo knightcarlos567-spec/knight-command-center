@@ -1,5 +1,5 @@
 import * as e from './engine.mjs';
-import {cinema} from './cinema.mjs';
+import {artCinema as cinema} from './art-cinema.mjs';
 const $=id=>document.getElementById(id), key='valor-career-v2';
 let k;try{k=e.restore(JSON.parse(localStorage.getItem(key)))}catch{k=e.newCareer()}
 let busy=false, saveOK=true, message='Prepare your champion. Enter a tournament when ready.';
@@ -34,5 +34,6 @@ function render(){
 }
 function travelCost(){const dest=e.regions[Number($('travel').value)]||e.regions[k.location],d=Math.ceil(Math.abs(dest.mile-e.regions[k.location].mile)/40);$('travelcost').textContent=d+' travel days · '+d*5+' gold · fatigue increases.'}
 $('travel').onchange=travelCost;$('travelgo').onclick=()=>action(()=>e.travelTo(k,Number($('travel').value)),'Arrived at destination.');$('withdraw').onclick=()=>action(()=>e.withdraw(k),'Withdrew from tournament.');
-$('joust').onclick=async()=>{if(busy)return;if(!k.event){action(()=>e.enter(k),'Tournament entered. Press Joust to begin.');return}const o=structuredClone(k.event.opponent),r=e.compete(k);if(!r){message='Unable to compete. Withdraw and recover.';render();return}busy=true;message='Both riders are charging.';save();render();try{await view.play(r,colorMap[k.colors],colorMap[o.colors])}catch{message='Animation unavailable.'}finally{busy=false;message=(r.fallen?'You were unhorsed. ':r.opponentFallen?'Opponent unhorsed. ':'Both riders remained mounted. ')+r.outcome+' · '+r.player.points+'–'+r.enemy.points+' points · '+r.zone+' damage '+r.damage+(r.purse?' · Earned '+r.purse+' gold':'');save();render()}};
+$('joust').onclick=async()=>{if(busy)return;if(!k.event){action(()=>e.enter(k),'Tournament entered. Press Joust to begin.');return}const o=structuredClone(k.event.opponent),r=e.compete(k);if(!r){message='Unable to compete. Withdraw and recover.';render();return}busy=true;message='Both riders are charging.';save();render();let animationFailed=false;try{await view.play(r,colorMap[k.colors],colorMap[o.colors])}catch{animationFailed=true}finally{busy=false;message=(animationFailed?'Animation unavailable; result saved. ':'')+(r.fallen&&r.opponentFallen?'Both riders were unhorsed. ':r.fallen?'You were unhorsed. ':r.opponentFallen?'Opponent unhorsed. ':'Both riders remained mounted. ')+r.outcome+' · '+r.player.points+'–'+r.enemy.points+' points · '+r.zone+' damage '+r.damage+(r.purse?' · Earned '+r.purse+' gold':'');save();render()}};
+await view.ready;
 view.draw(0,null,colorMap[k.colors],'#315e8e');save();render();
