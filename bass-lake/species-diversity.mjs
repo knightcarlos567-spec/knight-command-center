@@ -15,7 +15,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
   if(materialCache.has(source))return materialCache.get(source);
   const m=source.clone();
   m.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun});
+   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,lakeLamp:waterTime.lamp??{value:0}});
    shader.vertexShader='varying vec3 diversityWorld;\n'+shader.vertexShader;
    shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec4 diversityP=vec4(transformed,1.0);
