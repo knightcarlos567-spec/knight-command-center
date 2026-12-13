@@ -1,0 +1,63 @@
+name: Valor mobile acceptance
+on:
+  push:
+    branches: [valor/career-simulation]
+    paths: ['valor-career/**', '.github/workflows/valor-mobile.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node valor-career/engine.test.mjs
+      - run: |
+          node --check valor-career/game.mjs
+          node --check valor-career/cinema.mjs
+          npm install --prefix /tmp/valor-browser --no-save --package-lock=false playwright@1.51.1
+          /tmp/valor-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8080 > /tmp/valor-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/valor-browser/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const browser=await chromium.launch();
+          try {
+            const page=await browser.newPage({...devices['iPhone 13']});
+            const errors=[];
+            page.on('pageerror',e=>errors.push(e.message));
+            page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});
+            await page.goto('http://localhost:8080/valor-career/');
+            await page.waitForFunction(()=>document.querySelector('#stats').children.length===4);
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            fs.mkdirSync('valor-verification',{recursive:true});
+            await page.screenshot({path:'valor-verification/mobile-home.png',fullPage:true});
+            await page.locator('#joust').click();
+            assert.equal(await page.locator('#joust').innerText(),'JOUST');
+            await page.locator('#joust').click();
+            await page.waitForFunction(()=>document.querySelector('#shot').textContent==='RIDER VIEW');
+            await page.screenshot({path:'valor-verification/rider-view.png'});
+            await page.waitForFunction(()=>document.querySelector('#shot').textContent==='AFTERMATH');
+            await page.waitForFunction(()=>!document.querySelector('#withdraw').disabled||document.querySelector('#status').textContent.includes('points'));
+            const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('valor-career-v2')));
+            assert.equal(state.history.length,1);
+            assert.equal(state.lances,7);
+            await page.screenshot({path:'valor-verification/aftermath.png',fullPage:true});
+            await page.reload();
+            await page.waitForFunction(()=>document.querySelector('#stats').children.length===4);
+            assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('valor-career-v2'))),state);
+            assert.deepEqual(errors,[]);
+            console.log('Mobile viewport, entry, automatic joust, camera transition, career save and reload passed');
+          } finally {await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: valor-mobile-verification
+          path: valor-verification/
+          retention-days: 7
