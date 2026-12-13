@@ -1,0 +1,36 @@
+/* KNIGHT training hall: aged brass, iron, walnut and oxblood. Layout and anatomy keys retained. */
+:root{color-scheme:dark;--bg:#17130f;--p:#252019;--line:#806846;--text:#f2e6ce;--muted:#c7b89d;--orange:#ff9d42;--blue:#54b8e8;--brass:#d2ad70}
+html,body{background:#17130f;color:var(--text)}
+body{background:radial-gradient(ellipse at 45% 20%,#3a2e22 0,#17130f 75%)}
+header{background:linear-gradient(180deg,#433321,#221a13);border-color:#a98a58;box-shadow:0 2px 8px #0007;display:flex;justify-content:space-between}
+header b,.jarvis-wordmark{background:none!important;clip-path:none!important;border:0!important;box-shadow:none!important;color:#ead3a4!important;text-shadow:none!important}
+.brand-mark{color:#d3ab6b!important;font-size:21px!important;text-shadow:0 2px 2px #000}
+.brand-text,.brand-text strong,.jarvis-wordmark strong{font-family:Georgia,serif;color:#f3d5a1!important;text-shadow:none!important}
+.brand-text .version,.jarvis-wordmark small{color:#cab28a!important}
+.reactor{border:1px solid #c09b60!important;border-radius:2px 2px 45% 45%!important;background:linear-gradient(145deg,#b7a07b,#3b362e)!important;box-shadow:none!important;animation:none!important}
+.reactor::before,.reactor::after{display:none!important}
+main{background:transparent!important}
+.pane,.exercise-bar,.pane:first-child,.secondary-pane{background:linear-gradient(145deg,#31261c,#201b16 55%,#171411)!important;border-color:#8c714b!important;border-radius:5px;box-shadow:inset 0 0 0 2px #17130f,0 2px 8px #0005!important;clip-path:none!important}
+.hero::before,.secondary-pane::before,.exercise-bar::before{border-top-color:#be9c6266!important;border-bottom-color:#be9c6244!important}
+.hero .title,.secondary-pane .title,.title{background:linear-gradient(#493622,#2b2118)!important;color:#f1d9ac!important;border-color:#92754a!important;font-family:Georgia,serif;letter-spacing:.05em}
+.anatomy-stage{background:#1b1814!important;border-color:#9c7b49!important;box-shadow:inset 0 0 18px #0008!important}
+.stage-corner{filter:none!important;border-color:#b9965d!important}
+.stage-reticle,.stage-readout{display:none!important}
+.counter-panel{background:linear-gradient(145deg,#382a1e,#211b15 60%,#2e241a)!important;border-color:#9a7a4e!important;box-shadow:inset 0 0 12px #0004!important}
+.hud-section-label,.mode-indicator,.schedule-status,.target-status{color:#dbc292!important;text-shadow:none!important}
+.active-exercise{font-family:Georgia,serif;color:#f5ddad!important;text-shadow:none!important;letter-spacing:.025em}
+button,select,input,.info,.status,.logitem,.summary div,.target-readout,.week-cell,.session-meter{background:linear-gradient(#33291e,#211b15)!important;color:#f1e4ca!important;border-color:#92734a!important;border-radius:5px;box-shadow:none!important}
+button:disabled{opacity:.5}button:active:not(:disabled){filter:brightness(1.2)}
+.counter-fields input{background:#181511!important;color:#f5dba6!important;text-shadow:none!important}
+.go,#coachOpen,#coachRepeat{background:linear-gradient(#853d36,#4d211f)!important;border:1px solid #d3ae71!important;color:#fff0d0!important;box-shadow:inset 0 0 0 2px #4a241d!important}
+.go::before{content:'✓ ';color:#f2d8a1!important}
+#nextRoutine,.view-switch button[aria-pressed=true],.routine-list button[aria-current=true]{border-color:#d4b27a!important;color:#f3d4a0!important}
+.legend b{text-shadow:none!important}.legend .gold-key,.target-focus span{color:#ffd075!important}.target-primary span{color:#ff9d42!important}.target-support span{color:#7bdcff!important}
+.target-readout small{color:#d5b98c!important}.meter-track,.bar-track{background:#4c3927!important;border-color:#93734a!important}.meter-track>div{background:#c7a165!important;box-shadow:none!important}.bar-fill{background:#bd995e!important}.day-muscle-row .bar-fill{background:linear-gradient(90deg,#54b8e8,#ff9d42)!important}
+.week-cell.current{border-color:#e3bd7d!important}.week-cell.lift{color:#e5c895!important}
+header a{color:#e9cd9e!important}.brand-mark,.reactor{flex-shrink:0}
+#coachOpen{min-height:38px;font:700 12px Georgia,serif;padding:6px 4px;flex-shrink:0}
+#coachDialog{width:min(475px,calc(100vw - 24px));max-height:85dvh;overflow:auto;background:linear-gradient(150deg,#34281d,#1a1511);color:#f1e4ca;border:1px solid #be9a60;border-radius:8px;padding:16px;box-shadow:0 20px 70px #000b}
+#coachDialog::backdrop{background:#100b09ba}.coach-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.coach-title h2{font:600 24px Georgia;margin:0;color:#f0d1a0}.coach-kicker{font-size:10px;letter-spacing:.14em;color:#c5a879;text-transform:uppercase}.coach-facts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.coach-facts div{border:1px solid #715c40;padding:9px;background:#211b15;border-radius:5px}.coach-facts strong{display:block;font:600 20px Georgia;color:#f5d7a0}.coach-facts small{color:#cbbba1}.coach-note{font-size:14px;line-height:1.45;color:#dfcfb4}.coach-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.coach-actions button{min-height:44px}.coach-target{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}.coach-target select{width:auto}.coach-readout{border:1px solid #826745;background:#211b15;padding:11px;border-radius:5px;line-height:1.5;font-size:14px}
+@media(max-width:760px),(orientation:landscape) and (max-height:600px){header{gap:4px;padding:3px 6px}.jarvis-wordmark small{display:none}.brand-mark{font-size:15px!important}.brand-text strong{font-size:12px!important}.jarvis-wordmark .reactor{display:none}#coachOpen{min-height:36px}.hero-grid{min-height:0}}
+@media(max-width:390px){header .jarvis-wordmark{display:none!important}.brand-text strong{font-size:12px!important}}
