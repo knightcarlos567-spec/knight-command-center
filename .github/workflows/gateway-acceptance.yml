@@ -1,0 +1,59 @@
+name: Knight gateway acceptance
+on:
+  push:
+    branches: [gateway/knight-hall]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check gateway.mjs
+          npm install --prefix /tmp/gate-test --no-save --package-lock=false playwright@1.51.1
+          /tmp/gate-test/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8080 >/tmp/gate-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/gate-test/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const b=await chromium.launch();
+          try{
+            fs.mkdirSync('gateway-verification',{recursive:true});
+            const p=await b.newPage({...devices['iPhone 13']});
+            const errors=[];p.on('pageerror',e=>errors.push(e.message));
+            await p.goto('http://localhost:8080/');
+            await p.waitForFunction(()=>document.querySelector('#rotation').onclick);
+            assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            const snap=()=>p.locator('#helm').evaluate(c=>c.toDataURL());
+            const a=await snap();await p.waitForTimeout(300);assert.notEqual(await snap(),a);
+            await p.locator('#rotation').click();const still=await snap();await p.waitForTimeout(250);assert.equal(await snap(),still);
+            await p.screenshot({path:'gateway-verification/mobile-gate.png'});
+            await p.locator('#enter').click();await p.waitForTimeout(800);
+            assert.ok((await p.locator('#stations').boundingBox()).y<100);
+            await p.screenshot({path:'gateway-verification/mobile-stations.png',fullPage:true});
+            const urls=await p.locator('.station').evaluateAll(a=>a.map(x=>x.href));
+            assert.equal(urls.length,4);
+            for(const u of urls){const res=await p.request.get(u);assert.equal(res.status(),200,u)}
+            const d=await b.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+            d.on('pageerror',e=>errors.push(e.message));await d.goto('http://localhost:8080/');
+            await d.waitForFunction(()=>document.querySelector('#rotation').onclick);
+            assert.equal(await d.locator('#rotation').innerText(),'Rotate helmet');
+            await d.screenshot({path:'gateway-verification/desktop-gate.png'});
+            await d.locator('#enter').click();await d.screenshot({path:'gateway-verification/desktop-stations.png'});
+            assert.deepEqual(errors,[]);
+            console.log('Mobile and desktop gateway, rotation, reduced motion, station navigation and four station HTTP checks passed.');
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gateway-verification
+          path: gateway-verification/
+          retention-days: 7
