@@ -1,7 +1,7 @@
 name: Knight gateway acceptance
 on:
   push:
-    branches: [gateway/knight-hall]
+    branches: [gateway/knight-hall, gateway/cinematic-art]
 permissions:
   contents: read
 jobs:
@@ -15,6 +15,7 @@ jobs:
           node-version: '22'
       - run: |
           node --check gateway.mjs
+          node --check gateway-helmet.mjs
           npm install --prefix /tmp/gate-test --no-save --package-lock=false playwright@1.51.1
           /tmp/gate-test/node_modules/.bin/playwright install --with-deps chromium
       - run: |
@@ -23,13 +24,16 @@ jobs:
           import {chromium,devices} from '/tmp/gate-test/node_modules/playwright/index.mjs';
           import assert from 'node:assert/strict';
           import fs from 'node:fs';
-          const b=await chromium.launch();
+          const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
           try{
             fs.mkdirSync('gateway-verification',{recursive:true});
             const p=await b.newPage({...devices['iPhone 13']});
             const errors=[];p.on('pageerror',e=>errors.push(e.message));
             await p.goto('http://localhost:8080/');
             await p.waitForFunction(()=>document.querySelector('#rotation').onclick);
+            await p.waitForFunction(()=>document.body.dataset.art==='ready');
+            assert.equal(await p.locator('#helm').getAttribute('data-renderer'),'webgl');
+            assert.equal(await p.locator('.station-art.cinematic-art').count(),4);
             assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             const snap=()=>p.locator('#helm').evaluate(c=>c.toDataURL());
             const a=await snap();await p.waitForTimeout(300);assert.notEqual(await snap(),a);
@@ -44,11 +48,13 @@ jobs:
             const d=await b.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
             d.on('pageerror',e=>errors.push(e.message));await d.goto('http://localhost:8080/');
             await d.waitForFunction(()=>document.querySelector('#rotation').onclick);
+            await d.waitForFunction(()=>document.body.dataset.art==='ready');
+            assert.equal(await d.locator('#helm').getAttribute('data-renderer'),'webgl');
             assert.equal(await d.locator('#rotation').innerText(),'Rotate helmet');
             await d.screenshot({path:'gateway-verification/desktop-gate.png'});
             await d.locator('#enter').click();await d.screenshot({path:'gateway-verification/desktop-stations.png'});
             assert.deepEqual(errors,[]);
-            console.log('Mobile and desktop gateway, rotation, reduced motion, station navigation and four station HTTP checks passed.');
+            console.log('Cinematic assets decoded, smooth WebGL helmet, mobile and desktop layout, rotation, reduced motion and four station links passed.');
           }finally{await b.close()}
           JS
       - uses: actions/upload-artifact@v4
