@@ -4,7 +4,7 @@ export function buildExpandedHabitat(T,{scene,ground,collision,waterTime,waterSu
  const layout=(world?.plantSites??plantSites)(ground),groups=new Map(),o=new T.Object3D(),up=new T.Vector3(0,1,0),a=new T.Vector3(),b=new T.Vector3();
  const materials=[];
  function material(color,roughness=.85){const m=new T.MeshStandardMaterial({color,roughness,side:T.DoubleSide});
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{waterTime,waterSurface,waterColor,waterSun});s.vertexShader='varying vec3 extWorld;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{waterTime,waterSurface,waterColor,waterSun,lakeLamp:waterTime.lamp??{value:0}});s.vertexShader='varying vec3 extWorld;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
   vec4 extP=vec4(transformed,1.0);
   #ifdef USE_INSTANCING
   extP=instanceMatrix*extP;
