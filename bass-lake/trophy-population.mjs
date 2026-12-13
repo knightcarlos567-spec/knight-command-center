@@ -33,14 +33,14 @@ export function habitatPosition(r,t,ground){
  return {x,y:ground(x,z)+r.height+(r.species==='channel-catfish'?0:.055*Math.sin(a*2)),z};
 }
 export function clearFish(r,p,ground,blocked,ceiling=7.1){
- const margin=Math.max(.055,r.length*.56);
- if(![p.x,p.y,p.z].every(Number.isFinite)||p.x<(r.region?lakeBounds.minX:-19)+margin||p.x>(r.region?lakeBounds.maxX:19)-margin||p.z<(r.region?lakeBounds.minZ:-37)+margin||p.z>(r.region?lakeBounds.maxZ:13)-margin||p.y>ceiling-margin||p.y<ground(p.x,p.z)+Math.min(r.height*.55,margin))return false;
+ const margin=Math.max(.055,r.length*.56),b=r.bounds??lakeBounds;
+ if(![p.x,p.y,p.z].every(Number.isFinite)||p.x<(r.region?b.minX:-19)+margin||p.x>(r.region?b.maxX:19)-margin||p.z<(r.region?b.minZ:-37)+margin||p.z>(r.region?b.maxZ:13)-margin||p.y>ceiling-margin||p.y<ground(p.x,p.z)+Math.min(r.height*.55,margin))return false;
  const lateral=margin*.75;
  return [[0,0],[lateral,0],[-lateral,0],[0,lateral],[0,-lateral]].every(([dx,dz])=>!blocked(p.x+dx,p.y,p.z+dz));
 }
-export function planPopulation(ground,blocked,expanded=false){
+export function planPopulation(ground,blocked,expanded=false,world=null){
  const result=[];
- for(const spec of [...populationSites(),...(expanded?regionalBass(ground):[])]){
+ for(const spec of [...populationSites(),...(expanded?(world?.regionalBass??regionalBass)(ground).map(r=>({...r,bounds:world?.bounds??lakeBounds})):[])]){
   let chosen=null;
   for(const [dx,dz] of [[0,0],[.7,0],[-.7,0],[0,.8],[0,-.8],[1.4,0],[-1.4,0],[0,1.6],[0,-1.6],[2.4,0],[-2.4,0]]){
    for(const lift of spec.species==='channel-catfish'?[0]:[0,.35,.7]){
