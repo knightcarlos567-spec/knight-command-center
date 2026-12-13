@@ -1,7 +1,7 @@
 name: Expanded lake acceptance
 on:
   push:
-    branches: [bass/expanded-lake, bass/bertha-follow, bass/wolf-follow]
+    branches: [bass/expanded-lake, bass/bertha-follow, bass/wolf-follow, bass/tracking-distance]
 permissions:
   contents: read
 jobs:
@@ -91,6 +91,28 @@ jobs:
             await p.locator('#followWolfPack').click();await p.waitForFunction(()=>getFishFollow().mode==='pack');
             await p.locator('#findBertha').click();assert.equal(await p.evaluate(()=>getFishFollow().key),'trophy-0');
             console.log('Wolf Pack stable anchor, forward framing, aggression retention, manual release and switch to Bertha passed.');
+            const zoomKey=(await p.evaluate(()=>getFishFollow())).key;
+            await p.locator('#followCloser').tap();await p.locator('#followCloser').tap();
+            assert.equal(await p.evaluate(()=>getFishFollow().distanceIndex),0);
+            assert.equal(await p.evaluate(()=>getFishFollow().key),zoomKey);
+            assert.ok(await p.locator('#followCloser').isDisabled());
+            await p.waitForFunction(()=>getFishFollow().frames>=8,{},{timeout:60000});
+            await p.screenshot({path:'lake-expansion-review/bertha-close.png',timeout:60000});
+            for(let i=0;i<4;i++)await p.locator('#followFarther').tap();
+            assert.equal(await p.evaluate(()=>getFishFollow().distanceIndex),4);
+            assert.equal(await p.evaluate(()=>getFishFollow().key),zoomKey);
+            assert.ok(await p.locator('#followFarther').isDisabled());
+            await p.locator('#followWolfPack').tap();
+            const packZoom=await p.evaluate(()=>getFishFollow());assert.equal(packZoom.mode,'pack');assert.equal(packZoom.distanceIndex,2);
+            await p.locator('#followCloser').tap();assert.equal(await p.evaluate(()=>getFishFollow().key),packZoom.key);
+            assert.equal(await p.evaluate(()=>getFishFollow().distanceIndex),1);
+            await p.locator('#followFarther').tap();await p.locator('#followFarther').tap();
+            assert.equal(await p.evaluate(()=>getFishFollow().distanceIndex),3);
+            await p.screenshot({path:'lake-expansion-review/pack-wide.png',timeout:60000});
+            await p.locator('#findBertha').tap();assert.equal(await p.evaluate(()=>getFishFollow().distanceIndex),4);
+            await p.locator('#swim').tap();assert.equal(await p.evaluate(()=>getFishFollow().active),false);
+            assert.ok(await p.locator('#followDistanceControls').isHidden());
+            console.log('Tracking distance controls, limits, separate preferences, retained lock and manual release passed.');
             assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             fs.writeFileSync('lake-expansion-review/metrics.json',JSON.stringify({initial,visits,errors},null,2));
             assert.deepEqual(errors,[]);
