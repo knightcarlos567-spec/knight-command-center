@@ -1,7 +1,7 @@
 name: Quick joust acceptance
 on:
   push:
-    branches: [valor/quick-joust]
+    branches: [valor/quick-joust, valor/cinematic-motion]
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,8 @@ jobs:
           node valor-career/engine.test.mjs
           node valor-career/quick-engine.test.mjs
           node --check valor-career/quick-game.mjs
+          node --check valor-career/motion-rig.mjs
+          node --check valor-career/motion-cinema.mjs
           npm install --prefix /tmp/quick-test --no-save --package-lock=false playwright@1.51.1
           /tmp/quick-test/node_modules/.bin/playwright install --with-deps chromium
       - run: |
@@ -31,6 +33,7 @@ jobs:
             await p.goto('http://localhost:8080/valor-career/');
             await p.waitForFunction(()=>!document.querySelector('#joust').disabled);
             assert.equal(await p.locator('canvas').getAttribute('data-art'),'ready');
+            assert.equal(await p.locator('canvas').getAttribute('data-motion'),'articulated');
             assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             fs.mkdirSync('quick-verification',{recursive:true});
             await p.screenshot({path:'quick-verification/mobile-ready.png',fullPage:true});
@@ -38,7 +41,10 @@ jobs:
             await p.locator('#joust').click();
             await p.waitForFunction(()=>document.querySelector('#shot').textContent==='RIDER VIEW');
             await p.screenshot({path:'quick-verification/mobile-charge.png'});
-            await p.waitForFunction(()=>!document.querySelector('#joust').disabled,{},{timeout:15000});
+            await p.waitForFunction(()=>['SLOW-MOTION IMPACT','CLEAN PASS'].includes(document.querySelector('#shot').textContent));
+            await p.screenshot({path:'quick-verification/mobile-impact.png'});
+            await p.waitForFunction(()=>!document.querySelector('#joust').disabled,{},{timeout:25000});
+            assert.ok(!(await p.locator('#resultDetail').innerText()).includes('Scene unavailable'));
             assert.equal((await read()).wins+(await read()).losses,1);
             await p.screenshot({path:'quick-verification/mobile-result.png',fullPage:true});
             for(let i=0;i<4;i++){await p.locator('#joust').click();await p.locator('#skip').click();await p.waitForFunction(()=>!document.querySelector('#joust').disabled)}
@@ -47,6 +53,22 @@ jobs:
             const saved=await read();await p.reload();await p.waitForFunction(()=>!document.querySelector('#joust').disabled);assert.deepEqual(await read(),saved);
             assert.equal(await p.evaluate(()=>localStorage.getItem('valor-career-v2')),null);
             assert.equal((await p.request.get('http://localhost:8080/valor-career/career.html')).status(),200);
+            // Deterministic cinematic tests independent of random match outcomes.
+            const test=await browser.newPage({viewport:{width:1000,height:600}});
+            test.on('pageerror',e=>errors.push(e.message));
+            await test.goto('http://localhost:8080/valor-career/');
+            await test.evaluate(async()=>{const {motionCinema}=await import('./motion-cinema.mjs');document.body.innerHTML='<canvas width="960" height="510"></canvas><div id="shot"></div>';window.motion=motionCinema(document.querySelector('canvas'),document.querySelector('#shot'));await window.motion.ready});
+            const frame=async(t,r,name)=>{const data=await test.evaluate(({t,r})=>{window.motion.draw(t,r,'#8f2b32','#315e8e');return document.querySelector('canvas').toDataURL()},{t,r});if(name)await test.locator('canvas').screenshot({path:'quick-verification/'+name+'.png'});return data};
+            const hit={points:2,broken:true},miss={points:0,broken:false};
+            const win={fallen:false,opponentFallen:true,player:hit,enemy:miss};
+            const loss={fallen:true,opponentFallen:false,player:miss,enemy:hit};
+            const both={fallen:true,opponentFallen:true,player:hit,enemy:hit};
+            const neither={fallen:false,opponentFallen:false,player:miss,enemy:miss};
+            const a=await frame(.95,win,'gallop-a'),b=await frame(1.13,win,'gallop-b');assert.notEqual(a,b);
+            await frame(3.35,win,'rider-close');
+            await frame(3.95,win,'impact-fall');
+            const w=await frame(5.2,win,'opponent-fallen'),l=await frame(5.2,loss,'player-fallen');
+            assert.notEqual(w,l);assert.notEqual(await frame(5.2,both,'both-fallen'),await frame(5.2,neither,'clean-pass'));
             assert.deepEqual(errors,[]);
             console.log('Mobile single-tap match, animation, skip, repeat play, upgrade, reload and old career preservation passed.');
           }finally{await browser.close()}
