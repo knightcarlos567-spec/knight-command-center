@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Project Deepwater | Underwater exploration</title><meta name="theme-color" content="#173a3c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="./mobile-explorer.css">
-<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#173a3c;color:#e2efea;font:14px system-ui}canvas{display:block;width:100%;height:100%;touch-action:none}#status{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;pointer-events:none;text-shadow:0 1px 4px #000}button{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));right:16px;padding:12px;border:1px solid #b0cac5;border-radius:8px;background:#173a3c;color:white}#swim{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:max(18px,env(safe-area-inset-left));width:112px;height:112px;border-radius:50%;background:#163c3c88;border:1px solid #b0cac588;touch-action:none}#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;background:#b8d0c4aa;transform:translate(-50%,-50%);pointer-events:none}#depth{position:absolute;right:16px;bottom:max(76px,calc(env(safe-area-inset-bottom) + 60px));display:grid;gap:10px}#depth button{position:static;min-width:76px;touch-action:none}#hint{position:absolute;top:max(40px,calc(env(safe-area-inset-top) + 30px));left:12px;pointer-events:none;text-shadow:0 1px 4px #000;font-size:12px}</style></head>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#173a3c;color:#e2efea;font:14px system-ui}canvas{display:block;width:100%;height:100%;touch-action:none}#status{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;pointer-events:none;text-shadow:0 1px 4px #000}button{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));right:16px;padding:12px;border:1px solid #b0cac5;border-radius:8px;background:#173a3c;color:white}#swim{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:max(18px,env(safe-area-inset-left));width:112px;height:112px;border-radius:50%;background:#163c3c88;border:1px solid #b0cac588;touch-action:none}#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;background:#b8d0c4aa;transform:translate(-50%,-50%);pointer-events:none}#depth{position:absolute;right:16px;bottom:max(76px,calc(env(safe-area-inset-bottom) + 60px));display:grid;gap:10px}#depth button{position:static;min-width:76px;touch-action:none}#hint{position:absolute;top:max(40px,calc(env(safe-area-inset-top) + 30px));left:12px;pointer-events:none;text-shadow:0 1px 4px #000;font-size:12px}#fishActions button[aria-pressed=true]{border-color:#ffad59!important;background:#51412c!important}</style></head>
 <body><canvas id="view" aria-label="Interactive freshwater habitat prototype"></canvas><div id="status" role="status">Initializing 3D engine…</div><div id="hint">Drag scene to look · joystick to swim</div><div id="swim" role="group" aria-label="Swimming joystick"><div id="knob"></div></div><div id="depth"><button id="up">Rise</button><button id="down">Dive</button></div><button id="reset">Reset view</button>
 <script type="importmap">{"imports":{"three":"../bass-lake/vendor/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
 <script type="module">
@@ -766,12 +766,33 @@ if(mobileMode){
 // Observer controls are separate from the swim pad; camera shortcuts never move fish.
 if(trophyPopulation&&ecosystemMode){
  const panel=document.createElement('section');panel.id='predatorControls';panel.setAttribute('aria-label','Predator activity');
- panel.style.cssText='position:absolute;z-index:7;top:calc(env(safe-area-inset-top) + '+(mobileMode?91:70)+'px);right:10px;max-width:calc(100% - 20px);border:1px solid #9aaa85;border-radius:8px;background:#102721e8;color:#f0e9d4;padding:6px;box-sizing:border-box;font:12px system-ui';
- const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:5px;flex-wrap:wrap';
+ panel.style.cssText='position:absolute;z-index:8;top:calc(env(safe-area-inset-top) + '+(mobileMode?90:70)+'px);right:calc(env(safe-area-inset-right) + 12px);color:#f0e9d4;font:12px system-ui';
+ const drawer=document.createElement('div');drawer.id='fishMenu';drawer.hidden=true;
+ drawer.style.cssText='position:absolute;right:0;top:calc(100% + 5px);width:min(224px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100vh - 152px);max-height:calc(100dvh - 152px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;border:1px solid #9aaa85;border-radius:10px;background:#102721f7;box-shadow:0 6px 20px #0005;padding:8px;box-sizing:border-box';
+ const row=document.createElement('div');row.id='fishActions';row.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px';
  const select=document.createElement('select');select.id='bassActivity';select.setAttribute('aria-label','Bass activity');select.style.cssText='font:13px system-ui;background:#213e32;color:#fff2db;border:1px solid #8da88f;border-radius:5px;min-height:44px;max-width:140px';
  for(const [value,p] of Object.entries(activityProfiles)){const o=document.createElement('option');o.value=value;o.textContent=p.label;select.append(o)}
  select.value=bassActivity;select.onchange=()=>{bassActivity=select.value;phoneDirty=true;if(!fishFollow.key())notice.textContent=bassActivity==='normal'?'Natural behavior restored.':'Demonstration mode · feeding not guaranteed.';};
  const make=(id,label)=>{const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText='position:static;min-height:44px;padding:6px 8px;background:#263a2c;border:1px solid #9aaa85;color:#f5e5bb;font:12px system-ui;border-radius:5px';return b;};
+ const toggle=make('fishToggle','Fish ▾');
+ toggle.style.cssText+=';min-width:78px;background:#142d27ee;font:600 14px system-ui;border-radius:8px';
+ toggle.setAttribute('aria-controls',drawer.id);
+ function showFishMenu(open){
+  drawer.hidden=!open;
+  toggle.setAttribute('aria-expanded',String(open));
+  toggle.textContent='Fish '+(open?'▴':'▾');
+  if(open)drawer.scrollTop=0;
+ }
+ function closeFishMenu(){
+  showFishMenu(false);
+  toggle.focus({preventScroll:true});
+ }
+ showFishMenu(false);
+ toggle.onclick=()=>showFishMenu(drawer.hidden);
+ const dismissOutside=e=>{if(!drawer.hidden&&!panel.contains(e.target))showFishMenu(false)};
+ document.addEventListener('pointerdown',dismissOutside,true);
+ document.addEventListener('focusin',dismissOutside);
+ document.addEventListener('keydown',e=>{if(!drawer.hidden&&e.key==='Escape')closeFishMenu()});
  const bertha=make('findBertha','Big Bertha'),hunt=make('watchHunt','Watch hunt'),wolf=make('followWolfPack','Wolf Pack');
  wolf.hidden=!trophyPopulation.predators().some(p=>p.key.startsWith('wolf-'));
  const notice=document.createElement('div');followNotice=notice;notice.id='predatorNotice';notice.setAttribute('role','status');notice.style.cssText='font-size:10px;line-height:1.3;margin:3px 2px 0;max-width:310px';notice.textContent='Normal · natural behavior';
@@ -782,20 +803,26 @@ if(trophyPopulation&&ecosystemMode){
   if(!view)return false;
   clearInput();const eye=view.position;swimmer.set(eye.x,eye.y,eye.z);yaw=Math.atan2(eye.x-p.x,eye.z-p.z);pitch=Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z));aim();return true;
  }
- bertha.onclick=()=>{if(fishFollow.key()==='trophy-0'){releaseFollow('button');return}if(observe('trophy-0')){fishFollow.start('trophy-0');refreshFollowDistance();notice.textContent='Big Bertha · tracking locked · move to release';}else notice.textContent='No clear viewing angle; try again.';};
- wolf.onclick=()=>{if(fishFollow.key()?.startsWith('wolf-')){releaseFollow('button');return}const members=middlePackCandidates(trophyPopulation.predators().filter(p=>p.key.startsWith('wolf-')));const chosen=members.find(p=>observe(p.key,true));if(chosen){fishFollow.start(chosen.key);refreshFollowDistance();notice.textContent='Wolf Pack · tracking locked · move to release';}else notice.textContent='No clear pack viewing angle; try again.';};
+ bertha.onclick=()=>{if(fishFollow.key()==='trophy-0'){releaseFollow('button');closeFishMenu();return}if(observe('trophy-0')){fishFollow.start('trophy-0');refreshFollowDistance();closeFishMenu();notice.textContent='Big Bertha · tracking locked · move to release';}else notice.textContent='No clear viewing angle; try again.';};
+ wolf.onclick=()=>{if(fishFollow.key()?.startsWith('wolf-')){releaseFollow('button');closeFishMenu();return}const members=middlePackCandidates(trophyPopulation.predators().filter(p=>p.key.startsWith('wolf-')));const chosen=members.find(p=>observe(p.key,true));if(chosen){fishFollow.start(chosen.key);refreshFollowDistance();closeFishMenu();notice.textContent='Wolf Pack · tracking locked · move to release';}else notice.textContent='No clear pack viewing angle; try again.';};
  hunt.onclick=()=>{releaseFollow('watch hunt');const predators=trophyPopulation.predators().filter(p=>p.huntAllowed),active=predators.filter(p=>p.mode==='approach');const prey=[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[])];
   const candidates=(active.length?active:predators).map(p=>({p,d:prey.reduce((d,q)=>q.length<p.length*.4?Math.min(d,Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)):d,Infinity)})).sort((a,b)=>a.d-b.d);
-  const found=candidates.find(c=>observe(c.p.key));notice.textContent=found?(active.length?'Watching an active pursuit.':'Watching a possible feeding opportunity.'):'No active feeding opportunity; try later.';
+  const found=candidates.find(c=>observe(c.p.key));if(found)closeFishMenu();notice.textContent=found?(active.length?'Watching an active pursuit.':'Watching a possible feeding opportunity.'):'No active feeding opportunity; try later.';
  };
  const zoomRow=document.createElement('div');zoomRow.id='followDistanceControls';zoomRow.style.cssText='display:flex;align-items:center;gap:5px;justify-content:flex-end;margin-top:4px';
  const farther=make('followFarther','−'),closer=make('followCloser','+');
  farther.setAttribute('aria-label','Move tracking camera farther');closer.setAttribute('aria-label','Move tracking camera closer');
  for(const b of [farther,closer])b.style.cssText+=';min-width:44px;font-size:22px;padding:2px 8px';
  const distanceLabel=document.createElement('span');distanceLabel.id='followDistanceLabel';distanceLabel.setAttribute('aria-live','polite');distanceLabel.style.cssText='font-size:11px;min-width:85px;text-align:center';
- refreshFollowDistance=()=>{const active=!!fishFollow.key(),i=fishFollow.distanceIndex();farther.disabled=!active||i===4;closer.disabled=!active||i===0;farther.style.opacity=farther.disabled?'.45':'1';closer.style.opacity=closer.disabled?'.45':'1';distanceLabel.textContent=active?['Close-up','Near','Normal view','Wide','Widest'][i]:'Select fish';zoomRow.hidden=!active;zoomRow.style.display=active?'flex':'none';};
+ refreshFollowDistance=()=>{const active=!!fishFollow.key(),i=fishFollow.distanceIndex();
+  bertha.setAttribute('aria-pressed',String(fishFollow.key()==='trophy-0'));
+  wolf.setAttribute('aria-pressed',String(!!fishFollow.key()?.startsWith('wolf-')));
+  toggle.style.borderColor=active?'#ffad59':'#9aaa85';
+  farther.disabled=!active||i===4;closer.disabled=!active||i===0;farther.style.opacity=farther.disabled?'.45':'1';closer.style.opacity=closer.disabled?'.45':'1';distanceLabel.textContent=active?['Close-up','Near','Normal view','Wide','Widest'][i]:'Select fish';zoomRow.hidden=!active;zoomRow.style.display=active?'flex':'none';};
  farther.onclick=()=>{fishFollow.adjustDistance(1);refreshFollowDistance();};closer.onclick=()=>{fishFollow.adjustDistance(-1);refreshFollowDistance();};
- zoomRow.append(farther,distanceLabel,closer);row.append(select,bertha,wolf,hunt);panel.append(row,zoomRow,notice);document.body.append(panel);refreshFollowDistance();
+ zoomRow.append(farther,distanceLabel,closer);select.style.gridColumn='1 / -1';select.style.maxWidth='100%';
+ row.append(bertha,wolf,hunt,select);
+ drawer.append(row,zoomRow,notice);panel.append(toggle,drawer);document.body.append(panel);refreshFollowDistance();
  window.getPredatorActivity=()=>({activity:bassActivity,captures:visualPredation?.captureCount()??0,attempts:visualPredation?.snapshot().attempts??0});
 }
 function updateFishFollow(dt){
@@ -810,7 +837,7 @@ function updateFishFollow(dt){
  const name=pack?'Wolf Pack':'Big Bertha';const msg=v.obstructed?name+' · tracking · cover obstructs view':name+' · tracking locked · move to release';if(followNotice&&followNotice.textContent!==msg)followNotice.textContent=msg;
 }
 window.getFishFollow=()=>{const state=fishFollow.metrics();camera.updateMatrixWorld();const p=state.target;const screen=p?new T.Vector3(p.x,p.y,p.z).project(camera):null;return {...state,mode:state.key?.startsWith('wolf-')?'pack':state.active?'bertha':'manual',camera:swimmer.toArray(),screen:screen?{x:screen.x,y:screen.y,z:screen.z}:null};};
-if(livingReservoir){const lamp=document.createElement('button');lamp.id='lakeFlashlight';lamp.type='button';lamp.textContent='Light: off';lamp.setAttribute('aria-pressed','false');lamp.style.cssText='position:static;min-height:44px;min-width:72px;padding:6px 8px;background:#172f29e8;border-color:#9aaa85;font:12px system-ui';lamp.onclick=()=>{waterTime.lamp.value=waterTime.lamp.value?0:1;lamp.textContent=waterTime.lamp.value?'Light: on':'Light: off';lamp.setAttribute('aria-pressed',String(!!waterTime.lamp.value));phoneDirty=true};const controls=document.querySelector('#predatorControls > div');if(controls)controls.append(lamp);else{lamp.style.cssText+=';position:absolute;top:100px;right:10px;bottom:auto;z-index:8';document.body.append(lamp);}}
+if(livingReservoir){const lamp=document.createElement('button');lamp.id='lakeFlashlight';lamp.type='button';lamp.textContent='Light: off';lamp.setAttribute('aria-pressed','false');lamp.style.cssText='position:static;min-height:44px;min-width:72px;padding:6px 8px;background:#172f29e8;border-color:#9aaa85;font:12px system-ui';lamp.onclick=()=>{waterTime.lamp.value=waterTime.lamp.value?0:1;lamp.textContent=waterTime.lamp.value?'Light: on':'Light: off';lamp.setAttribute('aria-pressed',String(!!waterTime.lamp.value));phoneDirty=true};const controls=document.querySelector('#fishActions');if(controls)controls.insertBefore(lamp,document.getElementById('bassActivity'));else{lamp.style.cssText+=';position:absolute;top:100px;right:10px;bottom:auto;z-index:8';document.body.append(lamp);}}
 if(expandedLake){
  const {installLakeMap}=await import('./expanded-map.mjs');
  const environmentView=(await import('./lake-environment.mjs')).createLakeEnvironment({surfaceY:8,...world?.waterProfile});
