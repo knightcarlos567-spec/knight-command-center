@@ -1,8 +1,8 @@
 import {fresh,restore,opponent,rivals,gear,upgrade,playMatch} from './quick-engine.mjs';
-import {artCinema} from './art-cinema.mjs';
+import {motionCinema} from './motion-cinema.mjs';
 const $=id=>document.getElementById(id),key='valor-quick-v1';
 let s;try{s=restore(JSON.parse(localStorage.getItem(key)))}catch{s=fresh()}
-const view=artCinema(document.querySelector('canvas'),$('shot'));let busy=true,skip=false,saveOK=true,audio=null;
+const view=motionCinema(document.querySelector('canvas'),$('shot'));let busy=true,skip=false,saveOK=true,audio=null;
 function save(){try{localStorage.setItem(key,JSON.stringify(s));saveOK=true}catch{saveOK=false}$('saveWarning').textContent=saveOK?'':'· Saving unavailable'}
 function report(title,detail,type=''){$('resultTitle').textContent=title;$('resultDetail').textContent=detail;$('result').dataset.result=type}
 function render(){
@@ -12,8 +12,22 @@ function render(){
  $('history').replaceChildren(...[...s.recent.map(x=>(x.result==='win'?'Victory':'Defeat')+' vs '+x.name+' · +'+x.reward+' gold'+(x.crown?' · Crown won':'')),...(s.recent.length?[]:['No matches yet.'])].map(t=>{const p=document.createElement('div');p.textContent=t;return p}));
  $('joust').disabled=busy;$('joust').textContent=busy?'JOUSTING…':'JOUST';$('skip').hidden=!busy;
 }
-function tone(f,d,v=.04){try{if(!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f*.4),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(t+d)}catch{}}
-function scene(r,color){return new Promise((resolve,reject)=>{let start=performance.now(),last=-1,hit=false;const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;function frame(now){try{let t=skip||reduce?5.2:Math.min(5.2,(now-start)/2600*5.2);if(t<3.65&&Math.floor(t*4)>last){last=Math.floor(t*4);tone(90,.12)}if(t>=3.65&&!hit&&!skip){hit=true;if(r.player.points||r.enemy.points)tone(260,.28,.11)}view.draw(t,r,'#8f2b32',color);if(t>=5.2)resolve();else requestAnimationFrame(frame)}catch(e){reject(e)}}requestAnimationFrame(frame)})}
+// Original synthesized sound effects: hoof thuds, wood crack, metal ring and crowd wash.
+let noiseBuffer=null;
+function noise(dur,volume=.045,type='lowpass',frequency=200){
+ try{if(!audio||audio.state!=='running')return;if(!noiseBuffer){noiseBuffer=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);const d=noiseBuffer.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain(),t=audio.currentTime;src.buffer=noiseBuffer;f.type=type;f.frequency.value=frequency;g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);src.connect(f);f.connect(g);g.connect(audio.destination);src.start(t,Math.random()*.1);src.stop(t+dur)}catch{}
+}
+function tone(f,d,v=.04,type='triangle'){try{if(!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f*.55),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(t+d)}catch{}}
+function sceneTime(ms){return ms<1250?2.15*ms/1250:ms<2400?2.15+1.5*(ms-1250)/1150:ms<3450?3.65+.8*(ms-2400)/1050:Math.min(5.2,4.45+.75*(ms-3450)/750)}
+function scene(r,color){return new Promise((resolve,reject)=>{let start=performance.now(),last=-1,hit=false,cheer=false;const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function frame(now){try{
+ const t=skip||reduce?5.2:sceneTime(now-start),beat=Math.floor(t*8);
+ if(t<3.65&&beat>last){last=beat;noise(.095,.055,'lowpass',360);tone(68+(beat%3)*12,.095,.027,'sine')}
+ if(t>=3.65&&!hit){hit=true;if(!skip&&(r.player.points||r.enemy.points)){noise(.19,.16,'bandpass',1600);tone(430,.28,.06);tone(740,.22,.035);if(r.player.broken||r.enemy.broken)noise(.26,.12,'highpass',900)}}
+ if(t>=4.45&&!cheer){cheer=true;if(!skip)noise(.7,.035,'bandpass',850)}
+ view.draw(t,r,'#8f2b32',color);if(t>=5.2)resolve();else requestAnimationFrame(frame)
+ }catch(e){reject(e)}}requestAnimationFrame(frame)})}
 $('skip').onclick=()=>{skip=true};
 $('joust').onclick=async()=>{if(busy)return;busy=true;skip=false;try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}const r=playMatch(s);save();$('joust').disabled=true;$('joust').textContent='JOUSTING…';$('skip').hidden=false;for(const b of $('gear').querySelectorAll('button'))b.disabled=true;let failed=false;
  try{for(let i=0;i<r.passes.length;i++){if(skip)break;report('Pass '+(i+1)+' of '+r.passes.length,'The knights charge…');await scene(r.passes[i],r.color)}}catch{failed=true}
