@@ -1,3 +1,4 @@
+import {bassCondition,shapeCondition,huntingDrive,activityProfiles} from './deepwater-realism.mjs';
 // Private, opt-in population preview. Crappie uses an explicitly provisional
 // recolored and reshaped bluegill derivative until the exact asset is obtainable.
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -10,7 +11,7 @@ import {createPredator,stepPredator} from './predator-behavior.mjs';
 import {stepCatfish} from './catfish-behavior.mjs';
 import {stepCrappieGroup,boundTrophyStep} from './crappie-aggregation.mjs';
 import {createIndividualBiology,advanceIndividualBiology,chooseHabitat} from './individual-biology.mjs';
-export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,getPrey=()=>[],getBottomCues=()=>[],bassOnly=false,catfishPhase=false,finalPhases=false,environmentSample=null,advancedBiology=false,getBiologyClock=()=>({hour:12,nest:{state:'idle'}}),getCaptureCounts=()=>({}),getMealEnergy=()=>({}),getFeedingPose=()=>({gape:0,flare:0,throat:0,protrusion:0,stage:'idle'}),wolfPack=false,huntingCover=[]}){
+export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,getPrey=()=>[],getBottomCues=()=>[],bassOnly=false,catfishPhase=false,finalPhases=false,environmentSample=null,advancedBiology=false,getBiologyClock=()=>({hour:12,nest:{state:'idle'}}),getCaptureCounts=()=>({}),getMealEnergy=()=>({}),getFeedingPose=()=>({gape:0,flare:0,throat:0,protrusion:0,stage:'idle'}),wolfPack=false,huntingCover=[],getActivity=()=> 'normal'}){
  const loader=new GLTFLoader(),sources=new Map();
  for(const id of (bassOnly?['largemouth-bass']:catfishPhase&&!finalPhases?['largemouth-bass','channel-catfish']:['largemouth-bass','channel-catfish','bluegill'])){
   const gltf=await loader.loadAsync('../forage-intake/'+id+'.glb');
@@ -42,12 +43,16 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
   if(bass&&finDetail){m.roughness=.56;m.metalness=0;}
   m.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun});
-   if(bass){shader.uniforms.bassPose=bass.pose;shader.uniforms.bassFinPose=bass.finPose;shader.uniforms.bassFeedPose=bass.feedPose;shader.uniforms.bassLength={value:bass.modelLength};}
+   if(bass){shader.uniforms.bassShape=bass.shape;shader.uniforms.bassPose=bass.pose;shader.uniforms.bassFinPose=bass.finPose;shader.uniforms.bassFeedPose=bass.feedPose;shader.uniforms.bassLength={value:bass.modelLength};}
    shader.vertexShader=(detail?'attribute vec3 fishBind; varying vec3 vFishBind;\n':'')+'varying vec3 predatorWorld; varying vec3 predatorLocal;\n'+shader.vertexShader;
    if(bass&&(bassSkin||finDetail||source.name==='Mouth'||source.name==='Gill')){
-    shader.vertexShader='uniform vec3 bassPose; uniform vec3 bassFinPose; uniform vec2 bassFeedPose; uniform float bassLength;\n'+shader.vertexShader;
+    shader.vertexShader='uniform vec2 bassShape; uniform vec3 bassPose; uniform vec3 bassFinPose; uniform vec2 bassFeedPose; uniform float bassLength;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
      vec3 bq=fishBind;
+     float trunkShape=exp(-pow((bq.z-.015)/.23,2.0));
+     float ventral=smoothstep(.005,.115,-bq.y);
+     transformed.y-=bassLength*.115*bassShape.x*trunkShape*ventral;
+     transformed.x+=transformed.x*bassShape.y*trunkShape;
      float jaw=smoothstep(.29,.46,bq.z)*(1.0-smoothstep(-.055,.035,bq.y));
      float throat=exp(-pow((bq.z-.30)*8.0,2.0))*exp(-pow((bq.y+.06)*8.0,2.0));
      float operculum=exp(-pow((bq.z-.30)*12.0,2.0))*smoothstep(.025,.08,abs(bq.x));
@@ -124,7 +129,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     outgoingLight=lakeTransport(outgoingLight/(vec3(1.0)+outgoingLight*.25),predatorWorld);
     #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=> 'trophy-optics-v5-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
+  m.customProgramCacheKey=()=> 'trophy-optics-v6-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
  }
  const animals=[];
  const pack=wolfPack?planWolfPack(ground,(r,p)=>clearFish(r,p,ground,blocked,waterSurface.value-.6)):null;
@@ -132,7 +137,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
  for(const r of [...planPopulation(ground,blocked),...(pack?.members??[])].filter(r=>bassOnly?r.species==='largemouth-bass':catfishPhase&&!finalPhases?r.species!=='black-crappie-preview':true)){
   const crappie=r.species==='black-crappie-preview',source=sources.get(crappie?'bluegill':r.species),model=source.gltf.scene.clone(true);
   model.position.sub(source.center);
-  const bass=finalPhases&&r.species==='largemouth-bass'?{key:r.key,modelLength:source.size.z,pose:{value:new T.Vector3()},finPose:{value:new T.Vector3()},feedPose:{value:new T.Vector2()}}:null;
+  const bass=finalPhases&&r.species==='largemouth-bass'?{key:r.key,modelLength:source.size.z,shape:{value:new T.Vector2()},pose:{value:new T.Vector3()},finPose:{value:new T.Vector3()},feedPose:{value:new T.Vector2()}}:null;
   model.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(m=>shade(m,crappie,r.id==='trophy'&&finalPhases,bass)):shade(o.material,crappie,r.id==='trophy'&&finalPhases,bass)});
   const body=new T.Group(),actor=new T.Group(),scale=r.length/source.size.z;
   body.scale.set(scale*(crappie?.82:r.body),scale*(crappie?1.08:r.body),scale);
@@ -154,7 +159,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
   }
   actor.position.set(start.x,start.y,start.z);
   const q=route[1];actor.rotation.order='YXZ';actor.rotation.y=r.heading??Math.atan2(q.x-start.x,q.z-start.z);
-  if(bass){a.motion=createBassMotion({yaw:actor.rotation.y,phase:r.phase,length:r.length});a.awareness=createBassAwareness(r.phase);a.metabolism=createMetabolism(r.length,r.phase);}
+  if(bass){a.trait=bassCondition(r);a.bass.shape.value.set(a.trait.belly,a.trait.width);a.motion=createBassMotion({yaw:actor.rotation.y,phase:r.phase,length:r.length});a.awareness=createBassAwareness(r.phase);a.metabolism=createMetabolism(r.length,r.phase);}
   animals.push(a);
  }
  if(!animals.some(a=>a.r.id==='trophy'))throw Error('No safe trophy territory');
@@ -174,8 +179,9 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
   for(const a of animals){if(!a.awareness)continue;
    const env=environmentSample?.(a.position.x,a.position.y,a.position.z);
    a.metabolism=stepMetabolism(a.metabolism,delta,{mealLedger:mealEnergy[a.r.key]??0,tempC:env?.tempC??22,oxygen:env?.oxygenMgL??6,speed:Math.hypot(a.state.velocity.x,a.state.velocity.y,a.state.velocity.z),elapsedDays:clock?.elapsedDays??0});
-   a.awareness=stepBassAwareness(a.awareness,delta,{position:a.position,yaw:a.actor.rotation.y,length:a.r.length},prey,{clear:visible,light:env?Math.min(1,env.relativeLight*5):.6,clarity:.65,captures:captureCounts[a.r.key]??0,hunger:a.metabolism.hunger});
-   const q=canHunt(a.metabolism)&&a.awareness.stage==='pursue'?prey.find(q=>q.id===a.awareness.targetId):null;
+   a.awareness=stepBassAwareness(a.awareness,delta,{position:a.position,yaw:a.actor.rotation.y,length:a.r.length},prey,{clear:visible,light:env?Math.min(1,env.relativeLight*5):.6,clarity:.65,captures:captureCounts[a.r.key]??0,hunger:huntingDrive(a.metabolism,getActivity(),a.trait,env??{}).hunger,activity:getActivity()});
+   a.drive=huntingDrive(a.metabolism,getActivity(),a.trait,env??{});
+   const q=a.drive.allowed&&a.awareness.stage==='pursue'?prey.find(q=>q.id===a.awareness.targetId):null;
    sensed.set(a.r.key,q?[q]:[]);
   }
   const packMoves=new Map();
@@ -189,7 +195,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
    if(r.id==='wolf'&&packMoves.has(r.key)){
     const f=packMoves.get(r.key);target=f.position;velocity=f.velocity;mode=f.mode;a.state={...a.state,position:target,velocity,mode,clock:a.state.clock+delta};a.huntTarget=f.preyId;
    }else if(a.ambush&&a.state&&(!a.bio||!['seek-oxygen','shelter','nest-building','nest-spawning','nest-guarding','conserve'].includes(a.bio.mode))){
-    a.state=stepAmbush(a.state,delta,{wet,home:a.ambush,prey:huntPrey,feeding:getFeedingPose(r.key).stage!=='idle'});target=a.state.position;velocity=a.state.velocity;mode=a.state.mode;
+    a.state=stepAmbush(a.state,delta,{wet,home:a.ambush,prey:huntPrey,feeding:getFeedingPose(r.key).stage!=='idle',drive:a.drive?.drive??1});target=a.state.position;velocity=a.state.velocity;mode=a.state.mode;
    }else if(a.state){
     // Trophy stays in its private territory; no camera-driven movement and
     // no food removal. Other adults may approach the nearby live baitfish.
@@ -246,7 +252,8 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     a.bass.finPose.value.set(s.finSpread,s.finSweep,s.turnRate);a.bass.feedPose.value.set(p.throat??0,p.protrusion??0);
     // Growth reserve is represented in condition, not an unvalidated change
     // in length or collision bounds. Preserve the authored trophy size.
-    const fullness=1+.025*a.metabolism.stomach;const scale=a.r.length/(a.bass.modelLength);a.body.scale.set(scale*a.r.body*fullness,scale*a.r.body*fullness,scale);
+    const shape=shapeCondition(a.trait,a.metabolism);a.bass.shape.value.set(shape.belly,shape.width);
+    const scale=a.r.length/a.bass.modelLength;a.body.scale.set(scale*(a.r.id==='wolf'?.94:a.r.body),scale*(a.r.id==='wolf'?.95:a.r.body),scale);
    }else{
     if(speed>.015){const yaw=Math.atan2(velocity.x,velocity.z),d=Math.atan2(Math.sin(yaw-a.actor.rotation.y),Math.cos(yaw-a.actor.rotation.y));a.actor.rotation.y+=d*Math.min(1,delta*5);a.actor.rotation.x=-Math.atan2(velocity.y,Math.hypot(velocity.x,velocity.z))*.35;}
     const weight=mode==='hold'||mode==='rest'?.12:finalPhases&&r.school!==undefined?Math.min(.6,.16+speed*2):Math.min(.96,.32+speed*1.7);
@@ -255,5 +262,5 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
    }
   }
  }
- return {update,predators:()=>animals.filter(a=>a.r.species==='largemouth-bass').map(a=>({...a.position,key:a.r.key,species:a.r.species,length:a.r.length,mode:a.state?.mode??'hold',yaw:a.actor.rotation.y,pitch:a.motion?.pitch??0,targetId:a.huntTarget??a.awareness?.targetId??null,huntAllowed:a.metabolism?canHunt(a.metabolism):true})),inspectionTarget:key=>{const a=animals.find(a=>a.r.key===key);return a?{...a.position,yaw:a.actor.rotation.y,length:a.r.length}:null;},metrics:()=>({ticks,wolfPack:pack?{count:animals.filter(a=>a.r.id==='wolf').length,routeIndex:packIndex,route:pack.route}:null,bassOnly,catfishPhase,finalPhases,advancedBiology,counts:Object.fromEntries(['largemouth-bass','channel-catfish','black-crappie-preview'].map(s=>[s,animals.filter(a=>a.r.species===s).length])),allSafe:animals.every(a=>clearFish(a.r,a.position,ground,blocked,waterSurface.value-.6)),animals:animals.map(a=>({key:a.r.key,species:a.r.species,class:a.r.id,length:a.r.length,inches:a.r.inches,weightLb:a.r.weightLb??null,sex:a.r.sex??null,body:a.r.body,school:a.r.school??null,position:a.position,biology:a.bio?{...a.bio,position:{...a.position},habitatTarget:a.decision?.target??null}:null,yaw:a.actor.rotation.y,bottomClearance:a.position.y-ground(a.position.x,a.position.z),home:{x:a.r.x,z:a.r.z},patrolRadius:a.r.radius,huntTarget:a.huntTarget??null,huntingStyle:a.r.id==='wolf'?'roaming-pack':a.ambush?'ambush':'individual',ambushCover:a.ambush?.coverKind??null,ambushHome:a.ambush??null,metabolism:a.metabolism?{...a.metabolism,huntAllowed:canHunt(a.metabolism)}:null,awareness:a.awareness?{...a.awareness}:null,motion:a.motion?{stage:a.motion.stage,speed:a.motion.speed,acceleration:a.motion.acceleration,tailHz:a.motion.tailHz,finHz:a.motion.finHz,finSpread:a.motion.finSpread,swimWeight:a.motion.swimWeight,roll:a.motion.roll,pitch:a.motion.pitch,turnRate:a.motion.turnRate}:null,feedingStage:a.feedingStage,feedingTarget:getFeedingPose(a.r.key).targetId??null,gillFlare:a.bass?.pose.value.y??0,throatExpansion:a.bass?.feedPose.value.x??0,jawProtrusion:a.bass?.feedPose.value.y??0,gape:a.bass?.pose.value.x??0,mode:a.state?.mode??'suspend',travel:a.travel,animationTime:a.mixer.time})),crappieStatus:'animated bluegill derivative; exact black crappie asset not acquired',metabolismDetail:finalPhases?'size-dependent meals, temperature-sensitive digestion, energy expenditure and satiety':'legacy',huntingDetail:wolfPack?'bounded pursuit allocation, mouth-centered interception, ambush retreat and pack regrouping':'individual',awarenessDetail:finalPhases?'directional vision, local motion detection, cover occlusion, reaction delay and post-capture rest':'legacy',motionDetail:finalPhases?'velocity-driven bass propulsion, glide, hover, braking and coordinated turning':'original animation blend',appearanceDetail:finalPhases?'overlapping flank scale relief, natural banding, fin rays and breathing/strike deformation':'original asset textures',trophyStatus:'20-pound scenario female; structure ambush when enabled; weight is scenario label',credits:'Bass, catfish and modified bluegill by vinish.dev, CC BY 4.0'})};
+ return {update,predators:()=>animals.filter(a=>a.r.species==='largemouth-bass').map(a=>({...a.position,key:a.r.key,species:a.r.species,length:a.r.length,mode:a.state?.mode??'hold',yaw:a.actor.rotation.y,pitch:a.motion?.pitch??0,targetId:a.huntTarget??a.awareness?.targetId??null,huntAllowed:a.drive?.allowed??(a.metabolism?canHunt(a.metabolism):true)})),inspectionTarget:key=>{const a=animals.find(a=>a.r.key===key);return a?{...a.position,yaw:a.actor.rotation.y,length:a.r.length}:null;},metrics:()=>({ticks,wolfPack:pack?{count:animals.filter(a=>a.r.id==='wolf').length,routeIndex:packIndex,route:pack.route}:null,bassOnly,catfishPhase,finalPhases,advancedBiology,counts:Object.fromEntries(['largemouth-bass','channel-catfish','black-crappie-preview'].map(s=>[s,animals.filter(a=>a.r.species===s).length])),allSafe:animals.every(a=>clearFish(a.r,a.position,ground,blocked,waterSurface.value-.6)),animals:animals.map(a=>({key:a.r.key,species:a.r.species,class:a.r.id,length:a.r.length,inches:a.r.inches,weightLb:a.r.weightLb??null,sex:a.r.sex??null,body:a.r.body,displayName:a.trait?.name??a.r.key,bodyCondition:a.trait?shapeCondition(a.trait,a.metabolism):null,activity:getActivity(),school:a.r.school??null,position:a.position,biology:a.bio?{...a.bio,position:{...a.position},habitatTarget:a.decision?.target??null}:null,yaw:a.actor.rotation.y,bottomClearance:a.position.y-ground(a.position.x,a.position.z),home:{x:a.r.x,z:a.r.z},patrolRadius:a.r.radius,huntTarget:a.huntTarget??null,huntingStyle:a.r.id==='wolf'?'roaming-pack':a.ambush?'ambush':'individual',ambushCover:a.ambush?.coverKind??null,ambushHome:a.ambush??null,metabolism:a.metabolism?{...a.metabolism,huntAllowed:canHunt(a.metabolism)}:null,awareness:a.awareness?{...a.awareness}:null,motion:a.motion?{stage:a.motion.stage,speed:a.motion.speed,acceleration:a.motion.acceleration,tailHz:a.motion.tailHz,finHz:a.motion.finHz,finSpread:a.motion.finSpread,swimWeight:a.motion.swimWeight,roll:a.motion.roll,pitch:a.motion.pitch,turnRate:a.motion.turnRate}:null,feedingStage:a.feedingStage,feedingTarget:getFeedingPose(a.r.key).targetId??null,gillFlare:a.bass?.pose.value.y??0,throatExpansion:a.bass?.feedPose.value.x??0,jawProtrusion:a.bass?.feedPose.value.y??0,gape:a.bass?.pose.value.x??0,mode:a.state?.mode??'suspend',travel:a.travel,animationTime:a.mixer.time})),crappieStatus:'animated bluegill derivative; exact black crappie asset not acquired',metabolismDetail:finalPhases?'size-dependent meals, temperature-sensitive digestion, energy expenditure and satiety':'legacy',huntingDetail:wolfPack?'bounded pursuit allocation, mouth-centered interception, ambush retreat and pack regrouping':'individual',awarenessDetail:finalPhases?'directional vision, local motion detection, cover occlusion, reaction delay and post-capture rest':'legacy',motionDetail:finalPhases?'velocity-driven bass propulsion, glide, hover, braking and coordinated turning':'original animation blend',appearanceDetail:finalPhases?'overlapping flank scale relief, natural banding, fin rays and breathing/strike deformation':'original asset textures',trophyStatus:'20-pound scenario female; structure ambush when enabled; weight is scenario label',credits:'Bass, catfish and modified bluegill by vinish.dev, CC BY 4.0'})};
 }
