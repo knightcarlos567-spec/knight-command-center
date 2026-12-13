@@ -20,7 +20,9 @@ export function trackingView(target,previous,{wet,ground,ceiling,dt=.05,initial=
    if(!clearTrackLine(p,t,wet))continue;
    if(!initial&&previous&&!clearTrackLine(previous,p,wet))continue;
    candidates.push({p,cost:Math.abs(wrap(a-preferred))*.65+Math.abs(d-base)*.8+(previous&&!initial?dist(p,previous)*.32:0)});
+   if(d===base&&offset===0)break;
   }
+  if(candidates.length&&candidates[0].cost<.6)break;
  }
  candidates.sort((a,b)=>a.cost-b.cost);
  const desired=candidates[0]?.p;
