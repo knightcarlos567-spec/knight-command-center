@@ -42,5 +42,5 @@ export function buildExpandedHabitat(T,{scene,ground,collision,waterTime,waterSu
  }
  let visibleRegions=0;
  function update(camera){visibleRegions=0;for(const [name,g] of groups){g.visible=g.children.some(m=>{const b=m.boundingSphere;return Math.hypot(camera.position.x-b.center.x,camera.position.z-b.center.z)<b.radius+38});if(g.visible)visibleRegions++}}
- return {update,metrics:()=>({pads:layout.pads.length,reeds:layout.reeds.length,rocks:layout.rocks.length,timber:layout.timber.length,regions:groups.size,grass:layout.grass?.length??0,benthos:layout.benthos?.length??0,visibleRegions,batches:[...groups.values()].reduce((n,g)=>n+g.children.length,0)})};
+ return {update,cover:()=>[...(layout.grass??[]).filter((_,i)=>i%9===0),...layout.pads.filter((_,i)=>i%7===0).map(p=>({...p,height:7.84-p.y}))],metrics:()=>({pads:layout.pads.length,reeds:layout.reeds.length,rocks:layout.rocks.length,timber:layout.timber.length,regions:groups.size,grass:layout.grass?.length??0,benthos:layout.benthos?.length??0,visibleRegions,batches:[...groups.values()].reduce((n,g)=>n+g.children.length,0)})};
 }
