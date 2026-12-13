@@ -19,7 +19,7 @@ if(!document.querySelector('knight-jarvis')){
  <dialog aria-labelledby="heading"><header><div><small>KNIGHT / LOCAL ASSISTANT</small><h2 id="heading">JARVIS</h2></div><button id="close" type="button" aria-label="Close JARVIS">Close</button></header>
  <p>Ready for your next command, sir.</p><small>Local navigation and saved status, not a connected AI chat.</small>
  <p id="reply" role="status" aria-live="polite"></p>
- <form><input id="command" aria-label="JARVIS command" placeholder="Open Tank Top…" maxlength="240" autocomplete="off" enterkeyhint="go"><button type="submit">Run</button></form>
+ <form><input id="command" aria-label="JARVIS command" placeholder="Open The Iron Forge…" maxlength="240" autocomplete="off" enterkeyhint="go"><button type="submit">Run</button></form>
  <div class="grid" id="stations"></div><div class="row"><button id="help">Help</button><button id="status">System status</button><button id="privacy">Privacy</button></div>
  <div class="sep"><small>Optional voice input: browser speech recognition may send audio to its provider. The microphone starts only when you tap the button. Review the transcript before running it.</small><div class="row"><button id="mic" type="button">Start microphone</button><button id="read" type="button">Read reply aloud</button></div><p id="micState" role="status"></p></div>
  <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT for an AI conversation ↗</a><small>No notes, workouts, transcripts or audio are sent by this panel to ChatGPT.</small></dialog>`;
