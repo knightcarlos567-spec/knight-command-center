@@ -1,0 +1,59 @@
+name: Quick joust acceptance
+on:
+  push:
+    branches: [valor/quick-joust]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node valor-career/engine.test.mjs
+          node valor-career/quick-engine.test.mjs
+          node --check valor-career/quick-game.mjs
+          npm install --prefix /tmp/quick-test --no-save --package-lock=false playwright@1.51.1
+          /tmp/quick-test/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8080 >/tmp/quick-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/quick-test/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const browser=await chromium.launch();
+          try{
+            const p=await browser.newPage({...devices['iPhone 13']});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+            await p.goto('http://localhost:8080/valor-career/');
+            await p.waitForFunction(()=>!document.querySelector('#joust').disabled);
+            assert.equal(await p.locator('canvas').getAttribute('data-art'),'ready');
+            assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            fs.mkdirSync('quick-verification',{recursive:true});
+            await p.screenshot({path:'quick-verification/mobile-ready.png',fullPage:true});
+            const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('valor-quick-v1')));
+            await p.locator('#joust').click();
+            await p.waitForFunction(()=>document.querySelector('#shot').textContent==='RIDER VIEW');
+            await p.screenshot({path:'quick-verification/mobile-charge.png'});
+            await p.waitForFunction(()=>!document.querySelector('#joust').disabled,{},{timeout:15000});
+            assert.equal((await read()).wins+(await read()).losses,1);
+            await p.screenshot({path:'quick-verification/mobile-result.png',fullPage:true});
+            for(let i=0;i<4;i++){await p.locator('#joust').click();await p.locator('#skip').click();await p.waitForFunction(()=>!document.querySelector('#joust').disabled)}
+            const s=await read();assert.equal(s.wins+s.losses,5);assert.ok(s.gold>=50);
+            await p.locator('#gear article').first().locator('button').click();assert.equal((await read()).gear.lance,1);assert.equal((await read()).gold,s.gold-40);
+            const saved=await read();await p.reload();await p.waitForFunction(()=>!document.querySelector('#joust').disabled);assert.deepEqual(await read(),saved);
+            assert.equal(await p.evaluate(()=>localStorage.getItem('valor-career-v2')),null);
+            assert.equal((await p.request.get('http://localhost:8080/valor-career/career.html')).status(),200);
+            assert.deepEqual(errors,[]);
+            console.log('Mobile single-tap match, animation, skip, repeat play, upgrade, reload and old career preservation passed.');
+          }finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quick-joust-verification
+          path: quick-verification/
+          retention-days: 7
