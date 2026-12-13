@@ -9,7 +9,7 @@ import {planSpeciesRoutes,habitatRoutePoint,stepSpeciesRoute,speciesPointSafe} f
 
 export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish=false,abundant=false,advancedBiology=false,cover=[],foodField=null,camera=null,ecosystem=false}){
  const loader=new GLTFLoader();
- const [blue,cray]=await Promise.all([loader.loadAsync('/forage-intake/bluegill.glb'),loader.loadAsync('/forage-intake/crayfish-base.glb')]);
+ const [blue,cray]=await Promise.all([loader.loadAsync('../forage-intake/bluegill.glb'),loader.loadAsync('../forage-intake/crayfish-base.glb')]);
  const materialCache=new Map();
  function opticalMaterial(source){
   if(materialCache.has(source))return materialCache.get(source);
