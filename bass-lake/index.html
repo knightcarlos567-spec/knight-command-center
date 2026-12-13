@@ -612,6 +612,8 @@ function resetFrameWindow(){frames=0;start=last=performance.now();slowWindows=fa
 document.addEventListener('visibilitychange',resetFrameWindow);
 const advancedBiology=new URLSearchParams(location.search).get('advancedBiology')==='1';
 const ecosystemMode=advancedBiology||new URLSearchParams(location.search).get('ecosystem')==='1';
+const regionalCover=world?expandedHabitat.cover():[];
+const fishCover=[...contactLayout.grass.filter(p=>p.tallCover),...regionalCover];
 let ecology=null,visualPredation=null,foodField=null,foodVisuals=null;
 let bassActivity='normal';
 const {activityProfiles}=await import('./deepwater-realism.mjs');
@@ -619,7 +621,7 @@ if(ecosystemMode){const {createLivingEcosystem}=await import('./living-ecosystem
 if(ecosystemMode){
  const {createFoodField}=await import('./local-food-field.mjs');
  const {createFoodVisuals}=await import('./local-food-visuals.mjs');
- foodField=createFoodField({ground:surfaceHeight,wet:(x,y,z)=>x>-19&&x<19&&z>-37&&z<13&&y>surfaceHeight(x,z)+.35&&y<waterSurface.value-.8&&!habitatCollision.blocked(x,y,z),cover:contactLayout.grass.filter(p=>p.tallCover)});
+ foodField=createFoodField({world,ground:surfaceHeight,wet:(x,y,z)=>(world?world.wetColumn(x,z,surfaceHeight):x>-19&&x<19&&z>-37&&z<13)&&y>surfaceHeight(x,z)+.35&&y<waterSurface.value-.8&&!habitatCollision.blocked(x,y,z),cover:fishCover});
  foodVisuals=createFoodVisuals(T,scene,foodField,waterTime);
  window.getLocalFoodWeb=()=>({...foodField.snapshot(),visuals:foodVisuals});
 }
@@ -627,13 +629,13 @@ let candidateSchool=null;
 const livingForage=new URLSearchParams(location.search).get('livingForage')==='1';
 if(livingForage||reviewMode==='anatomy'||new URLSearchParams(location.search).get('candidateSchool')==='1'){
  const {createForageSchool}=await import('./forage-school-preview.mjs');
- candidateSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living:livingForage,realism,anatomy:realism&&new URLSearchParams(location.search).get('shadAnatomy')==='1',inspection:reviewMode==='anatomy',natural:realism&&new URLSearchParams(location.search).get('naturalSchools')==='1',large:realism&&new URLSearchParams(location.search).get('schoolDensity')==='large',expanded:realism&&new URLSearchParams(location.search).get('schoolDensity')==='expanded',instanced:new URLSearchParams(location.search).get('fishBatching')!=='off',ecosystem:ecosystemMode,expandedLake,world,foodField,cover:contactLayout.grass.filter(p=>p.tallCover),replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
+ candidateSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living:livingForage,realism,anatomy:realism&&new URLSearchParams(location.search).get('shadAnatomy')==='1',inspection:reviewMode==='anatomy',natural:realism&&new URLSearchParams(location.search).get('naturalSchools')==='1',large:realism&&new URLSearchParams(location.search).get('schoolDensity')==='large',expanded:realism&&new URLSearchParams(location.search).get('schoolDensity')==='expanded',instanced:new URLSearchParams(location.search).get('fishBatching')!=='off',ecosystem:ecosystemMode,expandedLake,world,foodField,cover:fishCover,replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
  window.getCandidateSchool=()=>candidateSchool.metrics();
 }
 let speciesDiversity=null;
 if(new URLSearchParams(location.search).get('speciesDiversity')==='1'){
  const {createSpeciesDiversity}=await import('./species-diversity.mjs');
- speciesDiversity=await createSpeciesDiversity(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish:cinematic,advancedBiology,foodField,camera,world,ecosystem:ecosystemMode,cover:contactLayout.grass.filter(p=>p.tallCover),abundant:new URLSearchParams(location.search).get('forageAbundance')==='1'});
+ speciesDiversity=await createSpeciesDiversity(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish:cinematic,advancedBiology,foodField,camera,world,ecosystem:ecosystemMode,cover:fishCover,abundant:new URLSearchParams(location.search).get('forageAbundance')==='1'});
  window.getSpeciesDiversity=()=>speciesDiversity.metrics();
  const credit=document.createElement('div');credit.dataset.phoneDetail='true';credit.style.cssText='position:absolute;top:42px;left:10px;max-width:85%;font:10px system-ui;color:#e6eee3;background:#162b24b3;padding:4px 6px;border-radius:4px;z-index:3';
  const link=document.createElement('a');link.href='https://vinish.dev/free-3d-models/freshwater-fish';link.textContent='Bluegill: vinish.dev';link.style.color='inherit';link.target='_blank';link.rel='noopener';
@@ -642,13 +644,13 @@ if(new URLSearchParams(location.search).get('speciesDiversity')==='1'){
 let shinerSchool=null;
 if(new URLSearchParams(location.search).get('forageAbundance')==='1'){
  const {createForageSchool}=await import('./forage-school-preview.mjs');
- shinerSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living:true,realism:true,instanced:true,natural:true,shiner:true,ecosystem:ecosystemMode,expandedLake,world,foodField,cover:contactLayout.grass.filter(p=>p.tallCover),replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
+ shinerSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living:true,realism:true,instanced:true,natural:true,shiner:true,ecosystem:ecosystemMode,expandedLake,world,foodField,cover:fishCover,replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
  window.getShinerSchool=()=>shinerSchool.metrics();
 }
 let trophyPopulation=null,fishInspection=null;
 if(new URLSearchParams(location.search).get('trophyPopulation')==='1'){
  const {createTrophyPopulation}=await import('./trophy-preview.mjs');
- trophyPopulation=await createTrophyPopulation(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,bassOnly:new URLSearchParams(location.search).get('bassOnly')==='1',catfishPhase:new URLSearchParams(location.search).get('catfishPhase')==='1',finalPhases:new URLSearchParams(location.search).get('finalPhases')==='1',environmentSample:ecology?(x,y,z)=>ecology.environment().sample(x,y,z):null,advancedBiology,expandedLake,world,camera,getActivity:()=>bassActivity,getBiologyClock:()=>ecology?.clock()??{hour:12,nest:{state:'idle'}},wolfPack:new URLSearchParams(location.search).get('wolfPack')==='1',huntingCover:[...contactLayout.grass.filter(p=>p.tallCover).map(p=>({...p,kind:'weed-bed'})),...timberShadowSegments.filter(s=>s.r>.10).filter((s,i)=>i%9===0).map(s=>({x:(s.a.x+s.b.x)/2,z:(s.a.z+s.b.z)/2,height:.75,kind:'submerged-timber'}))],getFeedingPose:key=>visualPredation?.pose(key)??{gape:0,flare:0,stage:'idle'},getCaptureCounts:()=>visualPredation?.counts()??{},getMealEnergy:()=>visualPredation?.mealEnergy()??{},getBottomCues:()=>speciesDiversity?.prey().filter(a=>a.species==='crayfish')??[],getPrey:()=>[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[])]});
+ trophyPopulation=await createTrophyPopulation(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,bassOnly:new URLSearchParams(location.search).get('bassOnly')==='1',catfishPhase:new URLSearchParams(location.search).get('catfishPhase')==='1',finalPhases:new URLSearchParams(location.search).get('finalPhases')==='1',environmentSample:ecology?(x,y,z)=>ecology.environment().sample(x,y,z):null,advancedBiology,expandedLake,world,camera,getActivity:()=>bassActivity,getBiologyClock:()=>ecology?.clock()??{hour:12,nest:{state:'idle'}},wolfPack:new URLSearchParams(location.search).get('wolfPack')==='1',huntingCover:[...fishCover.map(p=>({...p,kind:'weed-bed'})),...timberShadowSegments.filter(s=>s.r>.10).filter((s,i)=>i%9===0).map(s=>({x:(s.a.x+s.b.x)/2,z:(s.a.z+s.b.z)/2,height:.75,kind:'submerged-timber'}))],getFeedingPose:key=>visualPredation?.pose(key)??{gape:0,flare:0,stage:'idle'},getCaptureCounts:()=>visualPredation?.counts()??{},getMealEnergy:()=>visualPredation?.mealEnergy()??{},getBottomCues:()=>speciesDiversity?.prey().filter(a=>a.species==='crayfish')??[],getPrey:()=>[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[])]});
  window.getTrophyPopulation=()=>trophyPopulation.metrics();
  if(advancedBiology)window.getIndividualBiology=()=>trophyPopulation.metrics().animals.map(a=>({key:a.key,species:a.species,length:a.length,position:a.position,mode:a.mode,...a.biology}));
  // Frame the real actor, not guessed world coordinates. Only review cameras move.
@@ -737,7 +739,7 @@ function tickEcosystem(dt){
  const step=Math.min(.25,visualTick);visualTick=0;
  const predators=trophyPopulation?.predators()??[];
  const schools=[candidateSchool,shinerSchool].filter(Boolean);
- const foodEnv=ecology.environment().sample(0,5,0);foodField?.update(step,{light:foodEnv.relativeLight,oxygen:foodEnv.oxygenMgL});
+ const foodEnv=ecology.environment().sample(0,5,0);foodField?.update(step,{light:foodEnv.relativeLight,oxygen:foodEnv.oxygenMgL,sample:world?(x,y,z)=>ecology.environment().sample(x,y,z):null});
  const current=foodEnv.currentMps;
  for(const school of schools)school.setEcosystemContext(predators,current);
  speciesDiversity?.setPredators(predators);
