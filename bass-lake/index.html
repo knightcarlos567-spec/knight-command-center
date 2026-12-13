@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Project Deepwater | Underwater exploration</title><meta name="theme-color" content="#173a3c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="./mobile-explorer.css">
 <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#173a3c;color:#e2efea;font:14px system-ui}canvas{display:block;width:100%;height:100%;touch-action:none}#status{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;pointer-events:none;text-shadow:0 1px 4px #000}button{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));right:16px;padding:12px;border:1px solid #b0cac5;border-radius:8px;background:#173a3c;color:white}#swim{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:max(18px,env(safe-area-inset-left));width:112px;height:112px;border-radius:50%;background:#163c3c88;border:1px solid #b0cac588;touch-action:none}#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;background:#b8d0c4aa;transform:translate(-50%,-50%);pointer-events:none}#depth{position:absolute;right:16px;bottom:max(76px,calc(env(safe-area-inset-bottom) + 60px));display:grid;gap:10px}#depth button{position:static;min-width:76px;touch-action:none}#hint{position:absolute;top:max(40px,calc(env(safe-area-inset-top) + 30px));left:12px;pointer-events:none;text-shadow:0 1px 4px #000;font-size:12px}</style></head>
 <body><canvas id="view" aria-label="Interactive freshwater habitat prototype"></canvas><div id="status" role="status">Initializing 3D engine…</div><div id="hint">Drag scene to look · joystick to swim</div><div id="swim" role="group" aria-label="Swimming joystick"><div id="knob"></div></div><div id="depth"><button id="up">Rise</button><button id="down">Dive</button></div><button id="reset">Reset view</button>
-<script type="importmap">{"imports":{"three":"/bass-lake/vendor/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"../bass-lake/vendor/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
 <script type="module">
 const status=document.getElementById('status'),canvas=document.getElementById('view');
 const mobileMode=new URLSearchParams(location.search).get('mobile')==='1';
@@ -659,7 +659,7 @@ if(reservoirProfile){
  let outlineState={status:'unavailable'};
  window.getReservoirOutline=window.getReservoirOutlineStatus=()=>({...outlineState});
  try{
-  const res=await fetch('/forage-intake/reservoir-outlines.json');
+  const res=await fetch('../forage-intake/reservoir-outlines.json');
   if(!res.ok)throw Error('No outline file');
   const entry=(await res.json())[lakeSelection];
   const {outlinePaths}=await import('./reservoir-outline.mjs'),p=outlinePaths(entry);
