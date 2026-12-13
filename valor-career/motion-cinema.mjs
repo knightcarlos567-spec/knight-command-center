@@ -1,3 +1,4 @@
+import foregroundArt from './art-foreground.mjs';
 import {makeRig} from './motion-rig.mjs';
 // Original game art, created for Knights of Valor. Image-based 2.5D cinematic; no external requests.
 import side from './art-side.mjs';
@@ -8,8 +9,8 @@ import {cinema as fallbackCinema} from './cinema.mjs';
 export function motionCinema(canvas,shot){
  const g=canvas.getContext('2d'), W=canvas.width,H=canvas.height,TAU=2*Math.PI;
  const fallback=fallbackCinema(canvas,shot);
- const imgs={}; let loaded=false,audio=null,failed=false;
- const ready=Promise.all(Object.entries({side,pov,knight,opponent}).map(([k,src])=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>{imgs[k]=i;resolve()};i.onerror=reject;i.src=src}))).then(()=>{loaded=true;canvas.dataset.art='ready';canvas.dataset.motion='articulated';return true}).catch(()=>{failed=true;canvas.dataset.art='fallback';return false});
+ const imgs={}; let loaded=false,audio=null,failed=false,foregroundLayers=null;
+ const ready=Promise.all(Object.entries({side,pov,knight,opponent,foregroundArt}).map(([k,src])=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>{imgs[k]=i;resolve()};i.onerror=reject;i.src=src}))).then(()=>{foregroundLayers=splitForeground(imgs.foregroundArt);loaded=true;canvas.dataset.foreground='textured';canvas.dataset.art='ready';canvas.dataset.motion='articulated';return true}).catch(()=>{failed=true;canvas.dataset.art='fallback';return false});
  const cache=new Map(),rigs=new Map();
  function recolor(img,color,enemy=false){const key=img.src.slice(0,50)+img.width+'|'+color+'|'+enemy;if(cache.has(key))return cache.get(key);const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);const p=x.getImageData(0,0,c.width,c.height),d=p.data;const rgb=/^#[a-f0-9]{6}$/i.test(color)?[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)):[143,43,50];
  for(let i=0;i<d.length;i+=4){const r=d[i],v=d[i+1],b=d[i+2];if(d[i+3]&&r>v*1.3&&r>b*1.18&&r-v>24&&v<b*1.5){const lum=(r+v+b)/3/85;d[i]=Math.min(255,rgb[0]*lum);d[i+1]=Math.min(255,rgb[1]*lum);d[i+2]=Math.min(255,rgb[2]*lum)}else if(enemy&&d[i+3]&&Math.max(r,v,b)-Math.min(r,v,b)<25){d[i]=Math.min(255,r*1.35+12);d[i+1]=Math.min(255,v*1.38+12);d[i+2]=Math.min(255,b*1.45+15)}}x.putImageData(p,0,0);cache.set(key,c);return c}
@@ -47,31 +48,56 @@ export function motionCinema(canvas,shot){
    g.save();g.globalAlpha=1-t/.95;line(px,py,px+Math.cos(a+t*4)*(6+i%13),py+Math.sin(a+t*4)*(6+i%13),i%2?'#d2af76':'#936540',2.2);g.restore()
   }}
  }
- function foreground(t){const steel=gradient(390,420,570,510,[[0,'#1a2025'],[.25,'#666a68'],[.39,'#272a2e'],[.61,'#c0bcab'],[1,'#292b2b']]);g.save();g.translate(Math.sin(t*25)*4,Math.cos(t*25)*5);path('M361 510Q359 468 389 435L411 402 416 371 435 386 456 415 480 413 507 375 525 406 530 437Q565 468 562 510Z',gradient(410,401,535,510,[[0,'#111514'],[.5,'#55534a'],[1,'#1a1d1e']]),'#111719',2);path('M409 418L432 399 459 434 479 434 512 401 530 429 514 495 461 505 419 480Z',steel,'#9c8b70',1.5);line(430,459,399,510,'#725b41',5);line(514,459,551,510,'#725b41',5);path('M693 510L703 452 724 439 754 451 793 510Z',steel,'#d2c9b3',2);for(let i=0;i<4;i++)line(708+i*8,458+i*4,720+i*8,479+i*4,'#b9b4a0',2);line(735,474,511,235,'#39251b',20);line(735,469,511,230,'#d3ad73',12);for(let i=1;i<6;i++){let p=i/7;line(735+(511-735)*p,469+(230-469)*p,735+(511-735)*(p+.035),469+(230-469)*(p+.035),'#852e32',10*(1-p*.7));}g.restore()}
+ // Split the transparent foreground into two independently moving layers.
+ function splitForeground(image){
+  const make=()=>{const c=document.createElement('canvas');c.width=image.width;c.height=image.height;return c};
+  const horse=make(),weapon=make(),q=weapon.getContext('2d'),h=horse.getContext('2d');
+  const poly=[[.42,.26],[1,.26],[1,1],[.66,1],[.64,.80],[.61,.65],[.58,.54],[.56,.49],[.49,.42]];
+  q.save();q.beginPath();poly.forEach(([x,y],i)=>i?q.lineTo(x*image.width,y*image.height):q.moveTo(x*image.width,y*image.height));q.closePath();q.clip();q.drawImage(image,0,0);q.restore();
+  h.drawImage(image,0,0);h.globalCompositeOperation='destination-out';h.drawImage(weapon,0,0);h.globalCompositeOperation='source-over';
+  return {horse,weapon};
+ }
+ function foreground(t,p){
+  const {horse,weapon}=foregroundLayers,phase=t*TAU*2.25;
+  const w=W*.99,h=w*horse.height/horse.width,x=W*.065,y=H-h+32;
+  // Horse bobs beneath the rider's independently braced weapon.
+  g.save();g.translate(x+Math.sin(phase)*5,y+Math.cos(phase)*9);g.drawImage(horse,0,0,w,h);g.restore();
+  const pivotX=x+w*.82,pivotY=y+h*.69;
+  g.save();g.translate(pivotX+Math.sin(phase+.8)*3,pivotY+Math.cos(phase+.8)*4);g.rotate(.15*(1-p)-.12*p+Math.sin(phase)*.012);g.translate(-pivotX,-pivotY);g.drawImage(weapon,x-22*p,y,w,h);g.restore();
+ }
+ function approachingLance(x,y,X,Y,radius){
+  const dx=X-x,dy=Y-y,len=Math.hypot(dx,dy)||1;
+  g.save();g.translate(x,y);g.rotate(Math.atan2(dy,dx));const a=radius*.48,b=radius*1.16;
+  const wood=gradient(0,-b,0,b,[[0,'#34281d'],[.22,'#a78354'],[.46,'#f0d5a0'],[.7,'#977449'],[1,'#302218']]);
+  path('M0 '+(-a)+' L'+(len-6)+' '+(-b)+' L'+(len+11)+' 0 L'+(len-6)+' '+b+' L0 '+a+' Z',wood,'#4b3623',1);
+  for(let i=1;i<5;i++){const u=i/6,v=u+.055,j=a+(b-a)*u,k=a+(b-a)*v;path('M'+(len*u)+' '+(-j)+' L'+(len*v)+' '+(-k)+' L'+(len*v)+' '+k+' L'+(len*u)+' '+j+' Z','#6e2831a8')}
+  path('M'+(len-8)+' '+(-b)+' L'+(len+14)+' 0 L'+(len-8)+' '+b+' Z',gradient(0,-b,0,b,[[0,'#514f49'],[.46,'#f1eee3'],[1,'#4b4942']]));
+  g.restore();
+ }
  function draw(t=0,r=null,color='#8f2b32',enemy='#315e8e'){
   if(!loaded){fallback.draw(t,r,color,enemy);return}
   const fp=t>=2.15&&t<3.65,after=Math.max(0,t-3.65),hit=!!(r?.player.points||r?.enemy.points);
   shot.textContent=fp?'RIDER VIEW':t>=3.65&&t<4.45?(hit?'SLOW-MOTION IMPACT':'CLEAN PASS'):t>=4.45?'AFTERMATH':t>0?'THE CHARGE':'THE LISTS';
   g.save();
   if(fp){
-   const p=Math.max(0,(t-2.15)/1.5),zoom=1+p*.13,bob=Math.sin(t*TAU*2.25)*4*p;
+   const p=Math.max(0,(t-2.15)/1.5),zoom=1+p*.16,bob=Math.sin(t*TAU*2.25)*4*p;
    g.translate(W/2,H/2+bob);g.scale(zoom,zoom);g.translate(-W/2,-H/2);cover(imgs.pov,0,0,W,H);
-   const h=45+Math.pow(p,2.1)*390,x=470-Math.pow(p,1.6)*68,y=244+Math.pow(p,1.55)*250,im=recolor(imgs.opponent,enemy,true),w=h*im.width/im.height;
+   const h=45+Math.pow(p,2.1)*390,x=458-Math.pow(p,1.6)*105,y=244+Math.pow(p,1.55)*250,im=recolor(imgs.opponent,enemy,true),w=h*im.width/im.height;
    ellipse(x,y+1,w*.42,4+p*7,'#241b1677');g.drawImage(im,x-w/2+Math.sin(t*14)*p*4,y-h,w,h);
-   const lx=x+w*.22,ly=y-h*.66;line(lx,ly,x+w*(.35+p*.4),y-h*(.48-p*.12),'#523c26',3+10*p);line(lx,ly-1,x+w*(.35+p*.4),y-h*(.48-p*.12)-1,'#d3bb8f',2+6*p);
-   foreground(t);
+   const lx=x+w*.22,ly=y-h*.66;approachingLance(lx,ly,x+w*(.48+p*.46),y-h*(.49-p*.18),2+8*p);
+   foreground(t,p);
   }else{
    const charge=t<2.15?Math.pow(t/2.15,1.18):1,p=Math.min(1,after/1.45);
    const zoom=t<2.15?1+charge*.06:1+Math.max(0,1-after/1.15)*.20;
    const shake=hit&&after>0&&after<.34?(1-after/.34)*Math.sin(after*97)*8:0;
    g.translate(W/2+shake,H/2+shake*.42);g.scale(zoom,zoom);g.translate(-W/2,-H/2);cover(imgs.side,0,0,W,H);
-   const left=t<2.15?135+charge*270:405+p*390,right=t<2.15?825-charge*270:555-p*390;
+   const left=t<2.15?135+charge*212:347+p*455,right=t<2.15?825-charge*212:613-p*455;
    const speed=t>=4.95?0:t,fall=t>=3.73,playerFall=fall&&r?.fallen,enemyFall=fall&&r?.opponentFallen;
    // Far lane drawn first; both horses continue past each other, even if a knight falls.
    mount(right,408,234,-1,speed,enemy,true,Math.min(1.54,t*1.65),!!(r?.enemy.broken&&after>0),enemyFall);
    mount(left,439,251,1,speed,color,false,Math.min(1.54,t*1.65),!!(r?.player.broken&&after>0),playerFall);
-   if(enemyFall)fallenKnight(555,322,-1,enemy,true,after);
-   if(playerFall)fallenKnight(405,347,1,color,false,after);
+   if(enemyFall)fallenKnight(550,322,-1,enemy,true,after);
+   if(playerFall)fallenKnight(410,347,1,color,false,after);
    if(r&&after>0)splinters(after,r);
    if(hit&&after>0&&after<.18){g.fillStyle='rgba(255,225,177,'+(.13*(1-after/.18))+')';g.fillRect(-30,-30,W+60,H+60)}
   }
