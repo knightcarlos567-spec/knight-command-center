@@ -61,9 +61,9 @@ export function allocatePursuits(members,preyFor,maxPerPrey=2,maxHunters=7){
  for(const o of offers){if(assigned.size>=maxHunters)break;if(assigned.has(o.key)||(used.get(o.q.id)??0)>=maxPerPrey)continue;assigned.set(o.key,o.q);used.set(o.q.id,(used.get(o.q.id)??0)+1)}
  return assigned;
 }
-export function stepAmbush(state,dt,{wet,home,prey=[],feeding=false}){
+export function stepAmbush(state,dt,{wet,home,prey=[],feeding=false,drive=1}){
  const p=state.position;let mode=state.mode,elapsed=state.elapsed+dt,velocity=state.velocity,target=home;
- const nearest=prey.filter(q=>q.length<state.length*.4&&dist(q,home)<2.0&&dist(q,p)<1.7&&swept(p,q,wet)).sort((a,b)=>dist(a,p)-dist(b,p))[0];
+ const nearest=prey.filter(q=>q.length<state.length*.4&&dist(q,home)<2.0*Math.min(1.45,drive)&&dist(q,p)<1.7*Math.min(1.5,drive)&&swept(p,q,wet)).sort((a,b)=>dist(a,p)-dist(b,p))[0];
  if(feeding){mode='approach';target=p;}
  else if(mode==='recover'&&(elapsed<2.0||dist(p,home)>.4)){target=home;}
  else if(nearest&&(mode==='hold'||mode==='approach'||dist(p,home)<.4)){
@@ -72,7 +72,7 @@ export function stepAmbush(state,dt,{wet,home,prey=[],feeding=false}){
   if(elapsed>3.4){mode='recover';elapsed=0;target=home}
  }else{mode=dist(p,home)<.12?'hold':'recover';if(mode!==state.mode)elapsed=0;}
  const gap={x:target.x-p.x,y:target.y-p.y,z:target.z-p.z};
- const speed=mode==='approach'?Math.min(1.15,state.length*2.1):mode==='hold'?.08:.34;
+ const speed=mode==='approach'?Math.min(1.65,state.length*2.1*drive):mode==='hold'?.08:.34;
  const desired=limit({x:gap.x*2.7,y:gap.y*2.7,z:gap.z*2.7},speed);
  velocity=mix(velocity,desired,Math.min(1,dt*(mode==='approach'?6:3)));
  let next={x:p.x+velocity.x*dt,y:p.y+velocity.y*dt,z:p.z+velocity.z*dt};
