@@ -28,8 +28,8 @@ export function createHelmet(){
  float a=max(dot(n,l),0.),b=max(dot(n,r),0.);
  float spec=pow(max(dot(n,normalize(l+view)),0.),26.);
  float rim=pow(1.-max(dot(n,view),0.),2.5);
- float streak=exp(-pow((refl.x+.53)*6.,2.))*.62+exp(-pow((refl.x-.73)*11.,2.))*.44;
- float band=exp(-pow((refl.y+.38)*7.,2.))*.26;
+ float streak=exp(-pow(abs(refl.x+.53)*6.,2.))*.62+exp(-pow(abs(refl.x-.73)*11.,2.))*.44;
+ float band=exp(-pow(abs(refl.y+.38)*7.,2.))*.26;
  float grain=noise(floor(vObject.xz*430.+vObject.y*98.))-.5;
  float scratch=step(.985,noise(vec2(floor(vObject.x*110.),floor(vObject.y*8.))))*.13;
  vec3 col=vec3(.075,.083,.087)+a*vec3(.23,.215,.19)+b*vec3(.12,.10,.075)+spec*vec3(.80,.72,.56)+streak*vec3(.51,.50,.44)+band*vec3(.26,.30,.32)+rim*vec3(.12,.11,.085)+grain*.045+scratch;
