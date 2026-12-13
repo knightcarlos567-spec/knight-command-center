@@ -9,3 +9,7 @@ for(let i=0;i<1000;i++){const a=e.newCareer();for(let d=0;d<80;d++){if(a.event){
 assert.ok(bouts>1000&&champions>0&&eliminated>0);
 const broke=e.newCareer();broke.gold=0;for(let d=0;d<100;d++){e.recoveryWork(broke);if(broke.horse.feed<75)e.purchase(broke,'feed');}assert.ok(broke.gold>0);assert.equal(broke.horse.health,100);
 console.log({wins,bouts,champions,eliminated,careerSteps:80000,oddsChecks:441});
+
+const a=e.newCareer(),b=e.rival('Equal rival',45);const symmetric=e.careerBout(a,b,()=>.25);assert.deepEqual(symmetric.player,symmetric.enemy);assert.equal(a.fatigue,b.fatigue);assert.equal(a.horse.fatigue,b.horse.fatigue);assert.equal(a.horse.feed,b.horse.feed);assert.equal(a.injury,b.injury);assert.deepEqual(a.plates,b.plates);
+const final=e.newCareer();assert.ok(e.enter(final));final.event.round=2;final.lances=1;const numbers=[0,.5,0,.5,.5,.99,.5,.5];const last=e.compete(final,()=>numbers.length?numbers.shift():.5);assert.equal(last.outcome,'champion');assert.equal(final.lances,0);assert.equal(final.event,null);assert.ok(last.purse>0);
+console.log('Symmetric rival wear and last-lance championship regression passed');
