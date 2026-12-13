@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {trackingView,createFishFollow,clearTrackLine} from './fish-follow.mjs';
+import {trackingView,createFishFollow,clearTrackLine,middlePackCandidates,packLookTarget} from './fish-follow.mjs';
 const ground=()=>-4,ceiling=7.4,wet=(x,y,z)=>Math.abs(x)<20&&Math.abs(z)<20&&y>ground()+.22&&y<ceiling;
 const ctx={ground,ceiling,wet},f=createFishFollow();
 let target={x:0,y:0,z:0,length:.7112,yaw:0},camera=trackingView(target,null,{...ctx,initial:true}).position;
@@ -19,3 +19,18 @@ const alternate=trackingView(p,null,{...ctx,wet:coverWet,initial:true});assert.o
 f.stop('swim');assert.equal(f.update(.05,()=>{throw Error('manual camera overridden')},camera,ctx),null);assert.equal(f.metrics().reason,'swim');
 f.start('trophy-0');assert.equal(f.update(.05,()=>null,camera,ctx),null);assert.equal(f.metrics().active,false);
 console.log(JSON.stringify({trackingFrames:600,maxDistance,maxExcursion,verticalTravel:maxY-minY,obstacleAvoidance:true,manualRelease:true}));
+
+const pack=Array.from({length:20},(_,i)=>({key:'wolf-'+i,x:(i%4-1.5)*.35,y:0,z:Math.floor(i/4)*.8,length:.42,yaw:0}));
+const anchor=middlePackCandidates(pack)[0];assert.ok(anchor.z>=.8&&anchor.z<=2.4);
+const eye=trackingView(anchor,null,{...ctx,initial:true,pack:true}).position;
+assert.ok(eye.z<anchor.z-1.5&&eye.y>anchor.y);
+const look=packLookTarget(anchor,pack,eye);assert.ok(look.z>anchor.z&&look.z-anchor.z<=.85);
+const packFollow=createFishFollow();packFollow.start(anchor.key);let pos=eye;
+for(let i=0;i<600;i++){
+ const t=i*.05,yaw=t*.09;
+ const q={...anchor,x:anchor.x+3*Math.sin(t*.1),y:1.2*Math.sin(t*.25),z:anchor.z+t*.20,yaw};
+ const view=packFollow.update(.05,k=>{assert.equal(k,anchor.key);return q},pos,{...ctx,pack:true});assert.ok(view.visible);assert.ok(clearTrackLine(pos,view.position,wet));pos=view.position;
+ const heading=Math.sin(yaw)*(pos.x-q.x)+Math.cos(yaw)*(pos.z-q.z);assert.ok(heading<-.5);
+}
+packFollow.stop('look');assert.equal(packFollow.metrics().active,false);
+console.log(JSON.stringify({packSize:pack.length,anchor:anchor.key,packTrackingFrames:600,rearView:true,forwardLook:true,manualRelease:true}));
