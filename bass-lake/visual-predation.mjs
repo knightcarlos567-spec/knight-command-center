@@ -23,7 +23,7 @@ export function feedingEnvelope(stage,elapsed,length=.45){
  if(stage==='miss')return {stage,gape:.45*(1-ease(t/.20)),flare:.45*(1-ease(t/.23)),throat:.20*(1-ease(t/.20)),protrusion:.3*(1-ease(t/.16))};
  return {stage,gape:0,flare:0,throat:0,protrusion:0};
 }
-export function createVisualPredation(){
+export function createVisualPredation({getActivity=()=> 'normal'}={}){
  const cooldown=new Map(),active=new Map(),events=[],byPredator=new Map(),mealLedger=new Map();
  let clock=0,total=0,attempts=0,misses=0;
  function fail(s){if(s.stage==='miss')return;s.stage='miss';s.since=clock;misses++}
@@ -36,7 +36,7 @@ export function createVisualPredation(){
   for(const [key,s] of active){
    const elapsed=clock-s.since;
    if(s.stage==='swallow'||s.stage==='miss'){
-    if(elapsed>=(s.stage==='swallow'?.52:.28)){active.delete(key);cooldown.set(key,clock+(s.stage==='swallow'?12:2))}
+    if(elapsed>=(s.stage==='swallow'?.52:.28)){active.delete(key);cooldown.set(key,clock+(s.stage==='swallow'?({inactive:18,normal:12,active:9,aggressive:6,frenzy:4}[getActivity()]??12):2))}
     continue;
    }
    const p=predByKey.get(key),q=available.get(s.prey);
@@ -44,10 +44,10 @@ export function createVisualPredation(){
    const mouth=mouthPosition(p,pose(key)),d=dist(mouth,q);
    if(d>Math.max(.075,p.length*.34)||!clear(mouth,q)){fail(s);reserved.delete(s.prey);continue}
    if(s.stage==='aim'){
-    if(elapsed>=.10){s.stage='suction';s.since=clock}
+    if(elapsed>=.13){s.stage='suction';s.since=clock}
     continue;
    }
-   if(elapsed>.42){fail(s);reserved.delete(s.prey);continue}
+   if(elapsed>.50){fail(s);reserved.delete(s.prey);continue}
    const shape=pose(key);
    // Capture only near the actual oral opening and after sufficient expansion.
    if(d<=Math.max(.024,p.length*.075)&&shape.gape>=.46&&elapsed>=.08&&capture(q.id)){
@@ -62,7 +62,7 @@ export function createVisualPredation(){
    }
   }
   for(const p of predators){
-   if(p.species!=='largemouth-bass'||p.huntAllowed===false||p.mode!=='approach'||p.length<.18||!Number.isFinite(p.yaw)||active.has(p.key)||clock<(cooldown.get(p.key)??0))continue;
+   if(getActivity()==='inactive'||p.species!=='largemouth-bass'||p.huntAllowed===false||p.mode!=='approach'||p.length<.18||!Number.isFinite(p.yaw)||active.has(p.key)||clock<(cooldown.get(p.key)??0))continue;
    const mouth=mouthPosition(p);let best=null,range=Math.max(.055,p.length*.24);
    for(const q of available.values()){
     if(reserved.has(q.id)||q.length>p.length*.40||!aligned(p,q,.55))continue;

@@ -14,25 +14,26 @@ export function createPredator(species,home,length=.45){
  if(!['largemouth-bass','channel-catfish'].includes(species)||!vec(home)||!Number.isFinite(length)||length<.075||length>.9)throw RangeError('Invalid predator');
  return {species,home:{...home},position:{...home},velocity:zero(),length,mode:'hold',elapsed:0,clock:0,visits:0};
 }
-export function stepPredator(state,dt,{wet=()=>true,ground=()=>0,prey=[],patrol=[],strikeFraction=.7}={}){
+export function stepPredator(state,dt,{wet=()=>true,ground=()=>0,prey=[],patrol=[],strikeFraction=.7,drive=1,feeding=false}={}){
  if(!Number.isFinite(dt)||dt<0||dt>.1||!vec(state.position)||!vec(state.velocity)||!vec(state.home)||!['largemouth-bass','channel-catfish'].includes(state.species))throw RangeError('Invalid predator step');
  if(!dt)return {...state,position:{...state.position},velocity:{...state.velocity}};
  const p=state.position,cat=state.species==='channel-catfish',clock=state.clock+dt;
  let mode=state.mode,elapsed=state.elapsed+dt,visits=state.visits,target=state.home;
- const nearest=prey.filter(q=>vec(q)&&Number.isFinite(q.length)&&q.length<state.length*.40&&dist(p,q)<2.4&&(!cat||q.y-ground(q.x,q.z)<.55)&&safe(p,q,wet)).sort((a,b)=>dist(p,a)-dist(p,b))[0];
+ const nearest=prey.filter(q=>vec(q)&&Number.isFinite(q.length)&&q.length<state.length*.40&&dist(p,q)<2.4*Math.min(1.4,drive)&&(!cat||q.y-ground(q.x,q.z)<.55)&&safe(p,q,wet)).sort((a,b)=>dist(p,a)-dist(p,b))[0];
  const change=m=>{if(m!==mode){mode=m;elapsed=0;}};
- if(mode==='approach'&&(!nearest||elapsed>4||dist(p,nearest)<state.length*strikeFraction))change('recover');
+ if(mode==='approach'&&!feeding&&(!nearest||elapsed>4))change('recover');
  if(mode==='recover'&&elapsed>4)change('hold');
  if(mode==='hold'&&(cat||elapsed>(state.length>.65?18:5)))change('patrol');
- if(mode==='hold'&&!cat&&nearest&&dist(p,nearest)<1.6)change('approach');
- if(mode==='patrol'&&!cat&&nearest&&dist(p,nearest)<1.35)change('approach');
+ if(mode==='hold'&&!cat&&nearest&&dist(p,nearest)<1.6*Math.min(1.4,drive))change('approach');
+ if(mode==='patrol'&&!cat&&nearest&&dist(p,nearest)<1.35*Math.min(1.4,drive))change('approach');
  if(mode==='patrol'){
   target=patrol.length?patrol[visits%patrol.length]:state.home;
   if(dist(p,target)<.24&&patrol.length){visits++;target=patrol[visits%patrol.length];}
- }else if(mode==='approach'&&nearest)target=nearest;
+ }else if(mode==='approach'&&nearest){const d=dist(p,nearest);const lead=.12;const ahead={x:nearest.x+(nearest.velocity?.x??0)*lead,y:nearest.y+(nearest.velocity?.y??0)*lead,z:nearest.z+(nearest.velocity?.z??0)*lead};const gap=dist(p,ahead),k=gap>1e-6?Math.max(0,gap-state.length*.46)/gap:0;target=blend(p,ahead,k);if(!safe(p,target,wet))target=blend(p,nearest,d>0?Math.max(0,d-state.length*.46)/d:0);}
+ if(feeding&&!cat){mode='approach';target=p;}
  if(cat)target={...target,y:ground(target.x,target.z)+.28};
  let delta={x:target.x-p.x,y:target.y-p.y,z:target.z-p.z};
- const speed=(mode==='approach'?.74:mode==='patrol'?(cat?.20:.32):.15)*(state.length>.65?.62:state.length<.1?.55:1);
+ const speed=(mode==='approach'?Math.min(1.55,.74*drive):mode==='patrol'?(cat?.20:.32*(.45+.55*Math.min(1,drive))):.15)*(state.length>.65?.62:state.length<.1?.55:1);
  let desired=limit({x:delta.x*1.6,y:delta.y*1.6,z:delta.z*1.6},speed);
  let velocity=blend(state.velocity,desired,Math.min(1,dt*2.8));
  let next={x:p.x+velocity.x*dt,y:p.y+velocity.y*dt,z:p.z+velocity.z*dt};
