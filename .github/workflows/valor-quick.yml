@@ -1,7 +1,7 @@
 name: Quick joust acceptance
 on:
   push:
-    branches: [valor/quick-joust, valor/cinematic-motion]
+    branches: [valor/quick-joust, valor/cinematic-motion, valor/pov-impact]
 permissions:
   contents: read
 jobs:
@@ -34,6 +34,7 @@ jobs:
             await p.waitForFunction(()=>!document.querySelector('#joust').disabled);
             assert.equal(await p.locator('canvas').getAttribute('data-art'),'ready');
             assert.equal(await p.locator('canvas').getAttribute('data-motion'),'articulated');
+            assert.equal(await p.locator('canvas').getAttribute('data-foreground'),'textured');
             assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             fs.mkdirSync('quick-verification',{recursive:true});
             await p.screenshot({path:'quick-verification/mobile-ready.png',fullPage:true});
@@ -65,7 +66,10 @@ jobs:
             const both={fallen:true,opponentFallen:true,player:hit,enemy:hit};
             const neither={fallen:false,opponentFallen:false,player:miss,enemy:miss};
             const a=await frame(.95,win,'gallop-a'),b=await frame(1.13,win,'gallop-b');assert.notEqual(a,b);
-            await frame(3.35,win,'rider-close');
+            const closeA=await frame(2.6,win,'rider-approach');
+            const closeB=await frame(3.35,win,'rider-close');assert.notEqual(closeA,closeB);
+            await frame(3.60,win,'rider-contact');
+            assert.equal(await test.locator('canvas').getAttribute('data-foreground'),'textured');
             await frame(3.95,win,'impact-fall');
             const w=await frame(5.2,win,'opponent-fallen'),l=await frame(5.2,loss,'player-fallen');
             assert.notEqual(w,l);assert.notEqual(await frame(5.2,both,'both-fallen'),await frame(5.2,neither,'clean-pass'));
