@@ -29,7 +29,7 @@ export const destinations=Object.freeze([
  {id:'ledge',name:'Rocky point',x:32,z:-38,depth:5.8,look:[39,-39]},
  {id:'timber',name:'Flooded timber',x:-30,z:-45,depth:8,look:[-34,-49]},
  {id:'channel',name:'Creek channel',x:-7,z:-76,depth:14,look:[-8,-87]},
- {id:'basin',name:'Deep basin',x:24,z:-78,depth:16,look:[24,-88]}
+ {id:'basin',name:'Deep basin',x:24,z:-78,depth:14.5,look:[24,-88]}
 ]);
 export function safeDestination(site,ground,blocked=()=>false){
  for(const r of [0,1,2,3,5,7])for(let i=0;i<(r?12:1);i++){
