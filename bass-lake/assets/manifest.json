@@ -1,0 +1,30 @@
+{
+  "damp_sand_diff_1k.jpg": {
+    "asset": "https://polyhaven.com/a/damp_sand",
+    "mirror": "https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain/tree/HEAD/damp_sand/1k",
+    "git_blob_sha": "9f46abf0850095d1c6b20b9fa8d59ffe43a3ecff",
+    "bytes": 900798,
+    "license": "CC0"
+  },
+  "damp_sand_nor_gl_1k.jpg": {
+    "asset": "https://polyhaven.com/a/damp_sand",
+    "mirror": "https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain/tree/HEAD/damp_sand/1k",
+    "git_blob_sha": "d3226aac678aa3c5c1909b933f7baaadd83a05f8",
+    "bytes": 1223062,
+    "license": "CC0"
+  },
+  "gravelly_sand_diff_1k.jpg": {
+    "asset": "https://polyhaven.com/a/gravelly_sand",
+    "mirror": "https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain-3/tree/HEAD/gravelly_sand/1k",
+    "git_blob_sha": "ef1c853e1e5914fbe21fa60d33a7d1805b114681",
+    "bytes": 1062525,
+    "license": "CC0"
+  },
+  "gravelly_sand_nor_gl_1k.jpg": {
+    "asset": "https://polyhaven.com/a/gravelly_sand",
+    "mirror": "https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain-3/tree/HEAD/gravelly_sand/1k",
+    "git_blob_sha": "b03bff2691763decdac723398a2b34793f7eb971",
+    "bytes": 1387739,
+    "license": "CC0"
+  }
+}
