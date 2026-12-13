@@ -7,7 +7,7 @@ import {createForageRecruitment,selectRecruitPoint} from './forage-recruitment.m
 import {stepCoverFish} from './forage-behavior.mjs';
 import {planSpeciesRoutes,habitatRoutePoint,stepSpeciesRoute,speciesPointSafe} from './species-routes.mjs';
 
-export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish=false,abundant=false,advancedBiology=false,cover=[],foodField=null,camera=null,ecosystem=false}){
+export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish=false,abundant=false,advancedBiology=false,cover=[],foodField=null,camera=null,ecosystem=false,world=null}){
  const loader=new GLTFLoader();
  const [blue,cray]=await Promise.all([loader.loadAsync('../forage-intake/bluegill.glb'),loader.loadAsync('../forage-intake/crayfish-base.glb')]);
  const materialCache=new Map();
@@ -15,7 +15,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
   if(materialCache.has(source))return materialCache.get(source);
   const m=source.clone();
   m.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun});
+   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,lakeLamp:waterTime.lamp??{value:0}});
    shader.vertexShader='varying vec3 diversityWorld;\n'+shader.vertexShader;
    shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec4 diversityP=vec4(transformed,1.0);
@@ -82,7 +82,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
    a.actor.rotation.z=.022*Math.cos(a.phase*6.283*9);
   }
  }
- for(const species of ['bluegill','crayfish'])planSpeciesRoutes(species,ground,blocked,abundant).forEach((r,i)=>make(species,r,i));
+ for(const species of ['bluegill','crayfish'])planSpeciesRoutes(species,ground,blocked,abundant,world).forEach((r,i)=>make(species,r,i));
  if(!animals.some(a=>a.species==='bluegill')||!animals.some(a=>a.species==='crayfish'))throw Error('No safe species habitat placements');
  const crustaceans=animals.filter(a=>a.species==='crayfish');
  const crabBatch=batchCrayfish?new T.InstancedMesh(cg,cm,crustaceans.length):null;
@@ -95,7 +95,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
  if(crabBatch){crabBatch.name='Crayfish · shared instanced mesh';crabBatch.instanceMatrix.setUsage(T.DynamicDrawUsage);updateCrayfishBatch();scene.add(crabBatch);}
  const initialCount=animals.length;
  const probe=new T.Vector3(),eye=new T.Vector3(),offset=new T.Vector3();
- const clear=(a,x,y,z)=>a.species==='bluegill'?speciesPointSafe(a.route,{x,y,z},ground,blocked):Number.isFinite(y)&&Math.abs(x)<19&&z>-37&&z<13&&y>=ground(x,z)+.003&&y<7.1&&!blocked(x,y+.035,z);
+ const clear=(a,x,y,z)=>a.species==='bluegill'?speciesPointSafe(a.route,{x,y,z},ground,blocked):Number.isFinite(y)&&x>(world?.bounds.minX??-19)&&x<(world?.bounds.maxX??19)&&z>(world?.bounds.minZ??-37)&&z<(world?.bounds.maxZ??13)&&y>=ground(x,z)+.003&&y<7.1&&!blocked(x,y+.035,z);
  function recruit(a){
   if(a.alive||!camera)return false;
   const candidates=Array.from({length:12},(_,i)=>habitatRoutePoint(a.route,i/12,ground)).map(p=>a.species==='crayfish'?{...p,y:ground(p.x,p.z)+.006}:p);
@@ -136,7 +136,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
     a.actor.position.set(next.x,next.y,next.z);a.velocity=next.velocity;a.alarm=next.alarm;a.mode=next.mode;
     const speed=Math.hypot(next.velocity.x,next.velocity.y,next.velocity.z);
     if(speed>.008){const yaw=Math.atan2(next.velocity.x,next.velocity.z),dyaw=Math.atan2(Math.sin(yaw-a.actor.rotation.y),Math.cos(yaw-a.actor.rotation.y));a.actor.rotation.y+=dyaw*Math.min(1,delta*(a.mode==='escape'?12:5));a.actor.rotation.x=-Math.atan2(next.velocity.y,Math.hypot(next.velocity.x,next.velocity.z))*.55;}
-    if(next.alarm>.12)alarmTicks++;a.mixer?.update(delta*(a.mode==='escape'?1.7:a.mode==='shelter'?.55:1));
+    if(next.alarm>.12)alarmTicks++;if(!world||!camera||Math.hypot(p.x-camera.position.x,p.z-camera.position.z)<45)a.mixer?.update(delta*(a.mode==='escape'?1.7:a.mode==='shelter'?.55:1));
     continue;
    }
    if(advancedBiology&&a.species==='crayfish'){

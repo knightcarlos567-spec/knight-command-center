@@ -23,7 +23,7 @@ export function seasonalProfile(day,hour,options={}){
  const d=((Math.floor(day)-1)%365+365)%365+1,h=((hour%24)+24)%24;
  const summer=.5+.5*Math.cos((d-210)*Math.PI*2/365);
  const surfaceTempC=options.surfaceTempC??(13+14*summer),bottomTempC=options.bottomTempC??(11+5*summer);
- return {dayOfYear:d,hour:h,season:summer,environment:createLakeEnvironment({surfaceY:8,surfaceTempC,bottomTempC,surfaceOxygenMgL:options.surfaceOxygenMgL??8,bottomOxygenMgL:options.bottomOxygenMgL??(7-3*summer),hour:h,currentSpeedMps:options.currentSpeedMps??.06})};
+ return {dayOfYear:d,hour:h,season:summer,environment:createLakeEnvironment({surfaceY:8,surfaceTempC,bottomTempC,...options.waterProfile,surfaceOxygenMgL:options.surfaceOxygenMgL??8,bottomOxygenMgL:options.bottomOxygenMgL??options.waterProfile?.bottomOxygenMgL??(7-3*summer),hour:h,currentSpeedMps:options.currentSpeedMps??.06})};
 }
 export function createLivingEcosystem(start={},options={}){
  const p={...initial,...start};

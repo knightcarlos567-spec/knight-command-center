@@ -1,0 +1,90 @@
+name: Living reservoir acceptance
+on:
+  push:
+    branches: [bass/living-reservoir]
+permissions:
+  contents: read
+jobs:
+  behavior:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for f in bass-lake/*.mjs; do node --check "$f"; done
+          for f in bass-lake/*.test.mjs; do node "$f"; done
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/lake-test --no-save --package-lock=false playwright@1.51.1
+          /tmp/lake-test/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          mkdir -p /tmp/lake-web reservoir-review
+          ln -s "$PWD" /tmp/lake-web/knight-command-center
+          python -m http.server 8080 --directory /tmp/lake-web >/tmp/lake-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/lake-test/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            const p=await b.newPage({...devices['iPhone 13']});const errors=[];
+            p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
+            p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,1800))});
+            await p.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+            await p.locator('#lakeStart').selectOption('deepest');
+            const url=await p.locator('#enterLivingReservoir').getAttribute('href');
+            assert.equal(new URL(url,p.url()).searchParams.get('livingReservoir'),'1');
+            await p.goto(new URL(url,p.url()).href,{waitUntil:'domcontentloaded'});
+            await p.waitForFunction(()=>typeof getExpandedLake==='function'&&typeof getLakeRuntime==='function',{},{timeout:180000});
+            await p.waitForFunction(()=>getTrophyPopulation().ticks>3,{},{timeout:120000});
+            const snapshot=()=>p.evaluate(()=>({lake:getExpandedLake(),runtime:getLakeRuntime(),fish:getTrophyPopulation(),shad:getCandidateSchool(),food:getLocalFoodWeb(),start:getLakeStart()}));
+            const initial=await snapshot();
+            console.log('initial summary',JSON.stringify({lake:initial.lake,runtime:initial.runtime,fish:initial.fish.counts,allSafe:initial.fish.allSafe,shad:initial.shad.count,allWet:initial.shad.allWet,food:initial.food.patchCount}));
+            assert.ok(initial.lake.livingReservoir&&initial.start.location.depth>22);
+            assert.ok(initial.lake.habitat.pads>500&&initial.lake.habitat.grass>1000);
+            assert.ok(initial.fish.allSafe&&initial.shad.allWet);
+            assert.ok(initial.fish.counts['largemouth-bass']>=40&&initial.shad.count>50);
+            assert.ok(initial.lake.terrainTiles.visible<initial.lake.terrainTiles.total*.15);
+            assert.equal(initial.runtime.shaderFailure,false);assert.equal(initial.runtime.contextLost,false);
+            await p.screenshot({path:'reservoir-review/deep-dark.png',timeout:60000});
+            await p.locator('#lakeFlashlight').tap();assert.equal(await p.evaluate(()=>getExpandedLake().flashlight),true);
+            await p.screenshot({path:'reservoir-review/deep-light.png',timeout:60000});
+            const visits=[];
+            for(const id of ['lilies','shallows','ledge','timber','channel','basin','home']){
+              await p.locator('#lakeMapToggle').click({timeout:60000});
+              if(id==='lilies')await p.screenshot({path:'reservoir-review/map.png',timeout:60000});
+              await p.locator('[data-destination="'+id+'"]').click({timeout:60000});
+              const q=await p.evaluate(()=>({lake:getExpandedLake(),runtime:getLakeRuntime()}));
+              assert.equal(q.lake.selected,id);assert.ok(q.lake.position[1]>=q.lake.bottom+.29);
+              assert.equal(q.runtime.shaderFailure,false);assert.equal(q.runtime.contextLost,false);visits.push(q);
+              if(['lilies','timber','basin'].includes(id))await p.screenshot({path:'reservoir-review/'+id+'.png',timeout:60000});
+            }
+            await p.locator('#bassActivity').selectOption('frenzy');assert.equal(await p.evaluate(()=>getPredatorActivity().activity),'frenzy');
+            await p.locator('#findBertha').click();await p.waitForFunction(()=>getFishFollow().key==='trophy-0'&&getFishFollow().frames>4,{},{timeout:90000});
+            await p.locator('#followCloser').tap();assert.equal(await p.evaluate(()=>getFishFollow().distanceIndex),1);
+            await p.locator('#followWolfPack').click();await p.waitForFunction(()=>getFishFollow().mode==='pack'&&getFishFollow().frames>4,{},{timeout:90000});
+            await p.locator('#followFarther').tap();assert.equal(await p.evaluate(()=>getFishFollow().distanceIndex),3);
+            await p.locator('#swim').tap();assert.equal(await p.evaluate(()=>getFishFollow().active),false);
+            const final=await snapshot();
+            fs.writeFileSync('reservoir-review/metrics.json',JSON.stringify({initial,visits,final,errors},null,2));
+            assert.ok(final.fish.allSafe&&final.shad.allWet);
+            assert.deepEqual(errors,[]);
+            console.log('Living Reservoir mobile entry, deep light, all destinations, fish safety and tracking controls passed.');
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-reservoir-review
+          path: reservoir-review/
+          retention-days: 7
