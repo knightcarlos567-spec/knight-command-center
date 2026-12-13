@@ -11,7 +11,7 @@ import {createPredator,stepPredator} from './predator-behavior.mjs';
 import {stepCatfish} from './catfish-behavior.mjs';
 import {stepCrappieGroup,boundTrophyStep} from './crappie-aggregation.mjs';
 import {createIndividualBiology,advanceIndividualBiology,chooseHabitat} from './individual-biology.mjs';
-export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,getPrey=()=>[],getBottomCues=()=>[],bassOnly=false,catfishPhase=false,finalPhases=false,environmentSample=null,advancedBiology=false,getBiologyClock=()=>({hour:12,nest:{state:'idle'}}),getCaptureCounts=()=>({}),getMealEnergy=()=>({}),getFeedingPose=()=>({gape:0,flare:0,throat:0,protrusion:0,stage:'idle'}),wolfPack=false,huntingCover=[],getActivity=()=> 'normal',expandedLake=false}){
+export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,getPrey=()=>[],getBottomCues=()=>[],bassOnly=false,catfishPhase=false,finalPhases=false,environmentSample=null,advancedBiology=false,getBiologyClock=()=>({hour:12,nest:{state:'idle'}}),getCaptureCounts=()=>({}),getMealEnergy=()=>({}),getFeedingPose=()=>({gape:0,flare:0,throat:0,protrusion:0,stage:'idle'}),wolfPack=false,huntingCover=[],getActivity=()=> 'normal',expandedLake=false,world=null,camera=null}){
  const loader=new GLTFLoader(),sources=new Map();
  for(const id of (bassOnly?['largemouth-bass']:catfishPhase&&!finalPhases?['largemouth-bass','channel-catfish']:['largemouth-bass','channel-catfish','bluegill'])){
   const gltf=await loader.loadAsync('../forage-intake/'+id+'.glb');
@@ -134,7 +134,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
  const animals=[];
  const pack=wolfPack?planWolfPack(ground,(r,p)=>clearFish(r,p,ground,blocked,waterSurface.value-.6)):null;
  let packIndex=pack?(pack.start+1)%pack.route.length:0;
- for(const r of [...planPopulation(ground,blocked,expandedLake),...(pack?.members??[])].filter(r=>bassOnly?r.species==='largemouth-bass':catfishPhase&&!finalPhases?r.species!=='black-crappie-preview':true)){
+ for(const r of [...planPopulation(ground,blocked,expandedLake,world),...(pack?.members??[])].filter(r=>bassOnly?r.species==='largemouth-bass':catfishPhase&&!finalPhases?r.species!=='black-crappie-preview':true)){
   const crappie=r.species==='black-crappie-preview',source=sources.get(crappie?'bluegill':r.species),model=source.gltf.scene.clone(true);
   model.position.sub(source.center);
   const bass=finalPhases&&r.species==='largemouth-bass'?{key:r.key,modelLength:source.size.z,shape:{value:new T.Vector2()},pose:{value:new T.Vector3()},finPose:{value:new T.Vector3()},feedPose:{value:new T.Vector2()}}:null;
@@ -246,7 +246,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     a.actor.rotation.set(s.pitch,s.yaw,s.roll,'YXZ');
     a.swim.setEffectiveWeight(s.swimWeight);a.idle.setEffectiveWeight(1-s.swimWeight);
     a.swim.timeScale=s.clipRate;a.idle.timeScale=Math.max(.45,Math.min(1.7,s.finHz/1.35));
-    a.mixer.update(delta);
+    if(!world||!camera||Math.hypot(a.position.x-camera.position.x,a.position.z-camera.position.z)<45)a.mixer.update(delta);
     a.feedingStage=p.stage;const breathing=.5+.5*Math.sin(elapsedTime*(3.2+Math.min(2,s.drive*2))+r.phase);
     a.bass.pose.value.set(p.gape,.08+.09*breathing+.83*p.flare,Math.sin(s.tailPhase)*s.drive);
     a.bass.finPose.value.set(s.finSpread,s.finSweep,s.turnRate);a.bass.feedPose.value.set(p.throat??0,p.protrusion??0);
