@@ -1,7 +1,7 @@
 name: Expanded lake acceptance
 on:
   push:
-    branches: [bass/expanded-lake, bass/bertha-follow]
+    branches: [bass/expanded-lake, bass/bertha-follow, bass/wolf-follow]
 permissions:
   contents: read
 jobs:
@@ -80,6 +80,17 @@ jobs:
             await p.locator('#findBertha').click();await p.waitForFunction(()=>getFishFollow().active);
             await p.mouse.move(180,400);await p.mouse.down();await p.mouse.move(210,410);await p.mouse.up();assert.equal(await p.evaluate(()=>getFishFollow().reason),'look');
             console.log('Big Bertha camera remained centered in frenzy and released on swim, depth, map and drag.');
+            await p.locator('#followWolfPack').click();
+            await p.waitForFunction(()=>getFishFollow().mode==='pack'&&getFishFollow().frames>=4,{},{timeout:60000});
+            const wolf=await p.evaluate(()=>getFishFollow());assert.match(wolf.key,/^wolf-/);assert.ok(Math.abs(wolf.screen.x)<.8&&Math.abs(wolf.screen.y)<.8);
+            await p.locator('#bassActivity').selectOption('aggressive');
+            await p.waitForFunction(n=>getFishFollow().frames>=n+12,wolf.frames,{timeout:90000});
+            const later=await p.evaluate(()=>getFishFollow());assert.equal(later.key,wolf.key);assert.ok(Math.abs(later.screen.x)<.8&&Math.abs(later.screen.y)<.8);
+            await p.screenshot({path:'lake-expansion-review/wolf-follow.png',timeout:60000});
+            await p.locator('#swim').tap();assert.equal(await p.evaluate(()=>getFishFollow().active),false);
+            await p.locator('#followWolfPack').click();await p.waitForFunction(()=>getFishFollow().mode==='pack');
+            await p.locator('#findBertha').click();assert.equal(await p.evaluate(()=>getFishFollow().key),'trophy-0');
+            console.log('Wolf Pack stable anchor, forward framing, aggression retention, manual release and switch to Bertha passed.');
             assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             fs.writeFileSync('lake-expansion-review/metrics.json',JSON.stringify({initial,visits,errors},null,2));
             assert.deepEqual(errors,[]);
