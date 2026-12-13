@@ -1,0 +1,79 @@
+name: Expanded lake acceptance
+on:
+  push:
+    branches: [bass/expanded-lake]
+permissions:
+  contents: read
+jobs:
+  behavior:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for f in bass-lake/*.mjs; do node --check "$f"; done
+          for f in bass-lake/*.test.mjs; do node "$f"; done
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/lake-test --no-save --package-lock=false playwright@1.51.1
+          /tmp/lake-test/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          mkdir -p /tmp/lake-web lake-expansion-review
+          ln -s "$PWD" /tmp/lake-web/knight-command-center
+          python -m http.server 8080 --directory /tmp/lake-web >/tmp/lake-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/lake-test/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            const p=await b.newPage({...devices['iPhone 13']}); const errors=[];
+            p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,800))});
+            await p.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+            const url=await p.getByRole('link',{name:/Explore the expanded lake/}).getAttribute('href');
+            const original=await p.getByRole('link',{name:/Enter the living lake/}).getAttribute('href');
+            assert.ok(!original.includes('expandedLake'));
+            await p.goto(new URL(url,p.url()).href,{waitUntil:'domcontentloaded'});
+            await p.waitForFunction(()=>typeof getExpandedLake==='function'&&typeof getLakeRuntime==='function',{},{timeout:150000});
+            await p.waitForFunction(()=>getTrophyPopulation().ticks>3,{},{timeout:90000});
+            const initial=await p.evaluate(()=>({lake:getExpandedLake(),fish:getTrophyPopulation(),shad:getCandidateSchool(),runtime:getLakeRuntime()}));
+            assert.ok(initial.fish.allSafe);assert.ok(initial.shad.allWet);assert.ok(initial.lake.habitat.pads>=25);assert.ok(initial.lake.habitat.reeds>=10);
+            assert.ok(initial.fish.animals.some(a=>a.key==='trophy-0'));assert.ok(initial.fish.animals.some(a=>a.region==='deep'));assert.ok(initial.lake.terrainTiles.visible<initial.lake.terrainTiles.total);
+            assert.equal(initial.runtime.shaderFailure,false);assert.equal(initial.runtime.contextLost,false);assert.ok(initial.lake.destinations.every(d=>d.safe));
+            const visits=[];
+            for(const id of ['lilies','shallows','ledge','timber','channel','basin','home']){
+              await p.locator('#lakeMapToggle').click({timeout:60000});
+              if(id==='lilies')await p.screenshot({path:'lake-expansion-review/map.png',timeout:60000});
+              await p.locator('[data-destination="'+id+'"]').click({timeout:60000});
+              await p.waitForTimeout(700);
+              const q=await p.evaluate(()=>({lake:getExpandedLake(),runtime:getLakeRuntime(),fishSafe:getTrophyPopulation().allSafe,shadSafe:getCandidateSchool().allWet}));
+              assert.equal(q.lake.selected,id);assert.ok(q.lake.depth>=.29);assert.ok(q.lake.position[1]>=q.lake.bottom+.29);assert.equal(q.runtime.shaderFailure,false);assert.equal(q.runtime.contextLost,false);
+              assert.ok(q.fishSafe&&q.shadSafe);visits.push(q);
+              if(['lilies','timber','basin'].includes(id))await p.screenshot({path:'lake-expansion-review/'+id+'.png',timeout:60000});
+            }
+            assert.ok(visits[0].lake.depth<1.6);assert.ok(visits[5].lake.depth>=13);
+            assert.ok(visits[0].lake.environment.tempC>visits[5].lake.environment.tempC);
+            await p.locator('#bassActivity').selectOption('frenzy');assert.equal(await p.evaluate(()=>getPredatorActivity().activity),'frenzy');
+            await p.locator('#findBertha').click();assert.match(await p.locator('#predatorNotice').innerText(),/Big Bertha/);
+            assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            fs.writeFileSync('lake-expansion-review/metrics.json',JSON.stringify({initial,visits,errors},null,2));
+            assert.deepEqual(errors,[]);
+            console.log('Expanded lake, all seven destinations, shallows/deep contrast, predator controls and culling passed.');
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expanded-lake-review
+          path: lake-expansion-review/
+          retention-days: 7

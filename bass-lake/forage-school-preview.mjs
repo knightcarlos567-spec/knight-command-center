@@ -1,3 +1,4 @@
+import {bounds as lakeBounds} from './expanded-terrain.mjs';
 import {nextSchoolTarget} from './deepwater-realism.mjs';
 // Candidate-only integration. Herring source remains intact; not approved as threadfin shad.
 // Uses actual local GLB geometry, existing textures, shared geometry and GPU body waves.
@@ -6,7 +7,7 @@ import {stepShadSchool} from './shad-schooling.mjs';
 import {planForageRoutes,advanceRoute,glideTarget} from './forage-routes.mjs';
 import {createForageRecruitment,selectRecruitPoint} from './forage-recruitment.mjs';
 import {addDorsalFilament} from './shad-anatomy.mjs';
-export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living=false,instanced=true,realism=false,expanded=false,anatomy=false,inspection=false,natural=false,large=false,shiner=false,ecosystem=false,replenish=true,cover=[],foodField=null}){
+export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living=false,instanced=true,realism=false,expanded=false,anatomy=false,inspection=false,natural=false,large=false,shiner=false,ecosystem=false,replenish=true,cover=[],foodField=null,expandedLake=false}){
  const gltf=await new GLTFLoader().loadAsync('../forage-intake/herring-shad-base.glb');
  const source=gltf.scene.children.find(o=>o.isMesh);
  if(!source||gltf.scene.children.length!==1)throw Error('Unexpected candidate mesh layout');
@@ -88,14 +89,14 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
    #include <opaque_fragment>`);
  };
  material.customProgramCacheKey=()=> 'forage-candidate-herring-v4-'+realism+'-'+anatomy+'-'+shiner;
- const wet=(x,y,z)=>x>-19.8&&x<19.8&&z>-37.8&&z<13.8&&y>ground(x,z)+.25&&y<ceiling-.18&&!blocked(x,y,z);
+ const wet=(x,y,z)=>x>(expandedLake?lakeBounds.minX:-19.8)&&x<(expandedLake?lakeBounds.maxX:19.8)&&z>(expandedLake?lakeBounds.minZ:-37.8)&&z<(expandedLake?lakeBounds.maxZ:13.8)&&y>ground(x,z)+.25&&y<ceiling-.18&&!blocked(x,y,z);
  const direction=new T.Vector3();camera.getWorldDirection(direction);
  const anchor=camera.position.clone().addScaledVector(direction,inspection?.45:1.4);
  const offsets=inspection?[[0,0,0]]:[[-.24,-.05,0],[0,.06,0],[.24,-.03,0],[-.12,.13,-.18],[.12,-.11,-.18],[0,.02,.22]];
  const meshes=[],groups=[],batches=[];
  const useBatches=living&&instanced;
  const pose=new T.Object3D();
- const routes=living?planForageRoutes(ground,wet,expanded,large,shiner):[[anchor]];
+ const routes=living?planForageRoutes(ground,wet,expanded,large,shiner,expandedLake):[[anchor]];
  for(const route of routes){
   const fish=[],center=route[0],groupMeshes=[];
   const heading=natural&&route.length>1?Math.atan2(route[1].x-center.x,route[1].z-center.z):Math.PI/2;
