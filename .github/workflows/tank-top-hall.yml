@@ -26,7 +26,7 @@ jobs:
           const d={day:'today',session:'a',exercise:'Curl',side:'left',unit:'reps',routine:['Curl','Row'],target:2};
           const sets=[{day:'earlier',session:'z',exercise:'Curl',side:'left',reps:9,weight:25},{day:'today',session:'a',exercise:'Curl',side:'right',reps:12,weight:10},{day:'today',session:'a',exercise:'Curl',side:'left',reps:10,weight:25}];
           const b=trainingBrief({...d,sets});
-          assert.equal(b.exerciseCount,1);assert.equal(b.todayCount,2);assert.equal(b.previous.weight,25);assert.equal(b.previous.reps,10);assert.equal(b.next,'Row');
+          assert.equal(b.exerciseCount,1);assert.equal(b.todayCount,2);assert.equal(b.previous.weight,25);assert.equal(b.previous.reps,10);assert.equal(b.next,'Row');assert.deepEqual(b.priorWorkout,{day:'earlier',entries:1,bestReps:9,bestWeight:25});
           assert.equal(trainingBrief({...d,sets,side:'both'}).previous,null);
           assert.equal(trainingBrief({...d,sets,finished:true}).exerciseCount,0);
           console.log('Coach history and side matching passed');
@@ -79,6 +79,12 @@ jobs:
             assert.equal(await page.locator('#coachTarget').inputValue(),'4');
             assert.equal(await page.locator('#coachToday').innerText(),'1');
             await page.locator('#coachClose').click();
+            await page.locator('#voiceWorkout').click();
+            await page.locator('#voiceTranscript').fill('10 reps at 25 pounds');
+            await page.locator('#voiceReview').click();
+            assert.equal(await page.locator('#voiceSave').isEnabled(),true);
+            await page.locator('#voiceSave').click();
+            assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ott-workout-v1')).sets.length),2);
             assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             assert.equal(await page.locator('#coachOpen').evaluate(el=>getComputedStyle(el).backgroundImage.includes('133, 61, 54')),true);
             await page.waitForFunction(()=>document.querySelector('#tankJarvisDock knight-jarvis'));
