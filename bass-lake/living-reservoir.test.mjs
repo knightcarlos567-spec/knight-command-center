@@ -10,8 +10,8 @@ const original=(x,z)=>.30*Math.sin(x*.20+z*.13)+.21*Math.cos(z*.29-x*.14)+.055*M
 const ground=(x,z)=>w.expandedHeight(x,z,original(x,z));
 const wet=(x,y,z)=>w.wetColumn(x,z,ground)&&y>ground(x,z)+.25&&y<7.2;
 assert.equal(w.bounds.maxX-w.bounds.minX,366);assert.equal(w.bounds.maxZ-w.bounds.minZ,549);
-assert.equal(w.bankDepth(.065),3.048);assert.equal(w.bankDepth(.095),6.096);assert.equal(w.bankDepth(.30),12.192);assert.ok(w.bankDepth(.16)-w.bankDepth(.095)<.3);
-const measure=w.measureReservoir(ground,2);assert.ok(measure.meanDepthM>10&&measure.meanDepthM<14.5);assert.ok(measure.maxDepthM>23&&measure.maxDepthM<=24.385);
+assert.equal(w.bankDepth(.045),3.048);assert.equal(w.bankDepth(.065),6.096);assert.equal(w.bankDepth(.19),12.192);assert.ok(w.bankDepth(.105)-w.bankDepth(.065)<.3);
+const measure=w.measureReservoir(ground,2);assert.ok(measure.meanDepthM>11.8&&measure.meanDepthM<12.6);assert.ok(measure.maxDepthM>23&&measure.maxDepthM<=24.385);
 for(let x=-20;x<=20;x+=4)for(let z=-38;z<=14;z+=4)assert.equal(ground(x,z),original(x,z));
 const habitat=w.plantSites(ground);
 assert.ok(habitat.pads.length>500&&habitat.reeds.length>300&&habitat.grass.length>1000);
