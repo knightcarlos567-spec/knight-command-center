@@ -16,9 +16,13 @@ jobs:
           node-version: '22'
       - run: |
           node --check tank-top-coach.mjs
+          node --check tank-top-demonstrations.mjs
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import {trainingBrief} from './tank-top-coach-core.mjs';
+          import {exerciseGuide} from './tank-top-demonstrations.mjs';
+          assert.equal(exerciseGuide('concentration').pose,'seated');
+          assert.ok(exerciseGuide('bench').cue);
           const d={day:'today',session:'a',exercise:'Curl',side:'left',unit:'reps',routine:['Curl','Row'],target:2};
           const sets=[{day:'earlier',session:'z',exercise:'Curl',side:'left',reps:9,weight:25},{day:'today',session:'a',exercise:'Curl',side:'right',reps:12,weight:10},{day:'today',session:'a',exercise:'Curl',side:'left',reps:10,weight:25}];
           const b=trainingBrief({...d,sets});
@@ -60,6 +64,12 @@ jobs:
             assert.equal(await page.locator('#coachSets').innerText(),'1 / 4');
             fs.mkdirSync('tank-verification',{recursive:true});
             await page.screenshot({path:'tank-verification/coach-mobile.png'});
+            await page.locator('#coachForm summary').click();
+            assert.match(await page.locator('#coachSetup').innerText(),/stable seat/);
+            const first=await page.locator('#coachDemo').evaluate(c=>c.toDataURL());
+            await page.locator('#coachPose').click();
+            assert.notEqual(await page.locator('#coachDemo').evaluate(c=>c.toDataURL()),first);
+            await page.screenshot({path:'tank-verification/exercise-demo.png'});
             await page.locator('#coachRepeat').click();
             assert.equal(await page.locator('#reps').inputValue(),'12');
             assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ott-workout-v1')).sets.length),1);
@@ -71,7 +81,13 @@ jobs:
             await page.locator('#coachClose').click();
             assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             assert.equal(await page.locator('#coachOpen').evaluate(el=>getComputedStyle(el).backgroundImage.includes('133, 61, 54')),true);
+            await page.waitForFunction(()=>document.querySelector('#tankJarvisDock knight-jarvis'));
+            assert.equal(await page.locator('#tankJarvisDock knight-jarvis').isVisible(),false);
+            await page.frameLocator('iframe').locator('.ott-3d-stage').waitFor({timeout:45000});
+            assert.match(await page.frameLocator('iframe').locator('.ott-3d-stage').evaluate(el=>getComputedStyle(el).backgroundImage),/67, 54, 42/);
             await page.screenshot({path:'tank-verification/training-hall-mobile.png'});
+            await page.locator('#toolsToggle').click();
+            assert.equal(await page.locator('#tankJarvisDock knight-jarvis').isVisible(),true);
             assert.deepEqual(errors,[]);
             console.log('Mobile theme, log, coach, non-writing recall, target and history persistence passed');
           } finally{await browser.close()}
