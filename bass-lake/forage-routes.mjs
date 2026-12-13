@@ -1,10 +1,11 @@
 // World-anchored, illustrative pelagic routes. No surveyed population claims.
 // Route candidates remain in open water and are accepted only if swept paths are clear.
-export function planForageRoutes(ground,wet,expanded=false,large=false,shiner=false){
+export function planForageRoutes(ground,wet,expanded=false,large=false,shiner=false,expandedLake=false){
  const routes=[];
  const sites=shiner?[[2.9,3.3,1.55],[-4.2,-5.3,1.8],[4.2,-10,1.9],[-4.7,-16,1.85],[3.6,-24,2.1]]:[[0,1.9,1.65],[.4,-8,1.85],[-.5,-18,2.05]];
  if(!shiner&&(expanded||large))sites.push([-.35,-3.2,2.25],[6.8,-12,2.25],[-7.4,-23,2.5]);
  if(!shiner&&large)sites.push([-5.1,-5.8,2.65],[4.2,-17.1,2.65],[-3.2,-13.1,2.8],[5.5,-26.1,2.7]);
+ if(expandedLake)sites.push(...(shiner?[[14,48,.65],[-26,40,.7]]:[[32,-38,2.6],[-8,-74,5.2],[24,-78,5.8]]));
  for(const [cx,cz,h] of sites){
   for(const lift of [0,.35,.7,1.05]){
    const pts=[[cx-.46,cz+.85],[cx+.46,cz+.85],[cx+.65,cz-.85],[cx-.55,cz-.85]].map(([x,z])=>({x,y:ground(x,z)+h+lift,z}));
