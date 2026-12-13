@@ -1,3 +1,4 @@
+import {regionalBass,bounds as lakeBounds} from './expanded-terrain.mjs';
 // Authored demonstration population, not a survey or calibrated carrying capacity.
 // Trophy weight is an explicit scenario setting, not a length-derived measurement.
 export const bassClasses=Object.freeze([
@@ -33,13 +34,13 @@ export function habitatPosition(r,t,ground){
 }
 export function clearFish(r,p,ground,blocked,ceiling=7.1){
  const margin=Math.max(.055,r.length*.56);
- if(![p.x,p.y,p.z].every(Number.isFinite)||Math.abs(p.x)>19-margin||p.z<-37+margin||p.z>13-margin||p.y>ceiling-margin||p.y<ground(p.x,p.z)+Math.min(r.height*.55,margin))return false;
+ if(![p.x,p.y,p.z].every(Number.isFinite)||p.x<(r.region?lakeBounds.minX:-19)+margin||p.x>(r.region?lakeBounds.maxX:19)-margin||p.z<(r.region?lakeBounds.minZ:-37)+margin||p.z>(r.region?lakeBounds.maxZ:13)-margin||p.y>ceiling-margin||p.y<ground(p.x,p.z)+Math.min(r.height*.55,margin))return false;
  const lateral=margin*.75;
  return [[0,0],[lateral,0],[-lateral,0],[0,lateral],[0,-lateral]].every(([dx,dz])=>!blocked(p.x+dx,p.y,p.z+dz));
 }
-export function planPopulation(ground,blocked){
+export function planPopulation(ground,blocked,expanded=false){
  const result=[];
- for(const spec of populationSites()){
+ for(const spec of [...populationSites(),...(expanded?regionalBass(ground):[])]){
   let chosen=null;
   for(const [dx,dz] of [[0,0],[.7,0],[-.7,0],[0,.8],[0,-.8],[1.4,0],[-1.4,0],[0,1.6],[0,-1.6],[2.4,0],[-2.4,0]]){
    for(const lift of spec.species==='channel-catfish'?[0]:[0,.35,.7]){
