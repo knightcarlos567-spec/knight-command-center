@@ -52,9 +52,9 @@ function originalHeight(x,z){return .30*Math.sin(x*.20+z*.13)+.21*Math.cos(z*.29
 function height(x,z){const original=originalHeight(x,z);return expandedLake?expansion.expandedHeight(x,z,original):original;}
 const gridSize=expandedLake?256:100,gridSegments=expandedLake?368:144,gridStep=gridSize/gridSegments;
 const g=new T.PlaneGeometry(gridSize,gridSize,gridSegments,gridSegments);g.rotateX(-Math.PI/2);
-const p=g.attributes.position,colors=[],c=new T.Color(),a=new T.Color(0x81735b),b=new T.Color(0x45483c);
+const p=g.attributes.position,colors=[],c=new T.Color(),a=new T.Color(0x81735b),b=new T.Color(0x45483c);const seedBeforeTerrain=seed;
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,height(x,z));const slope=Math.hypot(height(x+.35,z)-height(x-.35,z),height(x,z+.35)-height(x,z-.35))/.7;const basin=.5+.5*Math.sin(x*.19+Math.sin(z*.17)*1.2);const deposits=T.MathUtils.clamp(.12+.30*basin+.24*(1-Math.min(1,slope))+.11*rand(),0,1);c.copy(a).lerp(b,deposits);colors.push(c.r,c.g,c.b)}
-g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();if(expandedLake){seed=seedBeforeTerrain;for(let i=0;i<145*145;i++)rand();}
 // Interpolate the actual rendered terrain triangles, not the analytical height.
 function surfaceHeight(x,z){const u=T.MathUtils.clamp((x+gridSize/2)/gridStep,0,gridSegments),v=T.MathUtils.clamp((z+gridSize/2)/gridStep,0,gridSegments);const i=Math.min(gridSegments-1,Math.floor(u)),j=Math.min(gridSegments-1,Math.floor(v)),a=u-i,b=v-j;const k=j*(gridSegments+1)+i;const h00=p.getY(k),h10=p.getY(k+1),h01=p.getY(k+gridSegments+1),h11=p.getY(k+gridSegments+2);return a+b<=1?h00+a*(h10-h00)+b*(h01-h00):h11+(1-a)*(h01-h11)+(1-b)*(h10-h11);}
 const texCanvas=document.createElement('canvas');texCanvas.width=texCanvas.height=512;const ctx=texCanvas.getContext('2d');ctx.fillStyle='#aaa79c';ctx.fillRect(0,0,512,512);
@@ -63,7 +63,17 @@ ctx.globalAlpha=1;const tex=new T.CanvasTexture(texCanvas);tex.wrapS=tex.wrapT=T
 // Multiscale silt with coarse gravel and fine mineral grains, generated locally.
 const seedBeforeSilt=seed;
 for(let i=0;i<2300;i++){const x=rand()*512,y=rand()*512,rx=.7+rand()*4,ry=.4+rand()*2.5;ctx.globalAlpha=.16+rand()*.27;ctx.fillStyle=['#736e63','#bbb6aa','#8b8374','#d0c9b8'][i%4];ctx.beginPath();ctx.ellipse(x,y,rx,ry,rand()*6.28,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;seed=seedBeforeSilt;tex.needsUpdate=true;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-const floor=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,map:tex,bumpMap:tex,bumpScale:.014,roughness:.95}));floor.material.userData.habitat='sediment';floor.receiveShadow=true;scene.add(floor);
+const floor=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,map:tex,bumpMap:tex,bumpScale:.014,roughness:.95}));floor.material.userData.habitat='sediment';floor.receiveShadow=true;const terrainTiles=[];
+if(!expandedLake)scene.add(floor);else{
+ const n=46,side=gridSegments+1;
+ for(let j=0;j<gridSegments;j+=n)for(let i=0;i<gridSegments;i+=n){
+  const w=Math.min(n,gridSegments-i),h=Math.min(n,gridSegments-j),geo=new T.BufferGeometry();
+  for(const name of ['position','normal','uv','color']){const attr=g.attributes[name],arr=new Float32Array((w+1)*(h+1)*attr.itemSize);for(let v=0;v<=h;v++)for(let u=0;u<=w;u++){const from=((j+v)*side+i+u)*attr.itemSize,to=(v*(w+1)+u)*attr.itemSize;for(let k=0;k<attr.itemSize;k++)arr[to+k]=attr.array[from+k];}geo.setAttribute(name,new T.BufferAttribute(arr,attr.itemSize));}
+  const idx=[];for(let v=0;v<h;v++)for(let u=0;u<w;u++){const a=v*(w+1)+u,b=a+w+1,c=b+1,d=a+1;idx.push(a,b,d,b,c,d)}geo.setIndex(idx);geo.computeBoundingSphere();
+  const tile=new T.Mesh(geo,floor.material);tile.receiveShadow=true;scene.add(tile);terrainTiles.push(tile);
+ }
+}
+function updateTerrainTiles(){for(const tile of terrainTiles){const b=tile.geometry.boundingSphere;tile.visible=Math.hypot(camera.position.x-b.center.x,camera.position.z-b.center.z)<b.radius+40;}}
 // Spatial grid for large rocks and solid branches. Small gravel and plant leaves are not solid.
 function makeLakeCollision(cellSize=3,padding=.20){
  const cells=new Map(),index=n=>Math.floor(n/cellSize),key=(x,z)=>x+':'+z;
@@ -404,8 +414,8 @@ async function loadSediment(){
  const [gravel,normal,sand,sNormal]=await Promise.all([photoMap('gravelly_sand','diff'),photoMap('gravelly_sand','nor_gl'),photoMap('damp_sand','diff'),photoMap('damp_sand','nor_gl')]);
  // Use matched diffuse/normal pairs; a failed map never silently reports a full material.
  if(gravel&&normal){
-  floor.material.map=configurePhoto(gravel,'diff',40);
-  floor.material.normalMap=configurePhoto(normal,'nor_gl',40);
+  floor.material.map=configurePhoto(gravel,'diff',gridSize*.4);
+  floor.material.normalMap=configurePhoto(normal,'nor_gl',gridSize*.4);
   floor.material.normalScale.setScalar(.54);floor.material.bumpMap=null;gravelPhotoReady.value=1;
   photoStates.gravel='photo';
  }else{gravel?.dispose();normal?.dispose();photoStates.gravel='fallback';}
@@ -729,7 +739,7 @@ if(mobileMode){
  onQuality:q=>{phoneQuality=q;renderDpr=mobileModule.mobileQuality[q].initial;resize();resetFrameWindow();},
  onLook:action=>{const d=.18;if(action==='look-left')yaw+=d;if(action==='look-right')yaw-=d;if(action==='look-up')pitch=Math.min(1.3,pitch+d);if(action==='look-down')pitch=Math.max(-1.3,pitch-d);aim();},
  onStep:action=>{const f=(action==='forward'?1:action==='back'?-1:0),r=(action==='right'?1:action==='left'?-1:0),u=(action==='rise'?1:action==='dive'?-1:0);const p=advanceSwimmer(swimmer,(-Math.sin(yaw)*f+Math.cos(yaw)*r)*1.8,u*1.2,(-Math.cos(yaw)*f-Math.sin(yaw)*r)*1.8,.2,surfaceHeight,swimCeiling,habitatCollision.blocked,swimBounds);swimmer.set(p.x,p.y,p.z);aim();},
- metrics:()=>({position:swimmer.toArray(),yaw,pitch,dpr:renderDpr,width:canvas.clientWidth,height:canvas.clientHeight,bufferWidth:canvas.width,bufferHeight:canvas.height,joy:[joyX,joyY],depthHeld:depthHeld.size,shaderFailure,contextLost:renderer.getContext().isContextLost(),floor:surfaceHeight(swimmer.x,swimmer.z),ceiling:waterSurface.value-.6})});
+ metrics:()=>({position:swimmer.toArray(),yaw,pitch,dpr:renderDpr,width:canvas.clientWidth,height:canvas.clientHeight,bufferWidth:canvas.width,bufferHeight:canvas.height,joy:[joyX,joyY],depthHeld:depthHeld.size,shaderFailure,contextLost:renderer.getContext().isContextLost(),floor:surfaceHeight(swimmer.x,swimmer.z),ceiling:swimCeiling})});
  document.querySelectorAll('[data-phone-detail]').forEach(el=>phoneUI.details.append(el));
  window.getMobileExplorer=phoneUI.metrics;
  window.getLakeRuntime=()=>({simulation:simulationClock.snapshot(),lighting:{...lightProfile},fps:measuredFps,renderCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,bufferPixels:canvas.width*canvas.height,contextLost:renderer.getContext().isContextLost(),shaderFailure});
@@ -774,9 +784,9 @@ if(expandedLake){
  const {installLakeMap}=await import('./expanded-map.mjs');
  const environmentView=(await import('./lake-environment.mjs')).createLakeEnvironment({surfaceY:8});
  const map=installLakeMap({ground:surfaceHeight,blocked:habitatCollision.blocked,position:()=>swimmer,travel:(p,site)=>{clearInput();swimmer.set(p.x,p.y,p.z);yaw=Math.atan2(p.x-site.look[0],p.z-site.look[1]);pitch=-.10;aim();expandedHabitat?.update(camera);},sample:()=>ecology?.environment().sample(swimmer.x,swimmer.y,swimmer.z)??environmentView.sample(swimmer.x,swimmer.y,swimmer.z)});
- window.getExpandedLake=()=>({bounds:expansion.bounds,position:swimmer.toArray(),bottom:surfaceHeight(swimmer.x,swimmer.z),depth:8-swimmer.y,habitat:expandedHabitat.metrics(),environment:ecology?.environment().sample(swimmer.x,swimmer.y,swimmer.z)??environmentView.sample(swimmer.x,swimmer.y,swimmer.z),...map.metrics()});
+ window.getExpandedLake=()=>({bounds:expansion.bounds,position:swimmer.toArray(),bottom:surfaceHeight(swimmer.x,swimmer.z),depth:8-swimmer.y,habitat:expandedHabitat.metrics(),terrainTiles:{total:terrainTiles.length,visible:terrainTiles.filter(t=>t.visible).length},environment:ecology?.environment().sample(swimmer.x,swimmer.y,swimmer.z)??environmentView.sample(swimmer.x,swimmer.y,swimmer.z),...map.metrics()});
 }
-renderer.setAnimationLoop(()=>{expandedHabitat?.update(camera);const stamp=performance.now();if(mobileMode&&(phonePaused||document.hidden)){last=stamp;simulationClock.reset();if(phoneDirty&&!document.hidden){renderer.render(scene,camera);phoneDirty=false;}return;}const dt=Math.max(0,(stamp-last)*.001);swim(dt);simulationClock.advance(dt,step=>{candidateSchool?.update(step);shinerSchool?.update(step);speciesDiversity?.update(step);trophyPopulation?.update(step);tickEcosystem(step);waterTime.value+=step;});last=stamp;frames++;const now=performance.now();if(now-start>2000){const fps=frames*1000/(now-start);measuredFps=fps;slowWindows=fps<28?slowWindows+1:0;fastWindows=fps>54?fastWindows+1:0;let next=renderDpr;if(benchmarkScale===null){if(mobileMode)next=mobileModule.nextPhoneScale({quality:phoneQuality,width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight),dpr:maxDpr,current:renderDpr,fps,slow:slowWindows,fast:fastWindows});else if(fps<15)next=Math.max(.5,renderDpr*.72);else if(slowWindows>=2)next=Math.max(.5,renderDpr-.12);else if(fastWindows>=4)next=Math.min(maxDpr,renderDpr+.10);}if(next!==renderDpr){renderDpr=next;resize();slowWindows=fastWindows=0}status.textContent='BASS LAB | Micro-habitat'+(review?' / '+reviewMode:'')+' · '+(fps<1?fps.toFixed(2):fps.toFixed(1))+' FPS · '+(waterSurface.value-swimmer.y).toFixed(1)+' m depth · '+Math.round(renderDpr*100)+'% scale'+(benchmarkScale!==null?' fixed':'')+' · '+photoSummary();frames=0;start=now}renderer.render(scene,camera);noteReviewFrame(performance.now());if(shaderFailure){renderer.setAnimationLoop(null);return}});
+renderer.setAnimationLoop(()=>{expandedHabitat?.update(camera);updateTerrainTiles();const stamp=performance.now();if(mobileMode&&(phonePaused||document.hidden)){last=stamp;simulationClock.reset();if(phoneDirty&&!document.hidden){renderer.render(scene,camera);phoneDirty=false;}return;}const dt=Math.max(0,(stamp-last)*.001);swim(dt);simulationClock.advance(dt,step=>{candidateSchool?.update(step);shinerSchool?.update(step);speciesDiversity?.update(step);trophyPopulation?.update(step);tickEcosystem(step);waterTime.value+=step;});last=stamp;frames++;const now=performance.now();if(now-start>2000){const fps=frames*1000/(now-start);measuredFps=fps;slowWindows=fps<28?slowWindows+1:0;fastWindows=fps>54?fastWindows+1:0;let next=renderDpr;if(benchmarkScale===null){if(mobileMode)next=mobileModule.nextPhoneScale({quality:phoneQuality,width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight),dpr:maxDpr,current:renderDpr,fps,slow:slowWindows,fast:fastWindows});else if(fps<15)next=Math.max(.5,renderDpr*.72);else if(slowWindows>=2)next=Math.max(.5,renderDpr-.12);else if(fastWindows>=4)next=Math.min(maxDpr,renderDpr+.10);}if(next!==renderDpr){renderDpr=next;resize();slowWindows=fastWindows=0}status.textContent='BASS LAB | Micro-habitat'+(review?' / '+reviewMode:'')+' · '+(fps<1?fps.toFixed(2):fps.toFixed(1))+' FPS · '+(waterSurface.value-swimmer.y).toFixed(1)+' m depth · '+Math.round(renderDpr*100)+'% scale'+(benchmarkScale!==null?' fixed':'')+' · '+photoSummary();frames=0;start=now}renderer.render(scene,camera);noteReviewFrame(performance.now());if(shaderFailure){renderer.setAnimationLoop(null);return}});
 // Explicit review capture renders and reads pixels in the same task; avoids stale or
 // cleared WebGL buffers during adaptive resolution changes. Only enabled in review URLs.
 if(review)window.captureLakeReview=()=>{
