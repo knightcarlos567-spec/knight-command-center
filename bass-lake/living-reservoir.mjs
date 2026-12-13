@@ -1,6 +1,5 @@
 // Fictional, research-informed reservoir; all dimensions in metres.
 // 366 x 549 m bounding rectangle, not a surveyed lake.
-import {safeDestination as oldSafeDestination,plantSites as originalPlants} from './expanded-terrain.mjs';
 export const bounds=Object.freeze({minX:-183,maxX:183,minZ:-397,maxZ:152});
 export const surface=8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -9,10 +8,10 @@ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const lerp=(a,b,t)=>a+(b-a)*t;
 export function shoreRadius(x,z){const u=x/183,v=(z+122.5)/274.5,a=Math.atan2(v,u);return Math.hypot(u,v)/(1+.055*Math.sin(3*a)+.04*Math.cos(5*a)+.025*Math.sin(9*a))}
 export function bankDepth(inland){
- const knots=[[0,0],[.065,3.048],[.095,6.096],[.16,6.35],[.30,12.192],[.48,14.7],[1,14.7]];
+ const knots=[[0,0],[.045,3.048],[.065,6.096],[.105,6.35],[.19,12.192],[.34,16],[1,16]];
  if(inland<=0)return inland*55;
  for(let i=1;i<knots.length;i++){const [x,b]=knots[i],[a,y]=knots[i-1];if(inland<=x)return lerp(y,b,(inland-a)/(x-a));}
- return 14.7;
+ return 16;
 }
 export function expandedHeight(x,z,original){
  const r=shoreRadius(x,z),inland=1-r;
