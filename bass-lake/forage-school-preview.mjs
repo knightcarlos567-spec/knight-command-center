@@ -6,7 +6,7 @@ import {planForageRoutes,advanceRoute,glideTarget} from './forage-routes.mjs';
 import {createForageRecruitment,selectRecruitPoint} from './forage-recruitment.mjs';
 import {addDorsalFilament} from './shad-anatomy.mjs';
 export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living=false,instanced=true,realism=false,expanded=false,anatomy=false,inspection=false,natural=false,large=false,shiner=false,ecosystem=false,replenish=true,cover=[],foodField=null}){
- const gltf=await new GLTFLoader().loadAsync('/forage-intake/herring-shad-base.glb');
+ const gltf=await new GLTFLoader().loadAsync('../forage-intake/herring-shad-base.glb');
  const source=gltf.scene.children.find(o=>o.isMesh);
  if(!source||gltf.scene.children.length!==1)throw Error('Unexpected candidate mesh layout');
  let geometry=source.geometry.clone();geometry.computeBoundingBox();
