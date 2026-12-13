@@ -503,7 +503,12 @@ function safeSpawn(){
  return [0,waterSurface.value-.6,5];
 }
 let yaw=0,pitch=-.32;
-const spawn=safeSpawn();
+const defaultSpawn=safeSpawn();
+const requestedStart=new URLSearchParams(location.search).get('start');
+const startLocation=expandedLake&&requestedStart?(await import('./lake-start.mjs')).chooseStart(requestedStart,surfaceHeight,habitatCollision.blocked):null;
+const spawn=startLocation?.position??defaultSpawn;
+if(startLocation){yaw=startLocation.yaw;pitch=startLocation.pitch;}
+window.getLakeStart=()=>({requested:requestedStart,location:startLocation??{id:'home',name:'Original habitat',position:defaultSpawn,depth:8-defaultSpawn[1]},expanded:!!expandedLake});
 // Optional deterministic, read-only camera views for checking surface detail and repetition.
 const reviewMode=new URLSearchParams(location.search).get('review');
 // Frame a complete living clump rather than clipping it at the edge of the close-up.
@@ -564,7 +569,7 @@ const applyRenderSize=createRenderSizer(renderer,camera);
 function resize(){if(mobileMode&&benchmarkScale===null)renderDpr=mobileModule.phoneScale(phoneQuality,Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),maxDpr,renderDpr);phoneDirty=true;return applyRenderSize(canvas.clientWidth,canvas.clientHeight,renderDpr)}
 window.addEventListener('resize',resize);if(mobileMode){window.visualViewport?.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>{clearInput();requestAnimationFrame(resize)});}resize();
 let pointer=null,x=0,y=0;canvas.addEventListener('pointerdown',e=>{if(pointer!==null||phonePaused)return;pointer=e.pointerId;x=e.clientX;y=e.clientY;canvas.setPointerCapture(pointer)});canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;if(Math.hypot(e.clientX-x,e.clientY-y)>0)releaseFollow('look');const d=mobileMode?mobileModule.lookDelta(e.clientX-x,e.clientY-y):{yaw:-(e.clientX-x)*.004,pitch:-(e.clientY-y)*.004};yaw+=d.yaw;pitch=Math.max(-1.3,Math.min(1.3,pitch+d.pitch));x=e.clientX;y=e.clientY;aim()});for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(e.pointerId===pointer)pointer=null});
-document.getElementById('reset').onclick=()=>{releaseFollow('reset');yaw=review?(review[4]||0):0;pitch=review?review[3]:-.32;swimmer.set(...initialView());clearInput();aim()};
+document.getElementById('reset').onclick=()=>{releaseFollow('reset');yaw=review?(review[4]||0):(startLocation?.yaw??0);pitch=review?review[3]:(startLocation?.pitch??-.32);swimmer.set(...initialView());clearInput();aim()};
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();status.textContent='Graphics context lost. Reload to retry.';renderer.setAnimationLoop(null)});canvas.addEventListener('webglcontextrestored',()=>location.reload());
 let frames=0,start=performance.now(),last=start,slowWindows=0,fastWindows=0,measuredFps=null;
 let reviewFrames=0,reviewLastFrame=null;
@@ -835,7 +840,7 @@ if(new URLSearchParams(location.search).get('preview')==='station'&&review&&wind
   try{const shot=window.captureLakeReview();if(shot.variance<4||shot.distinctColors<16)throw Error('Preview too flat');window.parent.postMessage({type:'KNIGHT_LAKE_STILL',image:shot.png},location.origin);renderer.setAnimationLoop(null)}catch{setTimeout(capture,250)}
  };setTimeout(capture,250);
 }
-status.textContent=mobileMode?'Ready · drag to look · hold to swim':'Micro-habitat · drag to look';
+status.textContent=startLocation?'Ready · '+startLocation.name+(startLocation.fallback?' (safe fallback)':'')+' · drag to look':mobileMode?'Ready · drag to look · hold to swim':'Micro-habitat · drag to look';
 }catch(e){status.textContent='Graphics initialization failed: '+e.message;if(mobileMode){const b=document.createElement('button');b.textContent='Retry exploration';b.style.cssText='position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);right:auto;bottom:auto;z-index:12;min-height:44px';b.onclick=()=>location.reload();document.body.append(b);}}
 </script><script type="module" src="../jarvis-panel.mjs"></script>
 </body></html>
