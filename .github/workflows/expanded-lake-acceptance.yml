@@ -1,7 +1,7 @@
 name: Expanded lake acceptance
 on:
   push:
-    branches: [bass/expanded-lake, bass/bertha-follow, bass/wolf-follow, bass/tracking-distance]
+    branches: [bass/expanded-lake, bass/bertha-follow, bass/wolf-follow, bass/tracking-distance, bass/starting-location]
 permissions:
   contents: read
 jobs:
@@ -40,12 +40,20 @@ jobs:
             const p=await b.newPage({...devices['iPhone 13']}); const errors=[];
             p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,800))});
             await p.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+            assert.equal(await p.locator('#lakeStart option').count(),8);
+            await p.locator('#lakeStart').selectOption('deepest');
             const url=await p.getByRole('link',{name:/Explore the expanded lake/}).getAttribute('href');
+            assert.equal(new URL(url,p.url()).searchParams.get('start'),'deepest');
             const original=await p.getByRole('link',{name:/Enter the living lake/}).getAttribute('href');
             assert.ok(!original.includes('expandedLake'));
             await p.goto(new URL(url,p.url()).href,{waitUntil:'domcontentloaded'});
             await p.waitForFunction(()=>typeof getExpandedLake==='function'&&typeof getLakeRuntime==='function',{},{timeout:150000});
             await p.waitForFunction(()=>getTrophyPopulation().ticks>3,{},{timeout:90000});
+            const deepStart=await p.evaluate(()=>getLakeStart());
+            assert.equal(deepStart.location.id,'deepest');assert.ok(deepStart.location.depth>16.5);
+            const actualStart=await p.evaluate(()=>getExpandedLake().position);
+            assert.deepEqual(actualStart,deepStart.location.position);
+            await p.screenshot({path:'lake-expansion-review/deepest-start.png',timeout:60000});
             const initial=await p.evaluate(()=>({lake:getExpandedLake(),fish:getTrophyPopulation(),shad:getCandidateSchool(),runtime:getLakeRuntime()}));
             assert.ok(initial.fish.allSafe);assert.ok(initial.shad.allWet);assert.ok(initial.lake.habitat.pads>=25);assert.ok(initial.lake.habitat.reeds>=10);
             assert.ok(initial.fish.animals.some(a=>a.key==='trophy-0'));assert.ok(initial.fish.animals.some(a=>a.region==='deep'));assert.ok(initial.lake.terrainTiles.visible<initial.lake.terrainTiles.total);
@@ -114,6 +122,17 @@ jobs:
             assert.ok(await p.locator('#followDistanceControls').isHidden());
             console.log('Tracking distance controls, limits, separate preferences, retained lock and manual release passed.');
             assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            await p.locator('#reset').click({force:true});assert.deepEqual(await p.evaluate(()=>getExpandedLake().position),deepStart.location.position);
+            await p.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+            await p.locator('#lakeStart').selectOption('shallows');
+            const shallowUrl=await p.locator('#enterExpandedLake').getAttribute('href');
+            await p.goto(new URL(shallowUrl,p.url()).href,{waitUntil:'domcontentloaded'});
+            await p.waitForFunction(()=>typeof getExpandedLake==='function'&&typeof getLakeRuntime==='function',{},{timeout:150000});
+            const shallowStart=await p.evaluate(()=>({start:getLakeStart(),position:getExpandedLake().position}));
+            assert.equal(shallowStart.start.location.id,'shallows');assert.ok(shallowStart.start.location.depth<1.5);
+            assert.deepEqual(shallowStart.position,shallowStart.start.location.position);
+            await p.screenshot({path:'lake-expansion-review/shallow-start.png',timeout:60000});
+            console.log('Deep and shallow entry choices and reset to selected start passed.');
             fs.writeFileSync('lake-expansion-review/metrics.json',JSON.stringify({initial,visits,errors},null,2));
             assert.deepEqual(errors,[]);
             console.log('Expanded lake, all seven destinations, shallows/deep contrast, predator controls and culling passed.');
