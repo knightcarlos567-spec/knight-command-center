@@ -17,6 +17,9 @@ export function installLakeMap({ground,blocked,position,travel,sample,world=null
  const p=position(),e=sample();g.fillStyle='#fff';g.strokeStyle='#161c1b';g.lineWidth=2;g.beginPath();g.arc(sx(p.x),sz(p.z),5,0,Math.PI*2);g.fill();g.stroke();readout.textContent=(e.depthM*3.28084).toFixed(1)+' ft deep · '+(e.tempC*1.8+32).toFixed(1)+'°F · '+e.oxygenMgL.toFixed(1)+' mg/L oxygen (scenario)';}
  for(let i=0;i<locations.length;i++){const site=locations[i],b=document.createElement('button');b.type='button';b.dataset.destination=site.id;b.textContent=(i+1)+'. '+site.name;b.style.cssText='position:static;min-height:44px;padding:5px;background:#244439;color:#f2e7cf;border:1px solid #819b83;border-radius:5px;font:12px system-ui';b.onclick=()=>{const p=safe(site,ground,blocked);if(!p){readout.textContent='No safe viewing position available.';return}travel(p,site);selected=site.id;lastTravel=p;draw();box.hidden=true;panel.style.zIndex='8';toggle.textContent='Lake map';toggle.setAttribute('aria-expanded','false')};list.append(b)}
  box.append(title,c,legend,readout,list);panel.append(toggle,box);document.body.append(panel);
- toggle.onclick=()=>{box.hidden=!box.hidden;toggle.setAttribute('aria-expanded',String(!box.hidden));panel.style.zIndex=box.hidden?'8':'10001';toggle.textContent=box.hidden?'Lake map':'Close map';if(!box.hidden)draw()};
+ const controls=document.getElementById('predatorControls');
+ function alignMap(){if(!controls)return;const top=Math.ceil(controls.getBoundingClientRect().bottom+6);panel.style.top=top+'px';box.style.maxHeight=Math.max(120,window.innerHeight-top-62)+'px';}
+ if(controls){new ResizeObserver(alignMap).observe(controls);window.addEventListener('resize',alignMap);alignMap();}
+ toggle.onclick=()=>{box.hidden=!box.hidden;toggle.setAttribute('aria-expanded',String(!box.hidden));panel.style.zIndex=box.hidden?'8':'10001';toggle.textContent=box.hidden?'Lake map':'Close map';if(!box.hidden){alignMap();draw()}};
  return {metrics:()=>({selected,lastTravel,region:region(position().x,position().z),destinations:locations.map(s=>({id:s.id,name:s.name,safe:!!safe(s,ground,blocked),bottomDepth:lakeDepth(s.x,s.z,ground)}))})};
 }
