@@ -1,4 +1,4 @@
-import {fresh,restore,opponent,rivals,gear,upgrade,playMatch} from './quick-engine.mjs';
+import {fresh,restore,opponent,rivals,gear,upgrade,playPasses,gradeStrike} from './quick-engine.mjs?timing=1';
 import {motionCinema} from './motion-cinema.mjs';
 const $=id=>document.getElementById(id),key='valor-quick-v1';
 let s;try{s=restore(JSON.parse(localStorage.getItem(key)))}catch{s=fresh()}
@@ -29,8 +29,62 @@ function scene(r,color){return new Promise((resolve,reject)=>{let start=performa
  view.draw(t,r,'#8f2b32',color);if(t>=5.2)resolve();else requestAnimationFrame(frame)
  }catch(e){reject(e)}}requestAnimationFrame(frame)})}
 $('skip').onclick=()=>{skip=true};
-$('joust').onclick=async()=>{if(busy)return;busy=true;skip=false;try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}const r=playMatch(s);save();$('joust').disabled=true;$('joust').textContent='JOUSTING…';$('skip').hidden=false;for(const b of $('gear').querySelectorAll('button'))b.disabled=true;let failed=false;
- try{for(let i=0;i<r.passes.length;i++){if(skip)break;report('Pass '+(i+1)+' of '+r.passes.length,'The knights charge…');await scene(r.passes[i],r.color)}}catch{failed=true}
- finally{busy=false;render();const last=r.passes.at(-1),why=last?.opponentFallen&&!last?.fallen?'Opponent unhorsed. ':last?.fallen&&!last?.opponentFallen?'You were unhorsed. ':r.scores[0]===r.scores[1]?'Tiebreak decision. ':'';report(r.crown?'GRAND CHAMPION!':r.result==='win'?'VICTORY!':'DEFEAT',why+r.scores.join('–')+' points · +'+r.reward+' gold'+(r.crown?' · New championship unlocked.':r.result==='win'?' · Next challenger ready.':' · Rematch anytime.')+(failed?' · Scene unavailable.':''),r.result);$('shot').textContent=r.crown?'CROWN WON':r.result==='win'?'VICTORY':'DEFEAT'}
+let stopStrike=null;
+function aim(number){
+ return new Promise(resolve=>{
+  const button=$('joust'),marker=$('marker'),start=performance.now();
+  let frameId,x=0;
+  $('timing').hidden=false;
+  $('cue').textContent='Pass '+number+' · Stop in the green ◆';
+  button.disabled=false;button.textContent='STRIKE';
+  report('Time your strike','Tap Strike or press Space. Take as many sweeps as you need.');
+  button.scrollIntoView({block:'nearest'});
+  function tick(now){
+   const t=Math.max(0,now-start)/(1200-55*s.rank);
+   x=100*(1-Math.abs(t%2-1));
+   marker.style.left=x+'%';
+   frameId=requestAnimationFrame(tick);
+  }
+  tick(start);
+  stopStrike=()=>{
+   stopStrike=null;cancelAnimationFrame(frameId);
+   const grade=gradeStrike(x);
+   button.disabled=true;button.textContent='JOUSTING…';
+   $('cue').textContent=grade.label+' · '+grade.points+' pt';
+   tone([145,380,660][grade.points],.18);
+   resolve(grade);
+  };
+ });
+}
+for(const el of [$('track'),$('joust')]){
+ el.addEventListener('pointerdown',e=>{
+  if(stopStrike&&e.isPrimary&&e.button===0){e.preventDefault();stopStrike()}
+ });
+}
+window.addEventListener('keydown',e=>{
+ if(busy&&e.code==='Space'){e.preventDefault();if(!e.repeat)stopStrike?.()}
+});
+$('auto').onchange=()=>report('Ready to ride?',$('auto').checked?'Your knight will time each strike.':'Stop the marker in the green diamond zone.');
+$('joust').onclick=async()=>{
+ if(busy){stopStrike?.();return}
+ busy=true;skip=false;
+ try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}
+ const auto=$('auto').checked,match=playPasses(s),color=opponent(s).color;
+ $('auto').disabled=true;render();
+ let failed=false,step=match.next(),r;
+ while(!step.done){
+  const n=step.value.number;
+  skip=false;$('skip').hidden=true;
+  const grade=auto?undefined:await aim(n);
+  step=match.next(grade);
+  if(step.done){r=step.value;save()}
+  const pass=step.done?r.passes.at(-1):step.value.previous;
+  $('skip').hidden=false;
+  report('Pass '+n+(grade?' · '+grade.label:''),'You '+pass.player.points+' – '+pass.enemy.points+' '+pass.opponent);
+  try{await scene(pass,color)}catch{failed=true}
+  if(grade)await new Promise(resolve=>setTimeout(resolve,350));
+ }
+ $('timing').hidden=true;$('auto').disabled=false;
+ {busy=false;render();const last=r.passes.at(-1),why=last?.opponentFallen&&!last?.fallen?'Opponent unhorsed. ':last?.fallen&&!last?.opponentFallen?'You were unhorsed. ':r.scores[0]===r.scores[1]?'Tiebreak decision. ':'';report(r.crown?'GRAND CHAMPION!':r.result==='win'?'VICTORY!':'DEFEAT',why+r.scores.join('–')+' points · +'+r.reward+' gold'+(r.crown?' · New championship unlocked.':r.result==='win'?' · Next challenger ready.':' · Rematch anytime.')+(failed?' · Scene unavailable.':''),r.result);$('shot').textContent=r.crown?'CROWN WON':r.result==='win'?'VICTORY':'DEFEAT'}
 };
 await view.ready;view.draw(0,null,'#8f2b32',opponent(s).color);busy=false;render();if(s.recent.length){const r=s.recent[0];report(r.crown?'Last match: Grand champion':r.result==='win'?'Last match: Victory':'Last match: Defeat','Against '+r.name+' · +'+r.reward+' gold',r.result)}save();

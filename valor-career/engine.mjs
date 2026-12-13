@@ -24,7 +24,8 @@ export function recoveryWork(k){if(k.event||k.retired)return false;advanceDay(k)
 const names=['Sir Aldric','Lady Isolde','Sir Rowan','Sir Gareth','Lady Eleanor','Sir Lucan','Sir Tristan','Lady Matilda'];
 export function opponent(k,round=0){const i=(k.day+round*3+k.location)%names.length,level=regions[k.location].level+round*5;const o=rival(names[i],clamp(level));o.colors=['Azure','Silver','Gold','Green'][i%4];o.horse.name=['Bay charger','Grey destrier','Chestnut courser'][i%3];o.skill=clamp(level+(i%3-1)*6);o.strength=clamp(level+(i%4-2)*4);return o;}
 export function enter(k){if(k.event||!available(k)||k.gold<regions[k.location].fee)return false;k.gold-=regions[k.location].fee;k.event={round:0,pass:0,score:[0,0],opponent:opponent(k),region:k.location};return true;}
-function impact(attacker,defender,rng){const p=matchOdds(attacker,defender),r=rng();const points=r<p*.54?2:r<.28+p*.65?1:0;const force=clamp(attacker.strength*.42+attacker.horse.speed*.22+attacker.lance.quality*.24+rng()*20);const protection=defender.armor.quality*.35+defender.armor.condition*.25+defender.horsemanship*.3;const unhorsed=points>0&&rng()<clamp((force-protection+25)/115,.025,.65);return {points,unhorsed,force,zone:zones[Math.floor(rng()*zones.length)],broken:points>0&&rng()<.7};}
+function impact(attacker,defender,rng,timing){const p=matchOdds(attacker,defender),r=rng();const points=timing?.points ?? (r<p*.54?2:r<.28+p*.65?1:0);
+ const force=clamp((timing?.bonus??0)+attacker.strength*.42+attacker.horse.speed*.22+attacker.lance.quality*.24+rng()*20);const protection=defender.armor.quality*.35+defender.armor.condition*.25+defender.horsemanship*.3;const unhorsed=points>0&&rng()<clamp((force-protection+25)/115,.025,.65);return {points,unhorsed,force,zone:zones[Math.floor(rng()*zones.length)],broken:points>0&&rng()<.7};}
 function applyImpact(k,incoming,rng){
  const zone=incoming.zone,damage=incoming.points?Math.max(1,Math.round(incoming.force*.22*(1-k.armor.quality/180))):0;
  if(!k.plates)k.plates=Object.fromEntries(zones.map(z=>[z,k.armor.condition]));
@@ -36,9 +37,9 @@ function applyImpact(k,incoming,rng){
  k.experience++;k.skill=clamp(k.skill+.3);k.horse.courage=clamp(k.horse.courage+.2);
  return {zone,damage};
 }
-export function careerBout(k,o,rng=Math.random){
+export function careerBout(k,o,rng=Math.random,timing){
  if(!available(k))return null;
- const a=structuredClone(k),b=structuredClone(o),p=impact(a,b,rng),q=impact(b,a,rng);
+ const a=structuredClone(k),b=structuredClone(o),p=impact(a,b,rng,timing),q=impact(b,a,rng);
  const {zone,damage}=applyImpact(k,q,rng),enemyWear=applyImpact(o,p,rng);
  const winner=p.unhorsed!==q.unhorsed?p.unhorsed?0:1:p.points===q.points?-1:p.points>q.points?0:1;
  const record={winner,probability:matchOdds(a,b),zone,damage,enemyWear,fallen:q.unhorsed,opponentFallen:p.unhorsed,player:p,enemy:q,opponent:o.name};
