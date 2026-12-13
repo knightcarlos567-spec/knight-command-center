@@ -1,3 +1,9 @@
+import {createHelmet} from './gateway-helmet.mjs';
+import hall from './gateway-art/hall.mjs';
+import forge from './gateway-art/forge.mjs';
+import bass from './gateway-art/bass.mjs';
+import field from './gateway-art/field.mjs';
+import valor from './valor-career/art-side.mjs';
 // Original procedural 3D helmet mesh. Canvas renderer, no dependencies or network calls.
 const cv=document.getElementById('helm'),g=cv.getContext('2d'),toggle=document.getElementById('rotation');
 const N=48,PI=Math.PI,TAU=2*PI;
@@ -11,7 +17,7 @@ const rivets=[];
 for(let j=0;j<N;j+=4){let a=j/N*TAU;for(const k of [5,12]){const p=v[k*N+j];rivets.push([p[0]*1.018,p[1],p[2]*1.018,.022])}}
 for(let j=-5;j<=5;j+=2){let a=j/N*TAU;for(const k of [9,10]){const p=v[k*N+(j+N)%N];rivets.push([p[0]*1.018,p[1],p[2]*1.018,.024,'vent'])}}
 let running=!matchMedia('(prefers-reduced-motion: reduce)').matches,angle=-.42,last=0,raf=0,visible=true;
-function render(){
+function renderFallback(){
  if(!g)return;
  const C=Math.cos(angle),S=Math.sin(angle),tilt=-.075,ct=Math.cos(tilt),st=Math.sin(tilt);
  function rotate([x,y,z]){let X=x*C+z*S,Z=-x*S+z*C;return [X,y*ct-Z*st,y*st+Z*ct]}
@@ -31,6 +37,8 @@ function render(){
  // Small brass rivets and dark ventilation holes projected onto the same rotating surface.
  for(const r of rivets){const [x,y,z,rad,kind]=r,p=project([x,y,z]);if(p.z<.19)continue;const radius=rad*202/(1-p.z*.12);g.beginPath();g.arc(p.x,p.y,radius,0,TAU);g.fillStyle=kind==='vent'?'#151412':'#a18c61';g.fill();if(kind!=='vent'){g.beginPath();g.arc(p.x-radius*.25,p.y-radius*.3,radius*.42,0,TAU);g.fillStyle='#e8d3a5';g.fill()}}
 }
+let model=null;try{model=createHelmet()}catch{}cv.dataset.renderer=model?'webgl':'canvas';
+function render(){if(model){try{model.render(angle);g.clearRect(0,0,540,540);g.drawImage(model.canvas,0,0);return}catch{model=null;cv.dataset.renderer='canvas'}}renderFallback()}
 function state(){toggle.textContent=running?'Pause rotation':'Rotate helmet';toggle.setAttribute('aria-pressed',String(!running))}
 function frame(now){if(!running||!visible||document.hidden){raf=0;return}if(last)angle+=(Math.min(50,now-last)/1000)*.43;last=now;render();raf=requestAnimationFrame(frame)}
 function start(){if(running&&visible&&!document.hidden&&!raf){last=0;raf=requestAnimationFrame(frame)}}
@@ -38,4 +46,5 @@ toggle.onclick=()=>{running=!running;state();if(running)start();else{cancelAnima
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0}else start()});
 if('IntersectionObserver'in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible)start();else{cancelAnimationFrame(raf);raf=0}},{threshold:.05}).observe(cv);
 render();state();start();
-import('./valor-career/art-side.mjs').then(({default:src})=>{const art=document.getElementById('valor-art');art.style.backgroundImage='linear-gradient(0deg,#1b171577,#1b171511),url("'+src+'")';art.style.backgroundSize='cover';art.style.backgroundPosition='center';art.querySelector('svg').style.visibility='hidden'}).catch(()=>{});
+const artwork=[['.entrance',hall],['.forge .station-art',forge],['.valor .station-art',valor],['.bass .station-art',bass],['.lake .station-art',field]];
+Promise.all(artwork.map(([selector,src])=>new Promise(resolve=>{const image=new Image();image.onload=()=>{const el=document.querySelector(selector);el.style.setProperty('--scene','url("'+src+'")');el.classList.add('cinematic-art');resolve(true)};image.onerror=()=>resolve(false);image.src=src}))).then(results=>document.body.dataset.art=results.every(Boolean)?'ready':'partial');
