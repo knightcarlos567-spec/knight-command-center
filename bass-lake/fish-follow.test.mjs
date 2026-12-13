@@ -34,3 +34,17 @@ for(let i=0;i<600;i++){
 }
 packFollow.stop('look');assert.equal(packFollow.metrics().active,false);
 console.log(JSON.stringify({packSize:pack.length,anchor:anchor.key,packTrackingFrames:600,rearView:true,forwardLook:true,manualRelease:true}));
+
+const dolly=createFishFollow(),subject={x:0,y:0,z:0,yaw:0,length:.7112};
+dolly.start('trophy-0');let view=trackingView(subject,null,{...ctx,initial:true}).position;
+function settle(f,subject,view,pack=false){for(let i=0;i<100;i++){const r=f.update(.05,()=>subject,view,{...ctx,pack});assert.ok(r.visible);view=r.position}return view}
+const gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z);
+view=settle(dolly,subject,view);const normal=gap(view,subject);
+dolly.adjustDistance(-1);dolly.adjustDistance(-1);view=settle(dolly,subject,view);const near=gap(view,subject);
+assert.ok(near<normal*.7);assert.equal(dolly.key(),'trophy-0');assert.equal(dolly.adjustDistance(-1),false);
+for(let i=0;i<7;i++)dolly.adjustDistance(1);view=settle(dolly,subject,view);const far=gap(view,subject);
+assert.ok(far>normal*1.6);assert.equal(dolly.distanceIndex(),4);assert.equal(dolly.key(),'trophy-0');
+dolly.start('wolf-11');assert.equal(dolly.distanceIndex(),2);const packSubject={...subject,length:.42};view=trackingView(packSubject,null,{...ctx,initial:true,pack:true}).position;
+const packNormal=gap(view,packSubject);dolly.adjustDistance(-1);view=settle(dolly,packSubject,view,true);assert.ok(gap(view,packSubject)<packNormal*.85);assert.equal(dolly.key(),'wolf-11');
+dolly.start('trophy-0');assert.equal(dolly.distanceIndex(),4);dolly.stop();assert.equal(dolly.adjustDistance(1),false);
+console.log(JSON.stringify({distanceControls:true,near,normal,far,separateModes:true,lockRetained:true}));

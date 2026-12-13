@@ -529,8 +529,8 @@ function initialView(){return review?[review[0],surfaceHeight(review[0],review[1
 if(review){pitch=review[3];yaw=review[4]||0;}
 const swimmer=new T.Vector3(...initialView()), forward=new T.Vector3(),right=new T.Vector3();
 const {createFishFollow,trackingView,middlePackCandidates,packLookTarget}=await import('./fish-follow.mjs');
-const fishFollow=createFishFollow();let followNotice=null;
-function releaseFollow(reason='manual'){if(!fishFollow.key())return;fishFollow.stop(reason);if(followNotice)followNotice.textContent='Manual camera · free swimming';}
+const fishFollow=createFishFollow();let followNotice=null,refreshFollowDistance=()=>{};
+function releaseFollow(reason='manual'){if(!fishFollow.key())return;fishFollow.stop(reason);refreshFollowDistance();if(followNotice)followNotice.textContent='Manual camera · free swimming';}
 function aim(){camera.position.copy(swimmer);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);phoneDirty=true}aim();
 const pad=document.getElementById('swim'),knob=document.getElementById('knob');
 let joyX=0,joyY=0,joyId=null;const held=new Set(),depthHeld=new Set();
@@ -765,17 +765,24 @@ if(trophyPopulation&&ecosystemMode){
  const wet=(x,y,z)=>(expandedLake?expansion.wetColumn(x,z,surfaceHeight,.30,swimCeiling):Math.abs(x)<19&&z>-37&&z<13)&&y>surfaceHeight(x,z)+.22&&y<swimCeiling&&!habitatCollision.blocked(x,y,z);
  function observe(key,pack=false){
   const p=trophyPopulation.inspectionTarget(key);if(!p)return false;
-  const view=trackingView(p,null,{wet,ground:surfaceHeight,ceiling:swimCeiling,initial:true,pack});
+  const view=trackingView(p,null,{wet,ground:surfaceHeight,ceiling:swimCeiling,initial:true,pack,distanceScale:key==='trophy-0'?fishFollow.distanceScale('bertha'):pack?fishFollow.distanceScale('pack'):1});
   if(!view)return false;
   clearInput();const eye=view.position;swimmer.set(eye.x,eye.y,eye.z);yaw=Math.atan2(eye.x-p.x,eye.z-p.z);pitch=Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z));aim();return true;
  }
- bertha.onclick=()=>{if(fishFollow.key()==='trophy-0'){releaseFollow('button');return}if(observe('trophy-0')){fishFollow.start('trophy-0');notice.textContent='Big Bertha · tracking locked · move to release';}else notice.textContent='No clear viewing angle; try again.';};
- wolf.onclick=()=>{if(fishFollow.key()?.startsWith('wolf-')){releaseFollow('button');return}const members=middlePackCandidates(trophyPopulation.predators().filter(p=>p.key.startsWith('wolf-')));const chosen=members.find(p=>observe(p.key,true));if(chosen){fishFollow.start(chosen.key);notice.textContent='Wolf Pack · tracking locked · move to release';}else notice.textContent='No clear pack viewing angle; try again.';};
+ bertha.onclick=()=>{if(fishFollow.key()==='trophy-0'){releaseFollow('button');return}if(observe('trophy-0')){fishFollow.start('trophy-0');refreshFollowDistance();notice.textContent='Big Bertha · tracking locked · move to release';}else notice.textContent='No clear viewing angle; try again.';};
+ wolf.onclick=()=>{if(fishFollow.key()?.startsWith('wolf-')){releaseFollow('button');return}const members=middlePackCandidates(trophyPopulation.predators().filter(p=>p.key.startsWith('wolf-')));const chosen=members.find(p=>observe(p.key,true));if(chosen){fishFollow.start(chosen.key);refreshFollowDistance();notice.textContent='Wolf Pack · tracking locked · move to release';}else notice.textContent='No clear pack viewing angle; try again.';};
  hunt.onclick=()=>{releaseFollow('watch hunt');const predators=trophyPopulation.predators().filter(p=>p.huntAllowed),active=predators.filter(p=>p.mode==='approach');const prey=[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[])];
   const candidates=(active.length?active:predators).map(p=>({p,d:prey.reduce((d,q)=>q.length<p.length*.4?Math.min(d,Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)):d,Infinity)})).sort((a,b)=>a.d-b.d);
   const found=candidates.find(c=>observe(c.p.key));notice.textContent=found?(active.length?'Watching an active pursuit.':'Watching a possible feeding opportunity.'):'No active feeding opportunity; try later.';
  };
- row.append(select,bertha,wolf,hunt);panel.append(row,notice);document.body.append(panel);
+ const zoomRow=document.createElement('div');zoomRow.id='followDistanceControls';zoomRow.style.cssText='display:flex;align-items:center;gap:5px;justify-content:flex-end;margin-top:4px';
+ const farther=make('followFarther','−'),closer=make('followCloser','+');
+ farther.setAttribute('aria-label','Move tracking camera farther');closer.setAttribute('aria-label','Move tracking camera closer');
+ for(const b of [farther,closer])b.style.cssText+=';min-width:44px;font-size:22px;padding:2px 8px';
+ const distanceLabel=document.createElement('span');distanceLabel.id='followDistanceLabel';distanceLabel.setAttribute('aria-live','polite');distanceLabel.style.cssText='font-size:11px;min-width:85px;text-align:center';
+ refreshFollowDistance=()=>{const active=!!fishFollow.key(),i=fishFollow.distanceIndex();farther.disabled=!active||i===4;closer.disabled=!active||i===0;farther.style.opacity=farther.disabled?'.45':'1';closer.style.opacity=closer.disabled?'.45':'1';distanceLabel.textContent=active?['Close-up','Near','Normal view','Wide','Widest'][i]:'Select fish';zoomRow.hidden=!active;zoomRow.style.display=active?'flex':'none';};
+ farther.onclick=()=>{fishFollow.adjustDistance(1);refreshFollowDistance();};closer.onclick=()=>{fishFollow.adjustDistance(-1);refreshFollowDistance();};
+ zoomRow.append(farther,distanceLabel,closer);row.append(select,bertha,wolf,hunt);panel.append(row,zoomRow,notice);document.body.append(panel);refreshFollowDistance();
  window.getPredatorActivity=()=>({activity:bassActivity,captures:visualPredation?.captureCount()??0,attempts:visualPredation?.snapshot().attempts??0});
 }
 function updateFishFollow(dt){
@@ -783,7 +790,7 @@ function updateFishFollow(dt){
  const wet=(x,y,z)=>(expandedLake?expansion.wetColumn(x,z,surfaceHeight,.30,swimCeiling):Math.abs(x)<19&&z>-37&&z<13)&&y>surfaceHeight(x,z)+.22&&y<swimCeiling&&!habitatCollision.blocked(x,y,z);
  const key=fishFollow.key(),pack=key.startsWith('wolf-');
  const v=fishFollow.update(dt,key=>trophyPopulation.inspectionTarget(key),swimmer,{wet,ground:surfaceHeight,ceiling:swimCeiling,pack});
- if(!v){releaseFollow('fish unavailable');return}const eye=v.position;
+ if(!v){releaseFollow('fish unavailable');refreshFollowDistance();return}const eye=v.position;
  const anchor=pack?trophyPopulation.inspectionTarget(key):null;
  const p=anchor?packLookTarget({...anchor,key},trophyPopulation.predators().filter(p=>p.key.startsWith('wolf-')),eye):v.target;
  swimmer.set(eye.x,eye.y,eye.z);yaw=Math.atan2(eye.x-p.x,eye.z-p.z);pitch=Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z));aim();
