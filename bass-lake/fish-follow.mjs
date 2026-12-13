@@ -6,14 +6,17 @@ export function clearTrackLine(a,b,wet,step=.12){
  const n=Math.max(1,Math.ceil(dist(a,b)/step));
  for(let i=0;i<=n;i++){const q=mix(a,b,i/n);if(!wet(q.x,q.y,q.z))return false}return true;
 }
-export function trackingView(target,previous,{wet,ground,ceiling,dt=.05,initial=false,pack=false}){
+export const followDistances=Object.freeze([.58,.78,1,1.35,1.8]);
+export function trackingView(target,previous,{wet,ground,ceiling,dt=.05,initial=false,pack=false,distanceScale=1}){
+ const scale=Number.isFinite(distanceScale)?Math.max(.58,Math.min(1.8,distanceScale)):1;
  const t={x:target.x,y:target.y,z:target.z},length=target.length;
- const base=pack?Math.max(1.8,length*5.2):Math.max(.65,length*2.7);
+ const standard=pack?Math.max(1.8,length*5.2):Math.max(.65,length*2.7);
+ const base=Math.max(length*1.25,.36,standard*scale);
  const bearing=previous?Math.atan2(previous.x-t.x,previous.z-t.z):target.yaw+Math.PI/2;
  const rear=target.yaw+Math.PI-.28;
  const preferred=pack?(initial?rear:bearing+wrap(rear-bearing)*Math.min(1,dt*2.5)):initial?target.yaw+Math.PI/2:bearing;
  const candidates=[];
- for(const d of (pack?[base,base*1.35,base*.72,base*.48]:[base,Math.max(.85,length*3.7),Math.max(.42,length*1.7),Math.max(.36,length*1.25)])){
+ for(const d of (pack?[base,base*1.35,Math.max(length*1.25,base*.72),Math.max(length*1.25,base*.48)]:[base,Math.max(base*1.35,.50),Math.max(.36,length*1.25,base*.72),Math.max(.36,length*1.25,base*.48)])){
   for(const offset of [0,.40,-.40,.80,-.80,1.35,-1.35,Math.PI]){
    const a=preferred+offset,x=t.x+Math.sin(a)*d,z=t.z+Math.cos(a)*d;
    const y=Math.min(ceiling-.025,Math.max(t.y+d*(pack?.30:.16),ground(x,z)+.30));
@@ -40,18 +43,22 @@ export function trackingView(target,previous,{wet,ground,ceiling,dt=.05,initial=
 }
 export function createFishFollow(){
  let key=null,frames=0,visible=false,obstructed=false,target=null,reason='manual';
+ const settings={bertha:2,pack:2};const mode=()=>key?.startsWith('wolf-')?'pack':'bertha';
  return {
   start(id){key=id;frames=0;target=null;visible=false;obstructed=false;reason='tracking';},
   stop(why='manual'){key=null;target=null;visible=false;obstructed=false;reason=why;},
   key:()=>key,
+  distanceIndex:(kind=mode())=>settings[kind]??2,
+  distanceScale:(kind=mode())=>followDistances[settings[kind]??2],
+  adjustDistance(delta){if(!key||!Number.isFinite(delta))return false;const kind=mode(),old=settings[kind];settings[kind]=Math.max(0,Math.min(followDistances.length-1,old+Math.sign(delta)));return old!==settings[kind]},
   update(dt,lookup,position,context){
    if(!key)return null;
    const p=lookup(key);if(!p){this.stop('fish unavailable');return null}
-   const view=trackingView(p,position,{...context,dt});target={x:p.x,y:p.y,z:p.z};frames++;
+   const view=trackingView(p,position,{...context,dt,distanceScale:followDistances[settings[mode()]]});target={x:p.x,y:p.y,z:p.z};frames++;
    visible=!!view?.visible;obstructed=!!view?.obstructed;
    return view?{...view,target}:null;
   },
-  metrics:()=>({key,active:!!key,frames,visible,obstructed,target,reason})
+  metrics:()=>({key,active:!!key,frames,visible,obstructed,target,reason,distanceIndex:settings[mode()],distanceScale:followDistances[settings[mode()]]})
  };
 }
 
