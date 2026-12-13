@@ -42,7 +42,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
   if(bass&&source.name==='Eye'){m.roughness=.12;m.metalness=0;}
   if(bass&&finDetail){m.roughness=.56;m.metalness=0;}
   m.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun});
+   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,lakeLamp:waterTime.lamp??{value:0}});
    if(bass){shader.uniforms.bassShape=bass.shape;shader.uniforms.bassPose=bass.pose;shader.uniforms.bassFinPose=bass.finPose;shader.uniforms.bassFeedPose=bass.feedPose;shader.uniforms.bassLength={value:bass.modelLength};}
    shader.vertexShader=(detail?'attribute vec3 fishBind; varying vec3 vFishBind;\n':'')+'varying vec3 predatorWorld; varying vec3 predatorLocal;\n'+shader.vertexShader;
    if(bass&&(bassSkin||finDetail||source.name==='Mouth'||source.name==='Gill')){
