@@ -6,7 +6,7 @@ import knight from './art-knight.mjs';
 import opponent from './art-opponent.mjs';
 import {cinema as fallbackCinema} from './cinema.mjs';
 export function motionCinema(canvas,shot){
- const g=canvas.getContext('2d'), W=canvas.width,H=canvas.height;
+ const g=canvas.getContext('2d'), W=canvas.width,H=canvas.height,TAU=2*Math.PI;
  const fallback=fallbackCinema(canvas,shot);
  const imgs={}; let loaded=false,audio=null,failed=false;
  const ready=Promise.all(Object.entries({side,pov,knight,opponent}).map(([k,src])=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>{imgs[k]=i;resolve()};i.onerror=reject;i.src=src}))).then(()=>{loaded=true;canvas.dataset.art='ready';canvas.dataset.motion='articulated';return true}).catch(()=>{failed=true;canvas.dataset.art='fallback';return false});
