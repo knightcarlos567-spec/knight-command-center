@@ -21,7 +21,8 @@ export function clearRegionalHabitat(layout,ground){
  const report={removedRocks:0,removedTimber:0,removedPlants:0,removedBranches:0};
  const rocks=[];
  for(const p of layout.rocks){
-  if(inCore(p.x,p.z,p.radius)||rocks.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<p.radius+q.radius+.08)){report.removedRocks++;continue}
+  const edge=[0,Math.PI/2,Math.PI,Math.PI*1.5].map(a=>ground(p.x+Math.cos(a)*p.radius*.8,p.z+Math.sin(a)*p.radius*.8));
+  if(inCore(p.x,p.z,p.radius)||edge.some(y=>Math.abs(y-p.y)>p.radius*.72)||rocks.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<p.radius+q.radius+.08)){report.removedRocks++;continue}
   rocks.push(p);
  }
  const timber=[],segments=new Map();
@@ -33,7 +34,7 @@ export function clearRegionalHabitat(layout,ground){
    if(inCore(x,z,p.radius+1.3)||y>7.9||(p.fallen&&(y<ground(x,z)-p.radius*.15||y>ground(x,z)+p.radius+.65))){bad=true;break}
   }
   if(bad||rocks.some(r=>overlaps(r,trunk))){report.removedTimber++;continue}
-  const valid=[trunk,...parts.slice(1).filter(s=>!rocks.some(r=>overlaps(r,s)))];
+  const valid=[trunk,...parts.slice(1).filter(s=>!rocks.some(r=>overlaps(r,s))&&[.25,.5,.75,1].every(t=>s.a.y+(s.b.y-s.a.y)*t>=ground(s.a.x+(s.b.x-s.a.x)*t,s.a.z+(s.b.z-s.a.z)*t)-.03))];
   report.removedBranches+=parts.length-valid.length;
   timber.push(p);segments.set(p,valid);
  }
@@ -45,9 +46,7 @@ export function clearRegionalHabitat(layout,ground){
 }
 // Check authored foreground rock against previously registered solid timber and cover.
 export function rockClear(blocked,x,y,z,r){
- for(const h of [-.45,0,.45,.85])for(let i=0;i<9;i++){
-  const a=i*Math.PI/4,d=i===8?0:r*1.15;
-  if(blocked(x+Math.cos(a)*d,y+h*r,z+Math.sin(a)*d))return false;
- }
+ const limit=r*1.18,step=Math.min(.12,Math.max(.035,r*.25)),n=Math.ceil(limit/step);
+ for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){const dx=i*step,dz=j*step;if(Math.hypot(dx,dz)>limit)continue;for(let k=-n;k<=n;k++){const dy=k*step;if(Math.hypot(dx,dz,dy)>limit)continue;if(blocked(x+dx,y+dy,z+dz))return false}}
  return true;
 }
