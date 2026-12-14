@@ -1,3 +1,4 @@
+import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs';
 import {edible} from './weather-biology.mjs';
 import {bassCondition,shapeCondition,huntingDrive} from './deepwater-realism.mjs';
 // Private, opt-in population preview. Crappie uses an explicitly provisional
@@ -12,10 +13,10 @@ import {createPredator,stepPredator} from './predator-behavior.mjs';
 import {stepCatfish} from './catfish-behavior.mjs';
 import {stepCrappieGroup,boundTrophyStep} from './crappie-aggregation.mjs';
 import {createIndividualBiology,advanceIndividualBiology,chooseHabitat} from './individual-biology.mjs';
-export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,getPrey=()=>[],getBottomCues=()=>[],bassOnly=false,catfishPhase=false,finalPhases=false,environmentSample=null,advancedBiology=false,getBiologyClock=()=>({hour:12,nest:{state:'idle'}}),getCaptureCounts=()=>({}),getMealEnergy=()=>({}),getFeedingPose=()=>({gape:0,flare:0,throat:0,protrusion:0,stage:'idle'}),wolfPack=false,huntingCover=[],getActivity=()=> 'normal',expandedLake=false,world=null,camera=null}){
+export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,getPrey=()=>[],getBottomCues=()=>[],bassOnly=false,catfishPhase=false,finalPhases=false,environmentSample=null,advancedBiology=false,getBiologyClock=()=>({hour:12,nest:{state:'idle'}}),getCaptureCounts=()=>({}),getMealEnergy=()=>({}),getFeedingPose=()=>({gape:0,flare:0,throat:0,protrusion:0,stage:'idle'}),wolfPack=false,huntingCover=[],getActivity=()=> 'normal',expandedLake=false,world=null,camera=null,phoneSafe=false}){
  const loader=new GLTFLoader(),sources=new Map();
  for(const id of (bassOnly?['largemouth-bass']:catfishPhase&&!finalPhases?['largemouth-bass','channel-catfish']:['largemouth-bass','channel-catfish','bluegill'])){
-  const gltf=await loader.loadAsync('../forage-intake/'+id+'.glb');
+  const gltf=phoneSafe?compactFishAsset(T,id):await loader.loadAsync('../forage-intake/'+id+'.glb');
   const box=new T.Box3().setFromObject(gltf.scene),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
   if(!(size.z>size.x&&size.z>size.y))throw Error('Unexpected body axis: '+id);
   const swim=gltf.animations.find(a=>a.name==='Swim'),idle=gltf.animations.find(a=>a.name==='Idle');
@@ -34,7 +35,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
  const materials=new Map();
  function shade(source,crappie,trophy=false,bass=null){
   const key=source.uuid+'-'+crappie+'-'+trophy+'-'+(bass?.key??'');if(materials.has(key))return materials.get(key);
-  const m=source.clone(),skin=crappie&&source.name.includes('Skin_Bluegill'),fin=crappie&&source.name.includes('Fin_Bluegill');
+  const m=source.clone();if(phoneSafe){materials.set(key,m);return m}const skin=crappie&&source.name.includes('Skin_Bluegill'),fin=crappie&&source.name.includes('Fin_Bluegill');
   if(skin){m.color.setRGB(.55,.60,.49);m.roughness=.49;m.metalness=.13;}
   if(fin)m.color.setRGB(.25,.29,.22);
   const bassSkin=finalPhases&&source.name==='Skin_Bass',crappieSkin=finalPhases&&skin,finDetail=finalPhases&&/^Fin_/.test(source.name),detail=bassSkin||crappieSkin||finDetail||!!bass;
@@ -252,7 +253,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
    }
    const speed=Math.hypot(velocity.x,velocity.y,velocity.z);
    a.travel+=Math.hypot(target.x-old.x,target.y-old.y,target.z-old.z);a.position=target;
-   a.actor.position.set(target.x,target.y,target.z);
+   a.actor.position.set(target.x,target.y,target.z);if(phoneSafe&&camera)a.actor.visible=Math.hypot(target.x-camera.position.x,target.z-camera.position.z)<(camera.position.y>8?Math.min(100,24+(camera.position.y-8)*1.25):25);
    if(a.motion){
     const p=getFeedingPose(r.key);
     const feedingPrey=p.targetId?prey.find(q=>q.id===p.targetId):null;
