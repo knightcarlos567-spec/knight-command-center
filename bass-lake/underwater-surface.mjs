@@ -7,7 +7,8 @@ export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail})
  void main(){
  vec3 ray=normalize(w-cameraPosition);vec2 p=w.xz;
  float a=dot(p,vec2(.93,1.12))+waterTime*.75,b=dot(p,vec2(-1.86,.62))-waterTime*.51,c=dot(p,vec2(.35,2.8))+waterTime*1.03;
- vec3 N=normalize(vec3(-.065*cos(a)+.034*cos(b)-.014*cos(c),1.,-.077*cos(a)-.021*cos(b)-.047*cos(c)));
+ float e=dot(p,vec2(4.3,-3.1))-waterTime*1.27;float f=dot(p,vec2(-7.2,2.6))+waterTime*1.62;
+ vec3 N=normalize(vec3(-.041*cos(a)+.027*cos(b)-.011*cos(c)+detail*(.016*cos(e)-.008*cos(f)),1.,-.048*cos(a)-.017*cos(b)-.033*cos(c)+detail*(-.012*cos(e)+.005*cos(f))));
  float cosI=clamp(dot(ray,N),0.,1.),sinT2=1.333*1.333*(1.-cosI*cosI);
  float windowMask=1.-smoothstep(.93,1.02,sinT2);
  vec3 skyRay=refract(ray,-N,1.333);
@@ -20,14 +21,16 @@ export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail})
  sky+=vec3(.26,.22,.14)*sun;
  vec3 R=reflect(ray,N);
  float reflectedPattern=.5+.5*sin(dot(R.xz,vec2(13.,8.))+sin(p.x*.35+p.y*.25)+waterTime*.17);
- vec3 mirrored=mix(vec3(.055,.135,.105),vec3(.14,.28,.20),reflectedPattern*.62+.28*max(0.,-R.y));
+ float wavelets=.5+.5*sin(dot(p,vec2(4.1,6.3))+sin(dot(p,vec2(-2.8,3.4))+waterTime*.83));
+ vec3 mirrored=mix(vec3(.035,.095,.075),vec3(.14,.29,.23),reflectedPattern*.56+.22*max(0.,-R.y)+.17*wavelets*detail);
  float fres=.02+.98*pow(1.-cosI,5.);
  vec3 col=mix(mirrored,sky,windowMask*(1.-fres));
  float ripples=pow(max(0.,1.-abs(sin(a)+sin(b))*.70),5.);
- col*=.94+.12*ripples*detail;
+ float fine=pow(max(0.,1.-abs(sin(e)+sin(f))*.73),5.);float fade=1.-smoothstep(4.,16.,length(w-cameraPosition));
+ col*=.91+.13*ripples*detail+.10*fine*fade*detail;
  float d=length(w-cameraPosition);
  vec3 transmission=exp(-d*vec3(.060,.028,.038));
- col=mix(vec3(.09,.23,.19),col,transmission);
+ col=mix(waterColor,col,transmission);col=mix(col,waterColor,smoothstep(18.,46.,d));
  gl_FragColor=vec4(clamp(col,0.,.82),1.);
  #include <colorspace_fragment>
  }`});

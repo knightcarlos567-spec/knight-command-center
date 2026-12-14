@@ -23,6 +23,27 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     observerLocal=position;`);
   shader.fragmentShader='varying vec3 observerWorld; varying vec3 observerLocal; uniform float waterTime,waterSurface,observerDetail,observerLamp; uniform vec3 waterColor,waterSun;\n'+shader.fragmentShader;
   if(habitat==='sediment'&&contact&&regionalContact)shader.fragmentShader='uniform sampler2D observerContact,observerRegional; uniform vec4 observerRegionalBounds;\n'+shader.fragmentShader;
+  if(habitat==='sediment'){
+   shader.fragmentShader=`float bankHash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+   float bankNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bankHash(i),bankHash(i+vec2(1.,0.)),f.x),mix(bankHash(i+vec2(0.,1.)),bankHash(i+vec2(1.)),f.x),f.y);}
+   `+shader.fragmentShader;
+   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float bankHeight=observerWorld.y-waterSurface;
+    if(bankHeight>0.){
+      vec2 q=observerWorld.xz;
+      float n=.62*bankNoise(q*.075)+.25*bankNoise(q*.23)+.13*bankNoise(q*.81);
+      float coarse=bankNoise(q*.49+vec2(71.,-13.));
+      float fine=bankNoise(q*3.1);
+      float land=smoothstep(.3,3.0,bankHeight);
+      vec3 wet=mix(vec3(.095,.080,.048),vec3(.19,.16,.10),coarse);
+      vec3 soil=mix(vec3(.18,.14,.075),vec3(.30,.25,.15),coarse);
+      vec3 scrub=mix(vec3(.080,.106,.040),vec3(.19,.19,.081),n);
+      vec3 landColor=mix(soil,scrub,smoothstep(.31,.63,n));
+      landColor*=.83+.34*fine;
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(wet,landColor,land),observerDetail*.95);
+    }
+   `);
+  }
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     float obsDepth=max(0.0,waterSurface-observerWorld.y);
     vec3 obsRay=observerWorld-cameraPosition;
@@ -31,21 +52,23 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     vec2 obsUV=observerWorld.xz+waterSun.xz*obsDepth/max(.35,waterSun.y);
     float obsA=sin(dot(obsUV,vec2(2.2,1.3))+sin(obsUV.y*.72+waterTime*.7));
     float obsB=sin(dot(obsUV,vec2(-1.9,2.7))-waterTime*.46);
-    float obsCaustic=pow(max(0.,1.-abs(obsA+obsB)*.76),4.);
+    float obsC=sin(dot(obsUV,vec2(4.2,-3.6))+sin(obsUV.x*.7-waterTime*.38));float obsCaustic=pow(max(0.,1.-abs(obsA+obsB+.36*obsC)*.76),5.);
     float obsGrain=${habitat==='wood'?'sin(observerLocal.x*42.+sin(observerLocal.y*5.)*2.)*.8':habitat==='rock'?'sin(dot(observerWorld,vec3(13.1,5.9,8.5)))*sin(dot(observerWorld,vec3(-6.2,13.7,4.1)))':'sin(dot(observerWorld,vec3(11.1,7.9,8.5)))*sin(dot(observerWorld,vec3(-6.2,13.7,4.1)))'};
     float obsFade=1.0-smoothstep(12.,36.,obsRange);
     float obsAmount=observerDetail*obsFade;
     ${habitat==='sediment'&&contact&&regionalContact?`vec2 localUV=(observerWorld.xz+vec2(20.,40.))/vec2(40.,56.);float localMask=step(0.,localUV.x)*step(localUV.x,1.)*step(0.,localUV.y)*step(localUV.y,1.);vec2 regUV=(observerWorld.xz-observerRegionalBounds.xy)/observerRegionalBounds.zw;float regionMask=step(0.,regUV.x)*step(regUV.x,1.)*step(0.,regUV.y)*step(regUV.y,1.);float contactShade=max(texture2D(observerContact,clamp(localUV,0.,1.)).r*localMask,texture2D(observerRegional,clamp(regUV,0.,1.)).r*regionMask);outgoingLight*=1.-contactShade*.62*observerDetail;`:''}
-    outgoingLight*=1.+obsAmount*(.17*obsGrain+.60*obsCaustic*exp(-obsDepth*.11));
+    outgoingLight*=1.+obsAmount*(.07*obsGrain+.83*obsCaustic*exp(-obsDepth*.13))*step(observerWorld.y,waterSurface);
     vec3 obsTransmission=exp(-obsDepth*vec3(.044,.019,.029)*observerDetail);
     outgoingLight=mix(outgoingLight,outgoingLight*obsTransmission,observerDetail*.75);
-    float aerialScatter=(1.-exp(-obsDepth*.072))*(1.-obsUnder)*observerDetail;
-    outgoingLight=mix(outgoingLight,vec3(.075,.25,.22),aerialScatter*.80);
+    float aerialScatter=(1.-exp(-obsDepth*.105))*(1.-obsUnder)*observerDetail;
+    outgoingLight=mix(outgoingLight,vec3(.035,.19,.19),aerialScatter*.88);
+    float underwaterScatter=(1.-exp(-max(0.,obsRange-2.)*.047))*obsUnder*observerDetail;
+    outgoingLight=mix(outgoingLight,vec3(.055,.17,.145),underwaterScatter*.63);
     vec3 obsDir=obsRay/max(.001,obsRange);
     vec3 obsForward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
     outgoingLight+=observerLamp*obsUnder*smoothstep(.84,.97,dot(obsDir,obsForward))*exp(-obsRange*.16)*vec3(.28,.31,.24);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'observer-optics-v4-'+habitat+'-'+!!(contact&&regionalContact);
+ material.customProgramCacheKey=()=> 'observer-optics-v7-'+habitat+'-'+!!(contact&&regionalContact);
  material.needsUpdate=true;
 }

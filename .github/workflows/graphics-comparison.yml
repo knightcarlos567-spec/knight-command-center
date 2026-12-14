@@ -1,0 +1,74 @@
+name: Graphics reconstruction final landscape comparison
+on:
+  push:
+    branches: ['bass/graphics-reconstruction']
+    paths: ['.github/workflows/graphics-comparison.yml', 'bass-lake/aerial-water-depth.mjs']
+permissions:
+  contents: read
+jobs:
+  comparison:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/compare --no-save --package-lock=false playwright@1.51.1
+          /tmp/compare/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          mkdir -p /tmp/compare-site /tmp/compare-images
+          git worktree add --detach /tmp/compare-site/baseline 419d6a3dd047b31f37b7ea4dae6898980b600e8f
+          git worktree add --detach /tmp/compare-site/earlier 2d3aa7e307a895695c8656b828255a9936f6020d
+          ln -s "$PWD" /tmp/compare-site/candidate
+          python -m http.server 8080 --directory /tmp/compare-site &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/compare/node_modules/playwright/index.mjs';
+          const browser=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            for(const version of ['baseline','candidate','earlier']){
+              const page=await browser.newPage({...devices['iPhone 13']});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log(version+' '+m.text().slice(0,500))});
+              await page.addInitScript(()=>{Date.now=()=>Date.UTC(2026,11,13,20,0,0)});
+              await page.route('https://api.open-meteo.com/**',r=>r.fulfill({json:{daily:{temperature_2m_mean:[11,12,10,11,12,11,10,12]},current:{temperature_2m:17,wind_speed_10m:10}}}));
+              const root='http://localhost:8080/'+version+'/bass-lake/';
+              const capture=async name=>{if(version!=='earlier'){const p=await page.evaluate(()=>checkVisibleLake());if(p.distinct<3||p.bright<10||await page.evaluate(()=>getLakeRuntime().shaderFailure))throw Error(version+' '+name+' blank or shader failure')};const img=await page.screenshot({path:'/tmp/compare-images/'+version+'-'+name+'.jpg',type:'jpeg',quality:70,scale:'css'});console.log('Compare_'+version+'_'+name+':'+img.toString('base64'));};
+              try{
+                await page.goto(root+'mobile.html');
+                await page.locator(version==='earlier'?'#enterWeatherReservoir':'#enterLivingReservoir').click();
+                await page.waitForFunction(()=>typeof getTrophyPopulation==='function'&&typeof getCleanView==='function',{},{timeout:90000});
+                if(version!=='earlier'){
+                  await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+                  await page.waitForFunction(()=>Object.values(getLakeRuntime().localMaterials??{}).length===3&&Object.values(getLakeRuntime().localMaterials).every(x=>x!=='pending'),{},{timeout:30000});
+                }
+                await capture('underwater');
+                if(version!=='earlier'){await page.mouse.move(190,260);await page.mouse.down();await page.mouse.move(190,55,{steps:8});await page.mouse.up();await capture('surface');await page.locator('#reset').tap()}
+                if(version!=='earlier'){await page.locator('#cleanToggle').tap();await page.locator('#observerQuality').selectOption('rich');await page.locator('#closeLakeControls').tap()}
+                for(const [button,key,name] of [['findBertha','trophy-0','bertha'],['findHenry','large-0','henry']]){
+                  if(!await page.locator('#fishToggle').isVisible())await page.locator('#cleanToggle').tap();
+                  if(!await page.locator('#'+button).isVisible())await page.locator('#fishToggle').tap();
+                  if(!await page.locator('#'+button).isVisible()){console.log(version+' '+name+' unavailable');continue}
+                  await page.locator('#'+button).tap();
+                  if(version!=='earlier')await page.waitForFunction(k=>getLakeRuntime().featuredDetail.visible.includes(k),key,{timeout:30000});
+                  if(await page.locator('#cleanMenu').isVisible())await page.locator('#cleanToggle').tap();
+                  await capture(name);
+                }
+                if(version!=='earlier'){
+                  await page.goto(root+'mobile.html');await page.locator('#enterAerialReservoir').click();await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+                  await page.waitForFunction(()=>Object.values(getLakeRuntime().localMaterials??{}).length===3&&Object.values(getLakeRuntime().localMaterials).every(x=>x!=='pending'),{},{timeout:30000});await capture('aerial');
+                }
+                console.log(version+' comparison complete '+JSON.stringify(errors));
+                if(version==='candidate'&&errors.length)throw Error(errors.join('\n'));
+              }catch(e){console.log(version+' comparison failure '+String(e));if(version!=='earlier')throw e}
+              finally{await page.close()}
+            }
+          }finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graphics-comparison
+          path: /tmp/compare-images
