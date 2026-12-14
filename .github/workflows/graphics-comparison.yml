@@ -2,7 +2,7 @@ name: Graphics reconstruction third visual comparison
 on:
   push:
     branches: ['bass/graphics-reconstruction']
-    paths: ['.github/workflows/graphics-comparison.yml']
+    paths: ['.github/workflows/graphics-comparison.yml', 'bass-lake/aerial-water-depth.mjs']
 permissions:
   contents: read
 jobs:
