@@ -96,6 +96,7 @@ jobs:
             assert(await page.evaluate(()=>lakeFirstFramePixels.distinct>=3&&lakeFirstFramePixels.bright>=10&&getLakeRuntime().phoneSafe),'Visible phone-safe pixels in actual render buffer');
             console.log('Phone-safe frame',JSON.stringify(await page.evaluate(()=>({pixels:lakeFirstFramePixels,runtime:getLakeRuntime()}))));
             assert(await page.evaluate(()=>getAerialScene().active&&getAerialScene().transparentSurface),'Direct aerial entry with transparent water');
+            assert(await page.evaluate(()=>getLakeRuntime().dryBankPlants>100&&getAerialScene().altitude===32),'Scenic shore entry and regional dry-bank vegetation');
             const initial=await page.evaluate(()=>getAerialScene());
             await page.locator('#cleanSwim').tap();
             const pad=await page.locator('#swim').boundingBox();
