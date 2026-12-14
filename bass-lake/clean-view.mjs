@@ -1,0 +1,43 @@
+// Compact HUD; preserves original controls and their listeners. No simulation or save changes.
+export function installCleanView({clearInput,mobileMode}){
+ const doc=document,body=doc.body,by=id=>doc.getElementById(id),make=(tag,id,text)=>{const e=doc.createElement(tag);if(id)e.id=id;if(text)e.textContent=text;if(tag==='button')e.type='button';return e};
+ const style=make('style','cleanViewStyles');style.textContent=`
+ body.clean-view [hidden]{display:none!important}
+ body.clean-view #cleanDock{position:absolute;z-index:12;right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:5px;align-items:flex-start;color:#f0ead8;font:13px system-ui}
+ body.clean-view #cleanDock button,body.clean-view #cleanMenu button{position:static;min-height:44px;padding:7px 10px;border-radius:7px;background:#17352ded;color:#f4ebd7;border:1px solid #8ca48b;touch-action:manipulation}
+ body.clean-view #cleanMenu{position:absolute;z-index:13;right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 57px);width:min(320px,calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;padding:9px;box-sizing:border-box;border:1px solid #8ca48b;border-radius:10px;background:#102922f5;color:#f0ead8;font:13px system-ui}
+ body.clean-view #cleanMenu>*{margin:5px 0}
+ body.clean-view #cleanMenu #phoneBar,body.clean-view #cleanMenu #phoneOptions,body.clean-view #cleanMenu #predatorControls,body.clean-view #cleanMenu #fishMenu{position:static!important;width:100%!important;max-width:100%!important;max-height:none!important;box-sizing:border-box;overflow:visible;z-index:auto!important}
+ body.clean-view #cleanMenu #phoneBar{display:flex;flex-wrap:wrap}
+ body.clean-view #cleanMenu #phoneBar strong{display:none}
+ body.clean-view #cleanMenu #fishMenu{margin-top:5px}
+ body.clean-view #cleanMenu #status,body.clean-view #cleanMenu #hint,body.clean-view #cleanMenu [data-phone-detail]{position:static!important;max-width:100%!important;display:block;transform:none!important;margin:5px 0;color:#d7e7da}
+ body.clean-view #cleanMenu #reset{position:static!important}
+ body.clean-view #expandedLakeMap{top:calc(env(safe-area-inset-top) + 8px)!important}
+ body.clean-view:not(.clean-swim) #swim,body.clean-view:not(.clean-swim) #depth{display:none!important}
+ body.clean-view.clean-immersive #expandedLakeMap,body.clean-view.clean-immersive #swim,body.clean-view.clean-immersive #depth,body.clean-view.clean-immersive #cleanSwim,body.clean-view.clean-immersive #cleanMenu{display:none!important}
+ body.clean-view #cleanMenu button:focus-visible,body.clean-view #cleanDock button:focus-visible{outline:3px solid #e0eeac;outline-offset:2px}
+ @media(max-height:430px) and (orientation:landscape){body.clean-view #cleanMenu{width:min(320px,44vw)}}
+ `;doc.head.append(style);
+ const dock=make('div','cleanDock'),menu=make('section','cleanMenu'),toggle=make('button','cleanToggle','Controls ▾'),swim=make('button','cleanSwim','Swim'),immersive=make('button','cleanImmersive','Hide all controls'),jarvis=make('button','cleanJarvis','JARVIS'),home=make('a','cleanHome','Return to Bass Laboratory');
+ home.href='./mobile.html';home.style.cssText='display:block;color:#e7ddb7;padding:8px 0;min-height:44px';
+ menu.setAttribute('aria-label','Lake controls');menu.hidden=true;toggle.setAttribute('aria-controls',menu.id);toggle.setAttribute('aria-expanded','false');swim.setAttribute('aria-pressed','false');
+ dock.append(swim,toggle);body.append(dock,menu);
+ const intro=make('p',null,mobileMode?'Tap Swim for movement · drag water to look.':'Use WASD or arrow keys to swim · Q/E for depth · drag water to look.');menu.append(intro,immersive);
+ for(const id of ['phoneBar','phoneOptions','predatorControls','reset']){const e=by(id);if(e)menu.append(e)}
+ const standaloneLamp=by('lakeFlashlight');if(standaloneLamp&&!menu.contains(standaloneLamp)){standaloneLamp.style.position='static';menu.append(standaloneLamp)}
+ for(const e of doc.querySelectorAll('[data-phone-detail]'))if(!menu.contains(e))menu.append(e);
+ const stats=make('details'),summary=make('summary',null,'Simulation details');stats.append(summary);for(const id of ['status','hint']){const e=by(id);if(e)stats.append(e)}menu.append(stats,jarvis,home);
+ body.classList.add('clean-view');
+ let movement=false,hidden=false;
+ function setMovement(v){clearInput();movement=v;body.classList.toggle('clean-swim',v);swim.setAttribute('aria-pressed',String(v));swim.textContent=v?'Hide swim':'Swim'}
+ function setMenu(v){menu.hidden=!v;toggle.setAttribute('aria-expanded',String(v));toggle.textContent=hidden?'Show controls':v?'Controls ▴':'Controls ▾';if(!v)clearInput()}
+ function setImmersive(v){hidden=v;clearInput();body.classList.toggle('clean-immersive',v);setMenu(false);if(v)toggle.focus({preventScroll:true})}
+ toggle.onclick=()=>hidden?setImmersive(false):setMenu(menu.hidden);swim.onclick=()=>setMovement(!movement);immersive.onclick=()=>setImmersive(true);
+ function tuckJarvis(){const host=doc.querySelector('knight-jarvis'),root=host?.shadowRoot;if(!root)return false;if(!root.getElementById('cleanJarvisStyle')){const s=make('style','cleanJarvisStyle');s.textContent='#open{display:none!important}';root.append(s);root.querySelector('dialog')?.addEventListener('close',()=>toggle.focus({preventScroll:true}))}return true}
+ if(!tuckJarvis()){const observer=new MutationObserver(()=>{if(tuckJarvis())observer.disconnect()});observer.observe(body,{childList:true});window.addEventListener('pagehide',()=>observer.disconnect(),{once:true})}
+ jarvis.onclick=async()=>{setMenu(false);if(!tuckJarvis()){try{await import('../jarvis-panel.mjs')}catch{}}tuckJarvis();doc.querySelector('knight-jarvis')?.shadowRoot?.getElementById('open')?.click()};
+ doc.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!dock.contains(e.target))setMenu(false)},true);
+ doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){setMenu(false);toggle.focus({preventScroll:true})}else if(e.key==='Escape'&&hidden)setImmersive(false)});
+ return {metrics:()=>({menuOpen:!menu.hidden,immersive:hidden,movement,controls:menu.querySelectorAll('button').length})};
+}
