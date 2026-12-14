@@ -1,9 +1,9 @@
 // Analytic water interface, with a distorted Snell window and total internal
 // reflection. Reflected underwater colors are an approximation, not a second scene render.
 export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail}){
- return new T.ShaderMaterial({side:T.DoubleSide,toneMapped:false,uniforms:{waterTime,waterColor,waterSun,detail},vertexShader:`varying vec3 w;
+ return new T.ShaderMaterial({side:T.DoubleSide,toneMapped:false,uniforms:{waterTime,waterColor,waterSun,detail,daylight:waterTime.daylight??{value:1}},vertexShader:`varying vec3 w;
  void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
- uniform float waterTime,detail;uniform vec3 waterColor,waterSun;varying vec3 w;
+ uniform float waterTime,detail,daylight;uniform vec3 waterColor,waterSun;varying vec3 w;
  void main(){
  vec3 ray=normalize(w-cameraPosition);vec2 p=w.xz;
  float a=dot(p,vec2(.93,1.12))+waterTime*.75,b=dot(p,vec2(-1.86,.62))-waterTime*.51,c=dot(p,vec2(.35,2.8))+waterTime*1.03;
@@ -31,7 +31,7 @@ export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail})
  float d=length(w-cameraPosition);
  vec3 transmission=exp(-d*vec3(.060,.028,.038));
  col=mix(waterColor,col,transmission);col=mix(col,waterColor,smoothstep(18.,46.,d));
- gl_FragColor=vec4(clamp(col,0.,.82),1.);
+ col=mix(vec3(.012,.027,.038)+col*.055,col,daylight);gl_FragColor=vec4(clamp(col,0.,.82),1.);
  #include <colorspace_fragment>
  }`});
 }

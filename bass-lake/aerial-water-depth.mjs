@@ -8,8 +8,8 @@ export function makeAerialWater(T,{ground,gridSize,waterTime,waterSun,detail}){
  }
  const bathy=new T.DataTexture(data,N,N,T.RGBAFormat);bathy.minFilter=T.LinearFilter;bathy.magFilter=T.LinearFilter;bathy.needsUpdate=true;
  const geometry=new T.PlaneGeometry(gridSize,gridSize);geometry.rotateX(-Math.PI/2);
- const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{waterTime,waterSun,detail,bathy:{value:bathy},span:{value:gridSize}},vertexShader:`varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
- uniform float waterTime,detail,span;uniform vec3 waterSun;uniform sampler2D bathy;varying vec3 p;
+ const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{waterTime,waterSun,detail,daylight:waterTime.daylight??{value:1},bathy:{value:bathy},span:{value:gridSize}},vertexShader:`varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
+ uniform float waterTime,detail,span,daylight;uniform vec3 waterSun;uniform sampler2D bathy;varying vec3 p;
  void main(){
  vec3 V=normalize(cameraPosition-p);vec2 q=p.xz;
  float d=texture2D(bathy,q/span+.5).r*25.;
@@ -25,7 +25,7 @@ export function makeAerialWater(T,{ground,gridSize,waterTime,waterSun,detail}){
  vec3 col=mix(vec3(.19,.32,.22),vec3(.055,.19,.23),deep);
  col=mix(col,sky,min(.85,.13+fres*.75))+vec3(.45,.42,.31)*glint;
  float wave=.5+.5*sin(a+sin(b)*.7)*cos(b+c*.25);col*=.89+.18*wave;
- float opacity=clamp(.07+deep*.38+fres*.38+glint*.1,0.,.84);
+ col=mix(vec3(.012,.032,.047)+fres*.035,col,daylight);float opacity=clamp(.06+deep*.29+fres*.32+glint*.08*daylight,0.,.74);
  gl_FragColor=vec4(col,opacity);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
