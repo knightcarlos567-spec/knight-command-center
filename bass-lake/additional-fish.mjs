@@ -18,7 +18,7 @@ export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodFi
     if(y>-.25&&t>.10&&t<.88&&((i*19+j*37+i*j*11)%41)<4)k=k.map(v=>v*.38);
    }else if(t>.14&&t<.88){const pattern=.88+.12*Math.cos(i*2.6+j*3.1);k=k.map(v=>v*pattern);}
    cols.push(...k);
-   if(i<R&&j<S){const n=i*(S+1)+j;idx.push(n,n+S+1,n+1,n+1,n+S+1,n+S+2)}
+   if(i<R&&j<S){const n=i*(S+1)+j;idx.push(n,n+1,n+S+1,n+1,n+S+2,n+S+1)}
   }}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(cols,3));g.setIndex(idx);g.computeVertexNormals();body.add(new T.Mesh(g,mat));
   const tail=new T.Group();tail.position.z=-length*.43;body.add(tail);
