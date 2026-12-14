@@ -13,6 +13,7 @@ export function makeAerialWater(T,{ground,gridSize,waterTime,waterSun,detail}){
  void main(){
  vec3 V=normalize(cameraPosition-p);vec2 q=p.xz;
  float d=texture2D(bathy,q/span+.5).r*25.;
+ if(d<.025)discard;
  float a=dot(q,vec2(.82,1.16))+waterTime*.76,b=dot(q,vec2(-1.6,.61))-waterTime*.52,c=dot(q,vec2(4.1,-3.6))-waterTime*1.12,e=dot(q,vec2(7.3,5.4))+waterTime*1.65;
  vec3 N=normalize(vec3(.037*cos(a)-.025*cos(b)+detail*(.016*cos(c)+.006*cos(e)),1.,.048*cos(a)+.017*cos(b)+detail*(-.013*cos(c)+.008*cos(e))));
  float fres=.025+.975*pow(1.-max(0.,dot(V,N)),5.);
