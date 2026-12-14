@@ -1,7 +1,7 @@
-name: Big Bertha matched hero inspection
+name: Big Bertha matched material stage II inspection
 on:
   push:
-    branches: ['bass/bertha-hero-anatomy']
+    branches: ['bass/bertha-material-stage-2']
     paths: ['bass-lake/bertha-hero-asset.mjs','bass-lake/trophy-preview.mjs','.github/workflows/bertha-inspection.yml']
 permissions:
   contents: read
@@ -26,19 +26,19 @@ jobs:
           const browser=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
           const root='http://localhost:8080/knight-command-center/bass-lake/';
           try{
-            for(const variant of ['standard','hero']){
+            for(const variant of ['procedural','atlas']){
               const page=await browser.newPage({...devices['iPhone 13']});
               await page.clock.setFixedTime(new Date('2026-12-13T20:00:00Z'));
               const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,1000))});
               await page.route('https://api.open-meteo.com/**',r=>r.fulfill({json:{daily:{time:['2026-12-12','2026-12-13','2026-12-14'],temperature_2m_mean:[11,12,10],sunrise:['2026-12-12T06:44','2026-12-13T06:45','2026-12-14T06:46'],sunset:['2026-12-12T16:43','2026-12-13T16:43','2026-12-14T16:44']},current:{temperature_2m:15,wind_speed_10m:5,cloud_cover:10}}}));
               await page.goto(root+'mobile.html');
-              const href=await page.locator('#enterLivingReservoir').getAttribute('href');await page.goto(new URL(href,root).href+(variant==='standard'?'&berthaLegacy=1':''));
+              const href=await page.locator('#enterLivingReservoir').getAttribute('href');await page.goto(new URL(href,root).href+(variant==='procedural'?'&berthaStage1=1':''));
               await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
               await page.locator('#cleanToggle').tap();await page.locator('#observerQuality').selectOption('rich');await page.locator('#closeLakeControls').tap();
               await page.locator('#cleanToggle').tap();await page.locator('#fishToggle').tap();await page.locator('#findBertha').tap();
               await page.waitForFunction(()=>getLakeRuntime().featuredDetail.visible.includes('trophy-0'),{},{timeout:30000});
               const capture=async name=>{const p=await page.evaluate(()=>checkVisibleLake());if(p.distinct<3||p.bright<10||await page.evaluate(()=>getLakeRuntime().shaderFailure||getLakeRuntime().contextLost))throw Error('Invalid '+variant+' '+name);console.log('Bertha_'+variant+'_'+name+':'+(await page.screenshot({path:'/tmp/bertha-images/'+variant+'-'+name+'.jpg',type:'jpeg',quality:86,scale:'css'})).toString('base64'));};
-              const metrics=await page.evaluate(()=>({asset:getLakeRuntime().featuredDetail,fish:getTrophyPopulation().animals.find(a=>a.key==='trophy-0'),tracking:getFishFollow()}));console.log('Inspection '+variant,JSON.stringify(metrics));if(metrics.asset.berthaAsset!==variant)throw Error('Wrong model loaded');
+              const metrics=await page.evaluate(()=>({asset:getLakeRuntime().featuredDetail,fish:getTrophyPopulation().animals.find(a=>a.key==='trophy-0'),tracking:getFishFollow()}));console.log('Inspection '+variant,JSON.stringify(metrics));if(metrics.asset.berthaMaterial!==variant)throw Error('Wrong model loaded');
               await capture('side');
               await page.locator('#cleanToggle').tap();if(!await page.locator('#followCloser').isVisible())await page.locator('#fishToggle').tap();await page.locator('#followCloser').tap();await page.locator('#followCloser').tap();await page.locator('#closeLakeControls').tap();await page.waitForFunction(()=>getFishFollow().distanceIndex===0,{},{timeout:10000});
               await page.waitForTimeout(1600);await capture('close');
@@ -49,5 +49,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bertha-hero-comparison
+          name: bertha-material-comparison
           path: /tmp/bertha-images
