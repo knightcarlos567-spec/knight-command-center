@@ -55,16 +55,22 @@ export function plantSites(ground,seed=8811){
  let state=seed>>>0;const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
  const pads=[],reeds=[],rocks=[],timber=[],grass=[],benthos=[];
  const push=(a,p)=>a.push({...p,y:ground(p.x,p.z),region:regionAt(p.x,p.z)});
- for(let i=0;i<72;i++){
-  const angle=i*Math.PI*2/72+.025*(rand()-.5);
+ // Irregular stretches of bare shore alternate with vegetation colonies.
+ for(let i=0;i<96;i++){
+  const angle=i*Math.PI*2/96+.012*(rand()-.5);
   const pad=contourPoint(angle,1.4),reed=contourPoint(angle,.55),weed=contourPoint(angle,3.7);
-  for(let j=0;j<45;j++){const a=rand()*6.283,r=Math.sqrt(rand())*5,x=pad.x+Math.cos(a)*r,z=pad.z+Math.sin(a)*r,d=lakeDepth(x,z,ground);if(d>.35&&d<2.6&&pads.every(p=>Math.hypot(p.x-x,p.z-z)>.45))push(pads,{x,z,radius:.17+rand()*.18,angle:rand()*6.28});}
-  for(let j=0;j<28;j++){const x=reed.x+(rand()-.5)*9,z=reed.z+(rand()-.5)*9,d=lakeDepth(x,z,ground);if(d>.04&&d<1.1)push(reeds,{x,z,height:.8+rand()*1.3,angle:rand()*6.28});}
-  for(let j=0;j<70;j++){const x=weed.x+(rand()-.5)*16,z=weed.z+(rand()-.5)*16,d=lakeDepth(x,z,ground);if(d>.6&&d<9&&rand()<Math.exp(-.19*Math.max(0,d-3)))push(grass,{x,z,height:.3+rand()*1.1,angle:rand()*6.28});}
+  const pMask=.55*Math.sin(angle*5+.8)+.30*Math.cos(angle*9-.6)+.15*Math.sin(angle*17);
+  const rMask=.58*Math.cos(angle*4-.7)+.29*Math.sin(angle*11)+.13*Math.cos(angle*19);
+  const wMask=.55*Math.sin(angle*3-1)+.32*Math.cos(angle*7)+.13*Math.sin(angle*15);
+  for(let j=0;j<(pMask>-.02?110:0);j++){const a=rand()*6.283,r=Math.sqrt(rand())*8,x=pad.x+Math.cos(a)*r,z=pad.z+Math.sin(a)*r,d=lakeDepth(x,z,ground);if(d>.35&&d<2.6&&pads.every(p=>Math.hypot(p.x-x,p.z-z)>.40))push(pads,{x,z,radius:.17+rand()*.18,angle:rand()*6.28});}
+  for(let j=0;j<(rMask>.08?95:0);j++){const x=reed.x+(rand()-.5)*13,z=reed.z+(rand()-.5)*13,d=lakeDepth(x,z,ground);if(d>.04&&d<1.1)push(reeds,{x,z,height:.8+rand()*1.3,angle:rand()*6.28});}
+  for(let j=0;j<(wMask>-.25?145:8);j++){const x=weed.x+(rand()-.5)*20,z=weed.z+(rand()-.5)*20,d=lakeDepth(x,z,ground);if(d>.6&&d<9&&rand()<Math.exp(-.19*Math.max(0,d-3)))push(grass,{x,z,height:.3+rand()*1.1,angle:rand()*6.28});}
+  // Rocky stretches include partly exposed boulders, and shallow rubble.
+  if(pMask<-.20&&rMask<.15){const bank=contourPoint(angle,.45);for(let j=0;j<12;j++){const x=bank.x+(rand()-.5)*8,z=bank.z+(rand()-.5)*8,d=8-ground(x,z);if(d>-.6&&d<2.3)push(rocks,{x,z,radius:j%4===0?1.1+rand()*.65:.13+rand()*.5,angle:rand()*6.28});}}
  }
- for(let i=0;i<40;i++){const a=i*2.39996,r=.27+.50*rand(),cx=183*r*Math.cos(a),cz=-122.5+274.5*r*Math.sin(a);
-  for(let j=0;j<25;j++){const x=cx+(rand()-.5)*20,z=cz+(rand()-.5)*20,d=lakeDepth(x,z,ground);if(d>3)push(rocks,{x,z,radius:.35+rand()*2,angle:rand()*6.28});}
-  for(let j=0;j<9;j++){const x=cx+(rand()-.5)*18,z=cz+(rand()-.5)*18,d=lakeDepth(x,z,ground);if(d>3.5)push(timber,{x,z,height:Math.min(d-.5,2+rand()*8),radius:.12+rand()*.34,angle:rand()*6.28,fallen:j%3===0});}
+ for(let i=0;i<48;i++){const a=i*2.39996,r=.27+.50*rand(),cx=183*r*Math.cos(a),cz=-122.5+274.5*r*Math.sin(a);
+  for(let j=0;j<31;j++){const x=cx+(rand()-.5)*20,z=cz+(rand()-.5)*20,d=lakeDepth(x,z,ground);if(d>3)push(rocks,{x,z,radius:j%3===0?.15+rand()*.42:.35+rand()*2,angle:rand()*6.28});}
+  for(let j=0;j<12;j++){const x=cx+(rand()-.5)*18,z=cz+(rand()-.5)*18,d=lakeDepth(x,z,ground);if(d>3.5)push(timber,{x,z,height:Math.min(d-.5,2+rand()*8),radius:.12+rand()*.34,angle:rand()*6.28,fallen:j%3===0});}
  }
  for(let i=0;i<1000;i++){const x=bounds.minX+rand()*(bounds.maxX-bounds.minX),z=bounds.minZ+rand()*(bounds.maxZ-bounds.minZ),d=lakeDepth(x,z,ground);if(d>1)push(benthos,{x,z,radius:.04+rand()*.08,angle:rand()*6.28,kind:d>9?'larvae':'crayfish'});}
  return {pads,reeds,rocks,timber,grass,benthos};
