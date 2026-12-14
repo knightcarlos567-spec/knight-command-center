@@ -24,8 +24,8 @@ export function buildNaturalBass(T){
  for(const s of [-1,1]){
    const mouth=[[.49,-.006],[.475,-.014],[.455,-.024],[.40,-.037],[.34,-.046],[.285,-.032]].map(([z,y])=>{const [w,top,bot]=contour(z);return [s*(w*Math.sqrt(Math.max(.04,1-(y/(y<0?bot:top))**2))+.0015),y,z]});line(mouth,.0019,lip);
    const gillPoints=Array.from({length:12},(_,i)=>{const t=i/11,angle=.5+t*2.15,z=.284-.045*Math.sin(Math.PI*t);const q=skinPoint(z,s*angle);q[0]+=s*.0018;return q});line(gillPoints,.0014,gill);
-   const eye=new T.Group();eye.position.set(s*.080,.049,.375);eye.rotation.y=s*Math.PI/2;body.add(eye);
-   for(const [name,color,r,z] of [['Eye',0x182017,.020,0],['Iris_Red',0x9c7836,.016,.009],['Pupil',0x101411,.0105,.019]]){const m=new T.MeshStandardMaterial({color,roughness:.21});m.name=name;const o=new T.Mesh(new T.SphereGeometry(r,16,10),m);o.scale.z=.46;o.position.z=z;eye.add(o)}
+   const eye=new T.Group();eye.position.set(s*.072,.047,.375);eye.rotation.y=s*Math.PI/2;body.add(eye);
+   for(const [name,color,r,z] of [['Eye',0x182017,.020,0],['Iris_Red',0x806233,.016,.009],['Pupil',0x101411,.0108,.019]]){const m=new T.MeshStandardMaterial({color,roughness:.21});m.name=name;const o=new T.Mesh(new T.SphereGeometry(r,16,10),m);o.scale.z=.46;o.position.z=z;eye.add(o)}const catchlight=new T.Mesh(new T.SphereGeometry(.0032,8,6),new T.MeshStandardMaterial({color:0xc3c3ac,roughness:.12}));catchlight.position.set(-.004,.004,.0238);eye.add(catchlight);
  }
  const swim=new T.NumberKeyframeTrack('BassBody.rotation[y]',[0,.25,.5,.75,1],[0,.028,0,-.028,0]),idle=new T.NumberKeyframeTrack('BassBody.rotation[y]',[0,.5,1],[0,.012,0]);
  return {scene:root,animations:[new T.AnimationClip('Swim',1,[swim]),new T.AnimationClip('Idle',1,[idle])]};
