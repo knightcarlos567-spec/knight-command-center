@@ -1,13 +1,19 @@
 // Bounded, single-pass observer optics. No shadow maps, postprocessing,
 // network textures or extra render pass. The safe geometry remains unchanged.
-export function applyObserverMaterial(material,{waterTime,waterSurface,waterColor,waterSun,detail,habitat=material.userData?.habitat??'default'}){
+export function applyObserverMaterial(material,{waterTime,waterSurface,waterColor,waterSun,detail,contact=null,regionalContact=null,habitat=material.userData?.habitat??'default'}){
  if(!material||!material.isMeshStandardMaterial||material.userData.observerOptics)return;
  material.userData.observerOptics=true;
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,observerDetail:detail,observerLamp:waterTime.lamp});
+  if(habitat==='sediment'&&contact&&regionalContact){shader.uniforms.observerContact={value:contact};shader.uniforms.observerRegional={value:regionalContact.texture};shader.uniforms.observerRegionalBounds={value:regionalContact.bounds};}
   shader.vertexShader='varying vec3 observerWorld; varying vec3 observerLocal; uniform float waterTime;\n'+shader.vertexShader;
   if(habitat==='fish')shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  float swimTail=smoothstep(.02,.52,-position.z);transformed.x+=swimTail*swimTail*.07*sin(waterTime*8.-position.z*8.);`);
+  float swimTail=smoothstep(.02,.52,-position.z);vec3 origin=modelMatrix[3].xyz;
+  #ifdef USE_INSTANCING
+  origin=(modelMatrix*instanceMatrix[3]).xyz;
+  #endif
+  transformed.x+=swimTail*swimTail*.075*sin(waterTime*8.-position.z*8.+dot(origin.xz,vec2(2.1,1.7)));`);
+  if(habitat==='ribbon')shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\n float tip=clamp(position.y,0.,1.);transformed.x+=tip*tip*.55*sin(waterTime*.75+position.y*2.);`);
   shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec4 observerP=vec4(transformed,1.0);
     #ifdef USE_INSTANCING
@@ -16,6 +22,7 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     observerWorld=(modelMatrix*observerP).xyz;
     observerLocal=position;`);
   shader.fragmentShader='varying vec3 observerWorld; varying vec3 observerLocal; uniform float waterTime,waterSurface,observerDetail,observerLamp; uniform vec3 waterColor,waterSun;\n'+shader.fragmentShader;
+  if(habitat==='sediment'&&contact&&regionalContact)shader.fragmentShader='uniform sampler2D observerContact,observerRegional; uniform vec4 observerRegionalBounds;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     float obsDepth=max(0.0,waterSurface-observerWorld.y);
     vec3 obsRay=observerWorld-cameraPosition;
@@ -28,6 +35,7 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     float obsGrain=${habitat==='wood'?'sin(observerLocal.x*42.+sin(observerLocal.y*5.)*2.)*.8':habitat==='rock'?'sin(dot(observerWorld,vec3(13.1,5.9,8.5)))*sin(dot(observerWorld,vec3(-6.2,13.7,4.1)))':'sin(dot(observerWorld,vec3(11.1,7.9,8.5)))*sin(dot(observerWorld,vec3(-6.2,13.7,4.1)))'};
     float obsFade=1.0-smoothstep(12.,36.,obsRange);
     float obsAmount=observerDetail*obsFade;
+    ${habitat==='sediment'&&contact&&regionalContact?`vec2 localUV=(observerWorld.xz+vec2(20.,40.))/vec2(40.,56.);float localMask=step(0.,localUV.x)*step(localUV.x,1.)*step(0.,localUV.y)*step(localUV.y,1.);vec2 regUV=(observerWorld.xz-observerRegionalBounds.xy)/observerRegionalBounds.zw;float regionMask=step(0.,regUV.x)*step(regUV.x,1.)*step(0.,regUV.y)*step(regUV.y,1.);float contactShade=max(texture2D(observerContact,clamp(localUV,0.,1.)).r*localMask,texture2D(observerRegional,clamp(regUV,0.,1.)).r*regionMask);outgoingLight*=1.-contactShade*.62*observerDetail;`:''}
     outgoingLight*=1.+obsAmount*(.17*obsGrain+.60*obsCaustic*exp(-obsDepth*.11));
     vec3 obsTransmission=exp(-obsDepth*vec3(.044,.019,.029)*observerDetail);
     outgoingLight=mix(outgoingLight,outgoingLight*obsTransmission,observerDetail*.75);
@@ -36,6 +44,6 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     outgoingLight+=observerLamp*obsUnder*smoothstep(.84,.97,dot(obsDir,obsForward))*exp(-obsRange*.16)*vec3(.28,.31,.24);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'observer-optics-v2-'+habitat;
+ material.customProgramCacheKey=()=> 'observer-optics-v3-'+habitat+'-'+!!(contact&&regionalContact);
  material.needsUpdate=true;
 }
