@@ -41,6 +41,13 @@ export function stepShadSchool(fish,dt,context={}){
   let alarm=profile==='legacy'?0:Math.max(0,(f.alarm??0)-dt*.48);
   if(natural&&profile!=='legacy')alarm=Math.max(alarm,neighborAlarm*.88);
   if(local){const dx=f.x-local.x,dy=f.y-local.y,dz=f.z-local.z,d=Math.hypot(dx,dy,dz);alarm=Math.max(alarm,Math.max(0,1-d/traits.alarmRange));const [x,y,z]=d>1e-9?norm(dx,dy,dz):[1,0,0];const side=natural?Math.sin(phase)*.50:0;vx+=traits.accel*alarm*(x+side*z);vy+=traits.accel*alarm*(y+(natural?.15*Math.cos(phase):0));vz+=traits.accel*alarm*(z-side*x);}
+  // Multiple locally visible predators can compress a school and drive it
+  // upward when pressure comes from below. No forced surface or capture.
+  if(natural&&profile!=='legacy'&&local&&n>3){
+   let below=0,around=0;
+   for(const q of predators){if(q.length<.19)continue;const dx=q.x-f.x,dy=q.y-f.y,dz=q.z-f.z,d=Math.hypot(dx,dy,dz);if(d<2.5&&clear(f,q)){around++;if(dy<-.20)below++;}}
+   if(around>=3){const squeeze=.95*alarm;vx+=cx/n*squeeze;vy+=cy/n*squeeze;vz+=cz/n*squeeze;if(below>=2&&isWet(f.x,f.y+.18,f.z))vy+=Math.min(.7,.16*below)*alarm;}
+  }
   [vx,vy,vz]=limit(vx,vy,vz,traits.accel);
   [vx,vy,vz]=limit(f.velocity.x+vx*dt,f.velocity.y+vy*dt,f.velocity.z+vz*dt,.65+traits.escape*alarm);
   // Current is advection, not part of the animal's self-propelled velocity.

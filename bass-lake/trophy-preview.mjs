@@ -7,7 +7,7 @@ import {planPopulation,habitatPosition,clearFish} from './trophy-population.mjs'
 import {createMetabolism,stepMetabolism,canHunt} from './fish-metabolism.mjs';
 import {createBassAwareness,stepBassAwareness} from './bass-awareness.mjs';
 import {createBassMotion,stepBassMotion} from './bass-swim-motion.mjs';
-import {planWolfPack,chooseAmbush,stepAmbush,stepWolfPack} from './bass-hunting-styles.mjs';
+import {planWolfPack,chooseAmbush,stepAmbush,stepWolfPack,yieldToLargeBass} from './bass-hunting-styles.mjs';
 import {createPredator,stepPredator} from './predator-behavior.mjs';
 import {stepCatfish} from './catfish-behavior.mjs';
 import {stepCrappieGroup,boundTrophyStep} from './crappie-aggregation.mjs';
@@ -186,7 +186,8 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
    sensed.set(a.r.key,q?[q]:[]);
   }
   const packMoves=new Map();
-  if(pack){const step=stepWolfPack(animals.filter(a=>a.r.id==='wolf').map(a=>({key:a.r.key,length:a.r.length,position:a.position,velocity:a.state.velocity,mode:a.state.mode,drive:a.drive?.drive??1})),pack.route,packIndex,delta,{wet:(f,x,y,z)=>clearFish(pack.members.find(r=>r.key===f.key),{x,y,z},ground,blocked,waterSurface.value-.6),prey,time:elapsedTime,preyFor:key=>sensed.get(key)??prey,feeding:key=>getFeedingPose(key).stage!=='idle'});packIndex=step.index;for(const f of step.members)packMoves.set(f.key,f)}
+  if(pack){const step=stepWolfPack(animals.filter(a=>a.r.id==='wolf').map(a=>({key:a.r.key,length:a.r.length,position:a.position,velocity:a.state.velocity,mode:a.state.mode,drive:a.drive?.drive??1,huntAllowed:a.drive?.allowed??true})),pack.route,packIndex,delta,{wet:(f,x,y,z)=>clearFish(pack.members.find(r=>r.key===f.key),{x,y,z},ground,blocked,waterSurface.value-.6),prey,time:elapsedTime,preyFor:key=>sensed.get(key)??prey,feeding:key=>getFeedingPose(key).stage!=='idle'});packIndex=step.index;for(const f of step.members)packMoves.set(f.key,f)}
+  const dominant=animals.find(a=>a.r.id==='trophy');
   for(const a of animals){
    const old=a.position,r=a.r,wet=(x,y,z)=>clearFish(r,{x,y,z},ground,blocked,waterSurface.value-.6);
    let target,velocity,mode;
@@ -244,6 +245,10 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     const safe=Array.from({length:4},(_,i)=>habitatPosition(r,a.phase+(next-a.phase)*(i+1)/4,ground)).every(p=>wet(p.x,p.y,p.z));
     if(safe)a.phase=next;
     target=habitatPosition(r,a.phase,ground);velocity={x:(target.x-old.x)/Math.max(delta,.001),y:(target.y-old.y)/Math.max(delta,.001),z:(target.z-old.z)/Math.max(delta,.001)};mode='suspend';
+   }
+   if(dominant&&a!==dominant&&r.species==='largemouth-bass'&&a.state&&getFeedingPose(r.key).stage==='idle'&&a.bio?.mode!=='seek-oxygen'&&!a.bio?.nest){
+    const y=yieldToLargeBass(old,r.length,{...dominant.position,length:dominant.r.length},delta,wet);
+    if(y){target=y.position;velocity=y.velocity;mode=y.mode;a.state={...a.state,...y};}
    }
    const speed=Math.hypot(velocity.x,velocity.y,velocity.z);
    a.travel+=Math.hypot(target.x-old.x,target.y-old.y,target.z-old.z);a.position=target;

@@ -79,9 +79,16 @@ jobs:
             await page.locator('#cleanToggle').tap();await page.locator('#aerialToggle').tap();
             assert(await page.locator('#aerialLake').isVisible(),'Live aerial observer opens');
             await page.getByRole('button',{name:'Nearby fish'}).tap();
+            await page.getByRole('button',{name:'3D overhead'}).tap();
+            assert(await page.evaluate(()=>getAerialScene().active),'Same-scene overhead camera enabled');
+            await page.waitForTimeout(500);
+            assert(await page.evaluate(()=>!getLakeRuntime().shaderFailure&&!getLakeRuntime().contextLost),'3D overhead graphics intact');
+            await page.getByRole('button',{name:'Fish map',exact:true}).tap();
+            assert(!(await page.evaluate(()=>getAerialScene().active)),'Map camera restored');
             await page.getByRole('button',{name:'Underwater view'}).tap();
             assert(!(await page.locator('#aerialLake').isVisible()),'Underwater return works');
-            console.log('Weather scenario, additional fish and aerial observer smoke checks passed.');
+            assert(await page.evaluate(()=>getLocalFoodWeb().wormPatches>0&&getLivingEcosystem().model.cohorts.trout&&getLivingEcosystem().model.cohorts.carp),'Extended food web present');
+            console.log('Weather scenario, additional fish, extended food web, map and 3D aerial observer smoke checks passed.');
             console.log((await page.locator('body').innerText()).slice(0,3000));
             console.log('Browser errors:',errors);
             if(errors.length)throw Error(errors.join('\n'));

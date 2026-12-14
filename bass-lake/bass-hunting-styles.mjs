@@ -103,7 +103,7 @@ export function stepWolfPack(members,route,index,dt,{wet,prey=[],time=0,feeding=
   const cruise=(.48+.11*Math.sin(time*.9+i*2.39996)+.035*Math.cos(time*.41+i))*(.45+.55*Math.min(1,drive));
   const nearest=(preyFor||hunt)?(assigned?(assigned.has(f.key)?[assigned.get(f.key)]:[]):nearby).filter(q=>edible(f.length,q)&&dist(p,q)<2.6*Math.min(1.4,drive)&&swept(p,q,(x,y,z)=>wet(f,x,y,z))).sort((a,b)=>dist(a,p)-dist(b,p))[0]:null;
   if(feeding(f.key)){mode='approach';q=p}else if(nearest){mode='approach';const intercept=interceptCenter(p,nearest,f.length);q=swept(p,intercept,(x,y,z)=>wet(f,x,y,z))?intercept:nearest}
-  else if(ball&&drive>.45&&i%3!==0){const a=i*2.39996;q={x:ball.x+Math.cos(a)*1.3,y:Math.max(p.y-.6,ball.y-.65),z:ball.z+Math.sin(a)*1.3};if(!swept(p,q,(x,y,z)=>wet(f,x,y,z)))q=target;else mode='pressure';}
+  else if(ball&&drive>.45&&f.huntAllowed!==false&&i%3!==0){const a=i*2.39996;q={x:ball.x+Math.cos(a)*1.3,y:Math.max(p.y-.6,ball.y-.65),z:ball.z+Math.sin(a)*1.3};if(!swept(p,q,(x,y,z)=>wet(f,x,y,z)))q=target;else mode='pressure';}
   else if(f.mode==='approach'||f.mode==='regroup'){mode=dist(p,c)>2.6?'regroup':'patrol';if(mode==='regroup')q={x:c.x+offset.x,y:c.y+offset.y,z:c.z+offset.z}}
   let desired=limit({x:(q.x-p.x)*1.5,y:(q.y-p.y)*1.5,z:(q.z-p.z)*1.5},mode==='approach'?Math.min(1.8,1.05*drive):mode==='regroup'?.72:cruise);
   for(const g of members){if(g.key===f.key)continue;const d=dist(p,g.position);if(d<.65&&d>.0001){const k=(.65-d)/d*1.8;desired.x+=(p.x-g.position.x)*k;desired.y+=(p.y-g.position.y)*k;desired.z+=(p.z-g.position.z)*k}}
@@ -117,4 +117,14 @@ export function stepWolfPack(members,route,index,dt,{wet,prey=[],time=0,feeding=
   return {...f,position:next,velocity,mode,heading,preyId:mode==='approach'?nearest?.id??null:null};
  });
  return {index,members:result};
+}
+
+// A larger bass may displace a smaller one at close range. This is a
+// scenario rule, not a guarantee of universal territorial dominance.
+export function yieldToLargeBass(position,length,dominant,dt,wet){
+ if(!dominant||dominant.length<length*1.3||dt<=0)return null;
+ const dx=position.x-dominant.x,dy=position.y-dominant.y,dz=position.z-dominant.z,d=Math.hypot(dx,dy,dz);
+ if(d>1.6||d<1e-6)return null;
+ const velocity={x:dx/d*.44,y:dy/d*.44,z:dz/d*.44},next={x:position.x+velocity.x*dt,y:position.y+velocity.y*dt,z:position.z+velocity.z*dt};
+ return swept(position,next,wet)?{position:next,velocity,mode:'yield-cover'}:null;
 }
