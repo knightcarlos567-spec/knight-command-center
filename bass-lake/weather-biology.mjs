@@ -9,7 +9,8 @@ export function weatherProfile(day,airMeanC=null,windMph=10){
  const air=Number.isFinite(airMeanC)?airMeanC:seasonal;
  const surface=clamp(seasonal+(air-seasonal)*.28,5,30);
  const mix=clamp(1-summer+.025*windMph,0,1);
- return {surfaceTempC:surface,bottomTempC:surface-(1-mix)*9-mix*.45,mixedDepthM:2+mix*12,transitionM:5+mix*5,surfaceOxygenMgL:8.5,bottomOxygenMgL:4+mix*3,currentSpeedMps:clamp(windMph*.005,0,.15)};
+ const daylight=12+2.25*Math.cos((day-172)*Math.PI*2/365);
+ return {sunrise:12-daylight/2,sunset:12+daylight/2,surfaceTempC:surface,bottomTempC:surface-(1-mix)*9-mix*.45,mixedDepthM:2+mix*12,transitionM:5+mix*5,surfaceOxygenMgL:8.5,bottomOxygenMgL:4+mix*3,currentSpeedMps:clamp(windMph*.005,0,.15)};
 }
 export function feedingWindow(tempC,oxygen,hour){
  const thermal=clamp(Math.pow(2,(tempC-24)/10),.12,1.2),o=clamp((oxygen-2)/4,0,1);
