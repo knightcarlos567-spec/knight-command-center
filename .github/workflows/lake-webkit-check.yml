@@ -1,7 +1,7 @@
 name: Safari-engine lake visibility
 on:
   push:
-    branches: ['bass/bertha-stage-3']
+    branches: ['bass/top-left-joystick']
 permissions:
   contents: read
 jobs:
@@ -36,6 +36,8 @@ jobs:
               console.log('WebKit '+id,JSON.stringify(result));
               if(result.error||!result.pixels||result.pixels.distinct<3||result.pixels.bright<10)throw Error('WebKit 3D scene failed visibility check');
               await p.locator('#lakeStartup').waitFor({state:'hidden',timeout:5000});
+              const layout=await p.evaluate(()=>{const s=document.getElementById('swim'),m=document.getElementById('lakeMapToggle'),a=s.getBoundingClientRect(),b=m.getBoundingClientRect();return {top:a.top,left:a.left,mapBottom:innerHeight-b.bottom,touchAction:getComputedStyle(s).touchAction};});if(layout.top<24||layout.top>110||layout.left<20||layout.left>85||layout.mapBottom<16||layout.mapBottom>85||layout.touchAction!=='none')throw Error('Joystick/map layout '+JSON.stringify(layout));
+              const pad=p.locator('#swim');const touch=await pad.evaluate(el=>{const e=new Event('touchmove',{cancelable:true,bubbles:true});el.dispatchEvent(e);return e.defaultPrevented;});if(!touch)throw Error('Joystick touch scroll not cancelled');await p.locator('#lakeMapToggle').tap();const map=await p.locator('#lakeMapDetails').boundingBox(),button=await p.locator('#lakeMapToggle').boundingBox();if(!map||map.y<0||map.y+map.height>button.y)throw Error('Map did not expand upward');await p.locator('#lakeMapToggle').tap();console.log('WebKit safe joystick and upward map passed',JSON.stringify(layout));
             }
             await p.waitForFunction(()=>Object.values(getLakeRuntime().localMaterials??{}).length===3&&Object.values(getLakeRuntime().localMaterials).every(s=>s!=='pending'),{},{timeout:30000});console.log('WebKit material status',JSON.stringify(await p.evaluate(()=>getLakeRuntime().localMaterials)));const pixels=await p.evaluate(()=>checkVisibleLake());if(pixels.distinct<3||pixels.bright<10)throw Error('Photo material render not visible');console.log('Both iPhone-profile WebKit views rendered visible nonuniform pixels');
           }finally{await b.close()}

@@ -58,7 +58,7 @@ jobs:
             await page.locator('knight-jarvis').locator('#open').tap();assert(await page.locator('knight-jarvis').locator('dialog').isVisible(),'Corner icon opens JARVIS');await page.locator('knight-jarvis').locator('#close').tap();
             await page.waitForFunction(()=>!getMobileExplorer().paused,{},{timeout:5000});
             assert(!(await state()).menuOpen&&(await state()).movement,'Collapsed menu with default thumb joystick');
-            const stick=await page.locator('#swim').boundingBox();assert(stick&&stick.x<32&&viewport.height-stick.y-stick.height<40,'Thumb control bottom left');
+            const stick=await page.locator('#swim').boundingBox();assert(stick&&stick.x>=20&&stick.x<85&&stick.y>=24&&stick.y<110,'Thumb control top left inside safe area');const mapDock=await page.locator('#lakeMapToggle').boundingBox();assert(mapDock.x<85&&viewport.height-mapDock.y-mapDock.height>=16&&viewport.height-mapDock.y-mapDock.height<85,'Map bottom left inside safe area');
             assert(await page.locator('#cleanToggle').isVisible(),'Restore controls visible');
             await page.locator('#cleanToggle').tap();await page.locator('#cleanSwim').tap();assert(!(await page.locator('#swim').isVisible()),'Optional hide joystick');
             await page.locator('#cleanSwim').tap();await page.locator('#closeLakeControls').tap();assert(await page.locator('#swim').isVisible(),'Thumb control restored');
@@ -70,13 +70,13 @@ jobs:
             const coverage=await page.locator('#cleanToggle').evaluate(e=>{const r=e.getBoundingClientRect();return 1-r.width*r.height/(innerWidth*innerHeight)});
             assert(coverage>.90,'Immersive viewing area exceeds 90%');
             await page.locator('#cleanToggle').tap();assert(!(await state()).immersive,'Controls restore');assert(await page.locator('#depth').isVisible(),'Depth controls restore');
-            await page.locator('#lakeMapToggle').tap();assert(await page.locator('#lakeMapDetails').isVisible(),'Map remains accessible');
+            await page.locator('#lakeMapToggle').tap();assert(await page.locator('#lakeMapDetails').isVisible(),'Map remains accessible');const mapBox=await page.locator('#lakeMapDetails').boundingBox(),mapButton=await page.locator('#lakeMapToggle').boundingBox();assert(mapBox.y>=0&&mapBox.y+mapBox.height<=mapButton.y,'Map expands upward without leaving viewport');
             await page.locator('[data-destination="timber"]').tap();assert(await page.evaluate(()=>getExpandedLake().selected==='timber'),'Map destination works');
             const runtime=await page.evaluate(()=>getLakeRuntime());assert(!runtime.shaderFailure&&!runtime.contextLost,'WebGL intact');
             const lake=await page.evaluate(()=>getExpandedLake());assert(lake.destinations.every(d=>d.safe),'All map destinations safe');
             assert(lake.habitat.rocks>50&&lake.habitat.timber>20&&lake.habitat.pads>500,'Habitat retained');
             assert(await page.evaluate(()=>getTrophyPopulation().allSafe&&getCandidateSchool().allWet),'Fish remain in navigable water');
-            await page.setViewportSize({width:844,height:390});
+            await page.setViewportSize({width:844,height:390});const landscapeStick=await page.locator('#swim').boundingBox(),landscapeMap=await page.locator('#lakeMapToggle').boundingBox();assert(landscapeStick.y>=24&&landscapeStick.y<100&&landscapeMap.y>landscapeStick.y+landscapeStick.height,'Landscape joystick and map do not overlap');
             await page.locator('#cleanToggle').tap();assert(await page.locator('#cleanMenu').isVisible(),'Landscape drawer opens');
             assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
             await page.locator('#cleanToggle').tap();
