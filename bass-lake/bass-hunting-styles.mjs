@@ -87,6 +87,12 @@ export function stepWolfPack(members,route,index,dt,{wet,prey=[],time=0,feeding=
  const dest=route[index],heading=Math.atan2(dest.x-c.x,dest.z-c.z);
  const nearby=prey.filter(q=>q.length<.17&&dist(q,c)<4.5);
  const assigned=preyFor?allocatePursuits(members,preyFor):null;
+ // Hypothesis: independently pursuing fish converge on a dense nearby school.
+ // Non-hunting members press its perimeter from below, not a scripted kill.
+ const forage=nearby.filter(q=>q.species!=='largemouth-bass'&&q.species!=='crayfish');
+ const center=forage.length>=18?forage.reduce((a,q)=>({x:a.x+q.x/forage.length,y:a.y+q.y/forage.length,z:a.z+q.z/forage.length}),zero()):null;
+ const cluster=center?forage.filter(q=>dist(q,center)<2.5):[];
+ const ball=cluster.length>=18?center:null;
  const result=members.map((f,i)=>{
   const p=f.position,angle=i*2.39996+time*.032,rad=.45*Math.sqrt(i+1);
   const offset={x:Math.cos(angle)*rad,y:.22*Math.sin(angle*2),z:Math.sin(angle)*rad};
@@ -97,6 +103,7 @@ export function stepWolfPack(members,route,index,dt,{wet,prey=[],time=0,feeding=
   const cruise=(.48+.11*Math.sin(time*.9+i*2.39996)+.035*Math.cos(time*.41+i))*(.45+.55*Math.min(1,drive));
   const nearest=(preyFor||hunt)?(assigned?(assigned.has(f.key)?[assigned.get(f.key)]:[]):nearby).filter(q=>edible(f.length,q)&&dist(p,q)<2.6*Math.min(1.4,drive)&&swept(p,q,(x,y,z)=>wet(f,x,y,z))).sort((a,b)=>dist(a,p)-dist(b,p))[0]:null;
   if(feeding(f.key)){mode='approach';q=p}else if(nearest){mode='approach';const intercept=interceptCenter(p,nearest,f.length);q=swept(p,intercept,(x,y,z)=>wet(f,x,y,z))?intercept:nearest}
+  else if(ball&&drive>.45&&i%3!==0){const a=i*2.39996;q={x:ball.x+Math.cos(a)*1.3,y:Math.max(p.y-.6,ball.y-.65),z:ball.z+Math.sin(a)*1.3};if(!swept(p,q,(x,y,z)=>wet(f,x,y,z)))q=target;else mode='pressure';}
   else if(f.mode==='approach'||f.mode==='regroup'){mode=dist(p,c)>2.6?'regroup':'patrol';if(mode==='regroup')q={x:c.x+offset.x,y:c.y+offset.y,z:c.z+offset.z}}
   let desired=limit({x:(q.x-p.x)*1.5,y:(q.y-p.y)*1.5,z:(q.z-p.z)*1.5},mode==='approach'?Math.min(1.8,1.05*drive):mode==='regroup'?.72:cruise);
   for(const g of members){if(g.key===f.key)continue;const d=dist(p,g.position);if(d<.65&&d>.0001){const k=(.65-d)/d*1.8;desired.x+=(p.x-g.position.x)*k;desired.y+=(p.y-g.position.y)*k;desired.z+=(p.z-g.position.z)*k}}
