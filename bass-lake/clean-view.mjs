@@ -3,7 +3,7 @@ export function installCleanView({clearInput,mobileMode}){
  const doc=document,body=doc.body,by=id=>doc.getElementById(id),make=(tag,id,text)=>{const e=doc.createElement(tag);if(id)e.id=id;if(text)e.textContent=text;if(tag==='button')e.type='button';return e};
  const style=make('style','cleanViewStyles');style.textContent=`
  body.clean-view [hidden]{display:none!important}
- body.clean-view #cleanDock{position:absolute;z-index:12;right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:5px;align-items:flex-start;color:#f0ead8;font:13px system-ui}
+ body.clean-view #cleanDock{position:absolute;z-index:12;right:calc(env(safe-area-inset-right) + 57px);top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:5px;align-items:flex-start;color:#f0ead8;font:13px system-ui}
  body.clean-view #cleanDock button,body.clean-view #cleanMenu button{position:static;min-height:44px;padding:7px 10px;border-radius:7px;background:#17352ded;color:#f4ebd7;border:1px solid #8ca48b;touch-action:manipulation}
  body.clean-view #cleanMenu{position:absolute;z-index:13;right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 57px);width:min(320px,calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;padding:9px;box-sizing:border-box;border:1px solid #8ca48b;border-radius:10px;background:#102922f5;color:#f0ead8;font:13px system-ui}
  body.clean-view #cleanMenu>*{margin:5px 0}
