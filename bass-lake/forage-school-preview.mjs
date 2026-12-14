@@ -1,4 +1,4 @@
-import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs';
+import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=adaptive-1';
 import {bounds as lakeBounds} from './expanded-terrain.mjs';
 import {nextSchoolTarget} from './deepwater-realism.mjs';
 // Candidate-only integration. Herring source remains intact; not approved as threadfin shad.
@@ -23,7 +23,7 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
  let anatomyReport=null;
  if(shiner||phoneSafe)anatomy=false;
  if(anatomy){const result=addDorsalFilament(T,geometry);geometry=result.geometry;anatomyReport=result.report;}
- const material=source.material.clone();
+ const material=source.material.clone();if(phoneSafe)material.userData.habitat='fish';
  if(realism&&!phoneSafe){material.color.multiplyScalar(.69);material.roughness=.50;material.metalness=.14;}
  if(!phoneSafe)material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,lakeLamp:waterTime.lamp??{value:0}});

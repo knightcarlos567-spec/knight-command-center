@@ -7,6 +7,11 @@ export function installCleanView({clearInput,mobileMode}){
  body.clean-view #cleanDock button,body.clean-view #cleanMenu button{position:static;min-height:44px;padding:7px 10px;border-radius:7px;background:#17352ded;color:#f4ebd7;border:1px solid #8ca48b;touch-action:manipulation}
  body.clean-view #cleanMenu{position:absolute;z-index:13;right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 57px);width:min(320px,calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;padding:9px;box-sizing:border-box;border:1px solid #8ca48b;border-radius:10px;background:#102922f5;color:#f0ead8;font:13px system-ui}
  body.clean-view #cleanMenu>*{margin:5px 0}
+ body.clean-view #cleanDock #quickView{min-width:44px;padding:6px 8px;font-size:12px}
+ body.clean-view.clean-immersive #quickView{display:none!important}
+ body.clean-view #cleanMenu #closeLakeControls{float:right;min-width:44px}
+ body.clean-view #cleanMenu details summary{cursor:pointer;padding:9px 0}
+ @media(max-width:380px){body.clean-view #cleanDock button{padding:5px 6px;font-size:12px}}
  body.clean-view #cleanMenu #phoneBar,body.clean-view #cleanMenu #phoneOptions,body.clean-view #cleanMenu #predatorControls,body.clean-view #cleanMenu #fishMenu{position:static!important;width:100%!important;max-width:100%!important;max-height:none!important;box-sizing:border-box;overflow:visible;z-index:auto!important}
  body.clean-view #cleanMenu #phoneBar{display:flex;flex-wrap:wrap}
  body.clean-view #cleanMenu #phoneBar strong{display:none}
@@ -23,7 +28,7 @@ export function installCleanView({clearInput,mobileMode}){
  home.href='./mobile.html';home.style.cssText='display:block;color:#e7ddb7;padding:8px 0;min-height:44px';
  menu.setAttribute('aria-label','Lake controls');menu.hidden=true;toggle.setAttribute('aria-controls',menu.id);toggle.setAttribute('aria-expanded','false');swim.setAttribute('aria-pressed','false');
  dock.append(swim,toggle);body.append(dock,menu);
- const intro=make('p',null,mobileMode?'Tap Swim for movement · drag water to look.':'Use WASD or arrow keys to swim · Q/E for depth · drag water to look.');menu.append(intro,immersive);
+ const intro=make('p',null,mobileMode?'Tap Swim for movement · drag water to look.':'Use WASD or arrow keys to swim · Q/E for depth · drag water to look.');const close=make('button','closeLakeControls','✕');close.setAttribute('aria-label','Close controls');close.onclick=()=>setMenu(false);menu.append(close,intro,immersive);
  for(const id of ['phoneBar','phoneOptions','predatorControls']){const e=by(id);if(e)menu.append(e)}
  const standaloneLamp=by('lakeFlashlight');if(standaloneLamp&&!menu.contains(standaloneLamp)){standaloneLamp.style.position='static';menu.append(standaloneLamp)}
  for(const e of doc.querySelectorAll('[data-phone-detail]'))if(!menu.contains(e))menu.append(e);
@@ -32,7 +37,7 @@ export function installCleanView({clearInput,mobileMode}){
  const view=by('view');if(view){view.tabIndex=0;view.addEventListener('pointerdown',()=>{if(!mobileMode)view.focus({preventScroll:true})})}
  let movement=false,hidden=false;
  function setMovement(v){clearInput();movement=v;body.classList.toggle('clean-swim',v);swim.setAttribute('aria-pressed',String(v));swim.textContent=v?'Hide swim':'Swim'}
- function setMenu(v){menu.hidden=!v;toggle.setAttribute('aria-expanded',String(v));toggle.textContent=hidden?'Show controls':v?'Controls ▴':'Controls ▾';if(!v){clearInput();if(!mobileMode&&!hidden)view?.focus({preventScroll:true})}}
+ function setMenu(v){menu.hidden=!v;toggle.setAttribute('aria-expanded',String(v));toggle.textContent=hidden?'Show controls':v?'Controls ▴':'Controls ▾';if(!v){clearInput();const f=by('fishMenu'),t=by('fishToggle');if(f&&!f.hidden&&t)t.click();const options=by('phoneOptions'),o=by('phoneBar')?.querySelector('[aria-controls="phoneOptions"]');if(options&&!options.hidden&&o)o.click();if(!mobileMode&&!hidden)view?.focus({preventScroll:true})}}
  function setImmersive(v){hidden=v;clearInput();body.classList.toggle('clean-immersive',v);setMenu(false);if(v)toggle.focus({preventScroll:true})}
  toggle.onclick=()=>hidden?setImmersive(false):setMenu(menu.hidden);swim.onclick=()=>setMovement(!movement);immersive.onclick=()=>setImmersive(true);
  function tuckJarvis(){const host=doc.querySelector('knight-jarvis'),root=host?.shadowRoot;if(!root)return false;if(!root.getElementById('cleanJarvisStyle')){const s=make('style','cleanJarvisStyle');s.textContent=':host([lake]) #open{display:flex!important}';root.append(s);root.querySelector('dialog')?.addEventListener('close',()=>toggle.focus({preventScroll:true}))}return true}
@@ -40,5 +45,5 @@ export function installCleanView({clearInput,mobileMode}){
  jarvis.onclick=async()=>{setMenu(false);if(!tuckJarvis()){try{await import('../jarvis-panel.mjs')}catch{}}tuckJarvis();doc.querySelector('knight-jarvis')?.shadowRoot?.getElementById('open')?.click()};
  doc.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!dock.contains(e.target))setMenu(false)},true);
  doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){setMenu(false);toggle.focus({preventScroll:true})}else if(e.key==='Escape'&&hidden)setImmersive(false)});
- return {metrics:()=>({menuOpen:!menu.hidden,immersive:hidden,movement,controls:menu.querySelectorAll('button').length})};
+ return {closeMenu:()=>setMenu(false),setMovement,metrics:()=>({menuOpen:!menu.hidden,immersive:hidden,movement,controls:menu.querySelectorAll('button').length})};
 }

@@ -1,7 +1,7 @@
 name: Safari-engine lake visibility
 on:
   push:
-    branches: ['bass/iphone-visible-lake']
+    branches: ['bass/adaptive-realism']
 permissions:
   contents: read
 jobs:

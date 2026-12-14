@@ -106,8 +106,13 @@ jobs:
             await page.locator('#cleanToggle').tap();await page.locator('#fishToggle').tap();await page.locator('#findHenry').tap();
             assert(await page.evaluate(()=>getAerialScene().following==='large-0'),'Old Henry aerial tracking');
             const fishBefore=await page.evaluate(()=>getTrophyPopulation().ticks);
+            const flightPosition=await page.evaluate(()=>getAerialScene().position);
             await page.locator('#aerialToggle').tap();
             assert(!(await page.evaluate(()=>getAerialScene().active)),'Returns to underwater without navigation');
+            assert(await page.evaluate(p=>{const q=getAerialScene().position;return Math.hypot(q[0]-p[0],q[2]-p[2])<11},flightPosition),'Dive stays at observed lake location');
+            await page.locator('#quickView').tap();assert(await page.evaluate(()=>getAerialScene().active),'One-tap aerial transition');
+            await page.locator('#quickView').tap();assert(!(await page.evaluate(()=>getAerialScene().active)),'One-tap underwater transition');
+            await page.locator('#cleanToggle').tap();await page.locator('#observerQuality').selectOption('rich');assert(await page.evaluate(()=>getLakeRuntime().observerDetail===1),'Rich lighting setting applies in place');await page.waitForFunction(()=>getLakeRuntime().featuredDetail?.status==='ready',{},{timeout:30000});assert(await page.evaluate(()=>getLakeRuntime().featuredDetail.enabled),'Original trophy model loaded without resetting lake');await page.locator('#observerQuality').selectOption('safe');assert(await page.evaluate(()=>!getLakeRuntime().featuredDetail.enabled),'Detailed model can be disabled in place');await page.locator('#closeLakeControls').tap();
             assert(await page.evaluate(t=>getTrophyPopulation().ticks>=t,fishBefore),'Fish simulation not reset');
             assert(await page.evaluate(()=>!getLakeRuntime().shaderFailure&&!getLakeRuntime().contextLost),'Aerial graphics intact');
             assert(await page.evaluate(()=>getLocalFoodWeb().wormPatches>0&&getLivingEcosystem().model.cohorts.trout&&getLivingEcosystem().model.cohorts.carp),'Extended food web present');

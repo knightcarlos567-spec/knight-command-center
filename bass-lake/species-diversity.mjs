@@ -1,4 +1,4 @@
-import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs';
+import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=adaptive-1';
 // Opt-in integration of the pinned, zero-cost forage candidates.
 // Bluegill: vinish.dev CC BY 4.0. Crayfish: Mint CC0 generic adaptation.
 // Movement coefficients and placement are illustrative, not calibrated ecology.
