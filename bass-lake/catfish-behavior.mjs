@@ -5,13 +5,13 @@
 // Numeric thresholds are authored demonstration parameters, not field measurements.
 // Food cues are read-only; no predation, scent transport or nutrient removal.
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
-export function stepCatfish(state,dt,{ground,wet,patrol=[],cues=[],light=.65}){
+export function stepCatfish(state,dt,{ground,wet,patrol=[],cues=[],light=.65,tempC=24}){
  if(!Number.isFinite(dt)||dt<0||dt>.1||!Number.isFinite(light)||typeof wet!=='function'||typeof ground!=='function')throw RangeError('Invalid catfish step');
  if(!dt)return {...state,position:{...state.position},velocity:{...state.velocity}};
  const p=state.position,clock=state.clock+dt;
  let mode=state.mode,elapsed=state.elapsed+dt,visits=state.visits;
  const change=m=>{if(m!==mode){mode=m;elapsed=0;}};
- const bottom=(x,z)=>ground(x,z)+.28;
+ const bottom=(x,z)=>ground(x,z)+Math.max(.28,state.length*.46);
  const clear=(a,b)=>{
   const n=Math.max(1,Math.ceil(dist(a,b)/.035));
   for(let i=0;i<=n;i++){const t=i/n,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t,y=bottom(x,z);if(!wet(x,y,z))return false;}
@@ -28,7 +28,7 @@ export function stepCatfish(state,dt,{ground,wet,patrol=[],cues=[],light=.65}){
  if(mode==='search'&&dist(p,target)<.18&&patrol.length){visits++;target=patrol[visits%patrol.length];}
  if(mode==='investigate'&&cue)target=cue;
  if(mode==='rest')target=p;
- const speed=mode==='rest'?0:mode==='investigate'?.15:.16+.08*night;
+ const thermal=Math.max(.15,Math.min(1.15,Math.pow(2,(tempC-24)/10)));const speed=(mode==='rest'?0:mode==='investigate'?.15:.16+.08*night)*thermal;
  const dx=target.x-p.x,dz=target.z-p.z,len=Math.hypot(dx,dz),scale=len>1e-8?Math.min(speed,len*1.3)/len:0;
  const f=Math.min(1,dt*3.2);
  let vx=state.velocity.x+(dx*scale-state.velocity.x)*f,vz=state.velocity.z+(dz*scale-state.velocity.z)*f;
