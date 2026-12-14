@@ -1,3 +1,4 @@
+import {edible} from './weather-biology.mjs';
 // Illustrative freshwater predator behavior. No population, consumption or
 // predation-rate claims. Capture/kill events are deliberately not implemented.
 const vec=p=>p&&['x','y','z'].every(k=>Number.isFinite(p[k]));
@@ -19,7 +20,7 @@ export function stepPredator(state,dt,{wet=()=>true,ground=()=>0,prey=[],patrol=
  if(!dt)return {...state,position:{...state.position},velocity:{...state.velocity}};
  const p=state.position,cat=state.species==='channel-catfish',clock=state.clock+dt;
  let mode=state.mode,elapsed=state.elapsed+dt,visits=state.visits,target=state.home;
- const nearest=prey.filter(q=>vec(q)&&Number.isFinite(q.length)&&q.length<state.length*.40&&dist(p,q)<2.4*Math.min(1.4,drive)&&(!cat||q.y-ground(q.x,q.z)<.55)&&safe(p,q,wet)).sort((a,b)=>dist(p,a)-dist(p,b))[0];
+ const nearest=prey.filter(q=>vec(q)&&Number.isFinite(q.length)&&edible(state.length,q)&&dist(p,q)<2.4*Math.min(1.4,drive)&&(!cat||q.y-ground(q.x,q.z)<.55)&&safe(p,q,wet)).sort((a,b)=>dist(p,a)-dist(p,b))[0];
  const change=m=>{if(m!==mode){mode=m;elapsed=0;}};
  if(mode==='approach'&&!feeding&&(!nearest||elapsed>4))change('recover');
  if(mode==='recover'&&elapsed>4)change('hold');
