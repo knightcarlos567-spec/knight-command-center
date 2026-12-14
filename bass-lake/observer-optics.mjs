@@ -39,11 +39,13 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     outgoingLight*=1.+obsAmount*(.17*obsGrain+.60*obsCaustic*exp(-obsDepth*.11));
     vec3 obsTransmission=exp(-obsDepth*vec3(.044,.019,.029)*observerDetail);
     outgoingLight=mix(outgoingLight,outgoingLight*obsTransmission,observerDetail*.75);
+    float aerialScatter=(1.-exp(-obsDepth*.072))*(1.-obsUnder)*observerDetail;
+    outgoingLight=mix(outgoingLight,vec3(.075,.25,.22),aerialScatter*.80);
     vec3 obsDir=obsRay/max(.001,obsRange);
     vec3 obsForward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
     outgoingLight+=observerLamp*obsUnder*smoothstep(.84,.97,dot(obsDir,obsForward))*exp(-obsRange*.16)*vec3(.28,.31,.24);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'observer-optics-v3-'+habitat+'-'+!!(contact&&regionalContact);
+ material.customProgramCacheKey=()=> 'observer-optics-v4-'+habitat+'-'+!!(contact&&regionalContact);
  material.needsUpdate=true;
 }
