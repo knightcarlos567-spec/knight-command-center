@@ -1,4 +1,4 @@
-name: Graphics reconstruction third visual comparison
+name: Graphics reconstruction final landscape comparison
 on:
   push:
     branches: ['bass/graphics-reconstruction']
