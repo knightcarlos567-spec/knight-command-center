@@ -23,15 +23,27 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     observerLocal=position;`);
   shader.fragmentShader='varying vec3 observerWorld; varying vec3 observerLocal; uniform float waterTime,waterSurface,observerDetail,observerLamp; uniform vec3 waterColor,waterSun;\n'+shader.fragmentShader;
   if(habitat==='sediment'&&contact&&regionalContact)shader.fragmentShader='uniform sampler2D observerContact,observerRegional; uniform vec4 observerRegionalBounds;\n'+shader.fragmentShader;
-  if(habitat==='sediment')shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  if(habitat==='sediment'){
+   shader.fragmentShader=`float bankHash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+   float bankNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bankHash(i),bankHash(i+vec2(1.,0.)),f.x),mix(bankHash(i+vec2(0.,1.)),bankHash(i+vec2(1.)),f.x),f.y);}
+   `+shader.fragmentShader;
+   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     float bankHeight=observerWorld.y-waterSurface;
-    float bankMask=smoothstep(.65,3.4,bankHeight);
-    float bankPatch=.5+.28*sin(observerWorld.x*.21+sin(observerWorld.z*.19)*1.7)+.16*cos(observerWorld.z*.31-observerWorld.x*.12);
-    float bankFine=.5+.5*sin(observerWorld.x*3.7+sin(observerWorld.z*2.8))*cos(observerWorld.z*4.2);
-    vec3 bankEarth=mix(vec3(.16,.13,.075),vec3(.21,.24,.095),smoothstep(.14,.7,bankPatch));
-    vec3 dryGrass=mix(bankEarth,vec3(.28,.29,.15),bankFine*.38);
-    diffuseColor.rgb=mix(diffuseColor.rgb,dryGrass,bankMask*.90*observerDetail);
-  `);
+    if(bankHeight>0.){
+      vec2 q=observerWorld.xz;
+      float n=.62*bankNoise(q*.075)+.25*bankNoise(q*.23)+.13*bankNoise(q*.81);
+      float coarse=bankNoise(q*.49+vec2(71.,-13.));
+      float fine=bankNoise(q*3.1);
+      float land=smoothstep(.3,3.0,bankHeight);
+      vec3 wet=mix(vec3(.095,.080,.048),vec3(.19,.16,.10),coarse);
+      vec3 soil=mix(vec3(.18,.14,.075),vec3(.30,.25,.15),coarse);
+      vec3 scrub=mix(vec3(.080,.106,.040),vec3(.19,.19,.081),n);
+      vec3 landColor=mix(soil,scrub,smoothstep(.31,.63,n));
+      landColor*=.83+.34*fine;
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(wet,landColor,land),observerDetail*.95);
+    }
+   `);
+  }
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     float obsDepth=max(0.0,waterSurface-observerWorld.y);
     vec3 obsRay=observerWorld-cameraPosition;
@@ -45,7 +57,7 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     float obsFade=1.0-smoothstep(12.,36.,obsRange);
     float obsAmount=observerDetail*obsFade;
     ${habitat==='sediment'&&contact&&regionalContact?`vec2 localUV=(observerWorld.xz+vec2(20.,40.))/vec2(40.,56.);float localMask=step(0.,localUV.x)*step(localUV.x,1.)*step(0.,localUV.y)*step(localUV.y,1.);vec2 regUV=(observerWorld.xz-observerRegionalBounds.xy)/observerRegionalBounds.zw;float regionMask=step(0.,regUV.x)*step(regUV.x,1.)*step(0.,regUV.y)*step(regUV.y,1.);float contactShade=max(texture2D(observerContact,clamp(localUV,0.,1.)).r*localMask,texture2D(observerRegional,clamp(regUV,0.,1.)).r*regionMask);outgoingLight*=1.-contactShade*.62*observerDetail;`:''}
-    outgoingLight*=1.+obsAmount*(.12*obsGrain+.83*obsCaustic*exp(-obsDepth*.13));
+    outgoingLight*=1.+obsAmount*(.07*obsGrain+.83*obsCaustic*exp(-obsDepth*.13))*step(observerWorld.y,waterSurface);
     vec3 obsTransmission=exp(-obsDepth*vec3(.044,.019,.029)*observerDetail);
     outgoingLight=mix(outgoingLight,outgoingLight*obsTransmission,observerDetail*.75);
     float aerialScatter=(1.-exp(-obsDepth*.105))*(1.-obsUnder)*observerDetail;
@@ -57,6 +69,6 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     outgoingLight+=observerLamp*obsUnder*smoothstep(.84,.97,dot(obsDir,obsForward))*exp(-obsRange*.16)*vec3(.28,.31,.24);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'observer-optics-v6-'+habitat+'-'+!!(contact&&regionalContact);
+ material.customProgramCacheKey=()=> 'observer-optics-v7-'+habitat+'-'+!!(contact&&regionalContact);
  material.needsUpdate=true;
 }
