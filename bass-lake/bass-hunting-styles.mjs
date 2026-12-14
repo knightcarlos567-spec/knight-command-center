@@ -1,3 +1,4 @@
+import {edible} from './weather-biology.mjs';
 // Authored demonstration of opportunistic loose aggregation, not a claim of
 // cooperative hunting or a calibrated natural density. Positions are in metres.
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -63,7 +64,7 @@ export function allocatePursuits(members,preyFor,maxPerPrey=2,maxHunters=7){
 }
 export function stepAmbush(state,dt,{wet,home,prey=[],feeding=false,drive=1}){
  const p=state.position;let mode=state.mode,elapsed=state.elapsed+dt,velocity=state.velocity,target=home;
- const nearest=prey.filter(q=>q.length<state.length*.4&&dist(q,home)<2.0*Math.min(1.45,drive)&&dist(q,p)<1.7*Math.min(1.5,drive)&&swept(p,q,wet)).sort((a,b)=>dist(a,p)-dist(b,p))[0];
+ const nearest=prey.filter(q=>edible(state.length,q)&&dist(q,home)<2.0*Math.min(1.45,drive)&&dist(q,p)<1.7*Math.min(1.5,drive)&&swept(p,q,wet)).sort((a,b)=>dist(a,p)-dist(b,p))[0];
  if(feeding){mode='approach';target=p;}
  else if(mode==='recover'&&(elapsed<2.0||dist(p,home)>.4)){target=home;}
  else if(nearest&&(mode==='hold'||mode==='approach'||dist(p,home)<.4)){
@@ -94,7 +95,7 @@ export function stepWolfPack(members,route,index,dt,{wet,prey=[],time=0,feeding=
   const hunt=(Math.sin(time*.29+i*1.83)>.02);
   const drive=Math.max(.12,Math.min(1.9,f.drive??1));
   const cruise=(.48+.11*Math.sin(time*.9+i*2.39996)+.035*Math.cos(time*.41+i))*(.45+.55*Math.min(1,drive));
-  const nearest=(preyFor||hunt)?(assigned?(assigned.has(f.key)?[assigned.get(f.key)]:[]):nearby).filter(q=>q.length<f.length*.4&&dist(p,q)<2.6*Math.min(1.4,drive)&&swept(p,q,(x,y,z)=>wet(f,x,y,z))).sort((a,b)=>dist(a,p)-dist(b,p))[0]:null;
+  const nearest=(preyFor||hunt)?(assigned?(assigned.has(f.key)?[assigned.get(f.key)]:[]):nearby).filter(q=>edible(f.length,q)&&dist(p,q)<2.6*Math.min(1.4,drive)&&swept(p,q,(x,y,z)=>wet(f,x,y,z))).sort((a,b)=>dist(a,p)-dist(b,p))[0]:null;
   if(feeding(f.key)){mode='approach';q=p}else if(nearest){mode='approach';const intercept=interceptCenter(p,nearest,f.length);q=swept(p,intercept,(x,y,z)=>wet(f,x,y,z))?intercept:nearest}
   else if(f.mode==='approach'||f.mode==='regroup'){mode=dist(p,c)>2.6?'regroup':'patrol';if(mode==='regroup')q={x:c.x+offset.x,y:c.y+offset.y,z:c.z+offset.z}}
   let desired=limit({x:(q.x-p.x)*1.5,y:(q.y-p.y)*1.5,z:(q.z-p.z)*1.5},mode==='approach'?Math.min(1.8,1.05*drive):mode==='regroup'?.72:cruise);
