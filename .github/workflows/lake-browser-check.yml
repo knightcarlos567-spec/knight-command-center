@@ -41,6 +41,13 @@ jobs:
             const startup=await page.evaluate(()=>({error:window.lakeInitializationError,stage:window.lakeInitializationStage,status:document.getElementById('status')?.textContent}));console.log('Startup',JSON.stringify(startup));if(startup.error)throw Error(startup.error);
             const assert=(v,msg)=>{if(!v)throw Error(msg)};
             const state=()=>page.evaluate(()=>getCleanView());
+            await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+            assert(await page.evaluate(()=>{const r=getLakeRuntime();return r.renderCalls>0&&!r.shaderFailure&&!r.contextLost}),'First frame rendered before startup panel hides');
+            assert(await page.locator('#up').innerText()==='U'&&await page.locator('#down').innerText()==='D'&&await page.locator('#reset').innerText()==='R','Compact U D R labels');
+            const controls=await page.locator('#depth').boundingBox();assert(controls.x+controls.width>=380&&controls.y+controls.height>=830,'Depth controls in bottom-right corner');
+            const jarvis=await page.locator('knight-jarvis').locator('#open').boundingBox();assert(jarvis.width<=44&&jarvis.y<30&&jarvis.x+jarvis.width>=380,'JARVIS corner icon');
+            const dock=await page.locator('#cleanDock').boundingBox();assert(dock.x+dock.width<jarvis.x,'JARVIS does not overlap Controls');
+            await page.locator('knight-jarvis').locator('#open').tap();assert(await page.locator('knight-jarvis').locator('dialog').isVisible(),'Corner icon opens JARVIS');await page.locator('knight-jarvis').locator('#close').tap();
             assert(!(await state()).menuOpen&&!(await state()).movement,'HUD starts collapsed');
             assert(await page.locator('#cleanToggle').isVisible(),'Restore controls visible');
             assert(!(await page.locator('#swim').isVisible()),'Joystick tucked away');
@@ -50,10 +57,10 @@ jobs:
             await page.locator('#fishToggle').tap();assert(await page.locator('#findBertha').isVisible(),'Fish tracking remains accessible');
             await page.locator('#lakeFlashlight').tap();assert(await page.evaluate(()=>getExpandedLake().flashlight),'Flashlight still works');
             await page.locator('#cleanImmersive').tap();assert((await state()).immersive,'Immersive mode enabled');
-            assert(!(await page.locator('#expandedLakeMap').isVisible()),'Map hidden in immersive mode');
+            assert(!(await page.locator('#expandedLakeMap').isVisible()),'Map hidden in immersive mode');assert(!(await page.locator('#depth').isVisible()),'Depth controls hidden in immersive mode');
             const coverage=await page.locator('#cleanToggle').evaluate(e=>{const r=e.getBoundingClientRect();return 1-r.width*r.height/(innerWidth*innerHeight)});
             assert(coverage>.90,'Immersive viewing area exceeds 90%');
-            await page.locator('#cleanToggle').tap();assert(!(await state()).immersive,'Controls restore');
+            await page.locator('#cleanToggle').tap();assert(!(await state()).immersive,'Controls restore');assert(await page.locator('#depth').isVisible(),'Depth controls restore');
             await page.locator('#lakeMapToggle').tap();assert(await page.locator('#lakeMapDetails').isVisible(),'Map remains accessible');
             await page.locator('[data-destination="timber"]').tap();assert(await page.evaluate(()=>getExpandedLake().selected==='timber'),'Map destination works');
             const runtime=await page.evaluate(()=>getLakeRuntime());assert(!runtime.shaderFailure&&!runtime.contextLost,'WebGL intact');
@@ -90,6 +97,14 @@ jobs:
             assert(await page.evaluate(()=>getLocalFoodWeb().wormPatches>0&&getLivingEcosystem().model.cohorts.trout&&getLivingEcosystem().model.cohorts.carp),'Extended food web present');
             console.log('Weather scenario, additional fish, extended food web, map and 3D aerial observer smoke checks passed.');
             console.log((await page.locator('body').innerText()).slice(0,3000));
+            // A deliberately disabled WebGL context must expose recovery, not a silent screen.
+            const broken=await browser.newPage({...devices['iPhone 13']});
+            await broken.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl'||type==='webgl2'||type==='experimental-webgl')return null;return original.call(this,type,...args)}});
+            await broken.goto('http://localhost:8080/knight-command-center/bass-lake/?mobile=1&livingReservoir=1');
+            await broken.waitForFunction(()=>!!window.lakeInitializationError,{},{timeout:30000});
+            assert(await broken.locator('#lakeStartup').isVisible()&&await broken.locator('#lakeCompatibility').isVisible(),'WebGL failure shows recovery panel');
+            assert((await broken.locator('#lakeCompatibility').getAttribute('href')).includes('compat=1'),'Compatibility recovery link');
+            await broken.close();
             console.log('Browser errors:',errors);
             if(errors.length)throw Error(errors.join('\n'));
           } finally {await browser.close()}
