@@ -49,7 +49,7 @@ export function installMobileExplorer({status,hint,canvas,pad,depth,reset,clearI
  let paused=false;
  function setPaused(value){paused=value;pause.textContent=paused?'Resume':'Pause';pause.setAttribute('aria-pressed',String(paused));clearInput();onPause(paused);}
  pause.onclick=()=>setPaused(!paused);
- settings.onclick=()=>{const open=panel.hidden;panel.hidden=!open;settings.setAttribute('aria-expanded',String(open));clearInput();if(open)setPaused(true);};
+ settings.onclick=()=>{const open=panel.hidden;panel.hidden=!open;settings.setAttribute('aria-expanded',String(open));clearInput();};
  quality.onchange=()=>onQuality(quality.value);
  let pausedForVisibility=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){pausedForVisibility=!paused;if(pausedForVisibility)setPaused(true)}else if(pausedForVisibility){pausedForVisibility=false;setPaused(false)}});
  window.addEventListener('pagehide',()=>setPaused(true));

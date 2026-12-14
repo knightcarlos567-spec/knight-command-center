@@ -1,3 +1,4 @@
+import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs';
 import {bounds as lakeBounds} from './expanded-terrain.mjs';
 import {nextSchoolTarget} from './deepwater-realism.mjs';
 // Candidate-only integration. Herring source remains intact; not approved as threadfin shad.
@@ -7,8 +8,8 @@ import {stepShadSchool} from './shad-schooling.mjs';
 import {planForageRoutes,advanceRoute,glideTarget} from './forage-routes.mjs';
 import {createForageRecruitment,selectRecruitPoint} from './forage-recruitment.mjs';
 import {addDorsalFilament} from './shad-anatomy.mjs';
-export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living=false,instanced=true,realism=false,expanded=false,anatomy=false,inspection=false,natural=false,large=false,shiner=false,ecosystem=false,replenish=true,cover=[],foodField=null,expandedLake=false,world=null}){
- const gltf=await new GLTFLoader().loadAsync('../forage-intake/herring-shad-base.glb');
+export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living=false,instanced=true,realism=false,expanded=false,anatomy=false,inspection=false,natural=false,large=false,shiner=false,ecosystem=false,replenish=true,cover=[],foodField=null,expandedLake=false,world=null,phoneSafe=false}){
+ const gltf=phoneSafe?{scene:{children:[new T.Mesh(compactFishAsset(T,shiner?'shiner':'shad').scene.children[0].geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}))]}}:await new GLTFLoader().loadAsync('../forage-intake/herring-shad-base.glb');
  const source=gltf.scene.children.find(o=>o.isMesh);
  if(!source||gltf.scene.children.length!==1)throw Error('Unexpected candidate mesh layout');
  let geometry=source.geometry.clone();geometry.computeBoundingBox();
@@ -20,11 +21,11 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
  for(let i=0;i<p.count;i++){const z=p.getZ(i),weight=Math.exp(-(((z-.09)/.23)**2));p.setY(i,p.getY(i)*(1+(shiner?.13:realism?.32:.20)*weight));}
  p.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();geometry.boundingSphere.radius+=.12;
  let anatomyReport=null;
- if(shiner)anatomy=false;
+ if(shiner||phoneSafe)anatomy=false;
  if(anatomy){const result=addDorsalFilament(T,geometry);geometry=result.geometry;anatomyReport=result.report;}
  const material=source.material.clone();
- if(realism){material.color.multiplyScalar(.69);material.roughness=.50;material.metalness=.14;}
- material.onBeforeCompile=shader=>{
+ if(realism&&!phoneSafe){material.color.multiplyScalar(.69);material.roughness=.50;material.metalness=.14;}
+ if(!phoneSafe)material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,lakeLamp:waterTime.lamp??{value:0}});
   shader.vertexShader=(anatomy?'attribute float dorsalRay; varying float fishRay;\n':'')+'uniform float waterTime; varying vec3 fishWorld; varying vec3 fishLocal;\n'+shader.vertexShader;
   if(realism)shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
@@ -103,7 +104,7 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
   const heading=natural&&route.length>1?Math.atan2(route[1].x-center.x,route[1].z-center.z):Math.PI/2;
   const schoolPhase=groups.length*1.618;
   // Two larger pelagic aggregations; retain small schools elsewhere to bound CPU cost.
-  const schoolOffsets=world&&living&&large&&!shiner&&groups.length<2?Array.from({length:56},(_,i)=>{const a=i*2.39996,r=.14*Math.sqrt(i);return [r*Math.cos(a),.22*Math.sin(i*1.93),r*Math.sin(a)]}):offsets;
+  const schoolOffsets=world&&living&&(large||expanded)&&!shiner&&groups.length<2?Array.from({length:56},(_,i)=>{const a=i*2.39996,r=.14*Math.sqrt(i);return [r*Math.cos(a),.22*Math.sin(i*1.93),r*Math.sin(a)]}):offsets;
   for(const [x,y,z] of schoolOffsets){
    const phase=schoolPhase+fish.length*2.39996;
    const pt={x:center.x+x+(natural?.025*Math.sin(phase):0),y:center.y+y+(natural?.028*Math.cos(phase):0),z:center.z+z+(natural?.025*Math.cos(phase):0)};

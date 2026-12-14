@@ -1,0 +1,42 @@
+name: Safari-engine lake visibility
+on:
+  push:
+    branches: ['bass/iphone-visible-lake']
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/lake-webkit --no-save --package-lock=false playwright@1.51.1
+          /tmp/lake-webkit/node_modules/.bin/playwright install --with-deps webkit
+      - run: |
+          mkdir -p /tmp/knight-test
+          ln -s "$PWD" /tmp/knight-test/knight-command-center
+          python -m http.server 8080 --directory /tmp/knight-test &
+          node --input-type=module <<'JS'
+          import {webkit,devices} from '/tmp/lake-webkit/node_modules/playwright/index.mjs';
+          const b=await webkit.launch();
+          try{
+            const p=await b.newPage({...devices['iPhone 13']});
+            p.on('pageerror',e=>console.log('WebKit page error',e.message));
+            for(const id of ['enterLivingReservoir','enterAerialReservoir']){
+              await p.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+              await p.locator('#'+id).click();
+              await p.waitForFunction(()=>window.lakeInitializationError||window.lakeFirstFramePixels,{},{timeout:90000});
+              const result=await p.evaluate(()=>({error:window.lakeInitializationError,pixels:window.lakeFirstFramePixels,runtime:window.getLakeRuntime?.()}));
+              console.log('WebKit '+id,JSON.stringify(result));
+              if(result.error||!result.pixels||result.pixels.distinct<3||result.pixels.bright<10)throw Error('WebKit 3D scene failed visibility check');
+              await p.locator('#lakeStartup').waitFor({state:'hidden',timeout:5000});
+            }
+            console.log('Both iPhone-profile WebKit views rendered visible nonuniform pixels');
+          }finally{await b.close()}
+          JS

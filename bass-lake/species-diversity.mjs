@@ -1,3 +1,4 @@
+import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs';
 // Opt-in integration of the pinned, zero-cost forage candidates.
 // Bluegill: vinish.dev CC BY 4.0. Crayfish: Mint CC0 generic adaptation.
 // Movement coefficients and placement are illustrative, not calibrated ecology.
@@ -7,13 +8,13 @@ import {createForageRecruitment,selectRecruitPoint} from './forage-recruitment.m
 import {stepCoverFish} from './forage-behavior.mjs';
 import {planSpeciesRoutes,habitatRoutePoint,stepSpeciesRoute,speciesPointSafe} from './species-routes.mjs';
 
-export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish=false,abundant=false,advancedBiology=false,cover=[],foodField=null,camera=null,ecosystem=false,world=null}){
+export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish=false,abundant=false,advancedBiology=false,cover=[],foodField=null,camera=null,ecosystem=false,world=null,phoneSafe=false}){
  const loader=new GLTFLoader();
- const [blue,cray]=await Promise.all([loader.loadAsync('../forage-intake/bluegill.glb'),loader.loadAsync('../forage-intake/crayfish-base.glb')]);
+ const [blue,cray]=phoneSafe?[compactFishAsset(T,'bluegill'),compactCrayfishAsset(T)]:await Promise.all([loader.loadAsync('../forage-intake/bluegill.glb'),loader.loadAsync('../forage-intake/crayfish-base.glb')]);
  const materialCache=new Map();
  function opticalMaterial(source){
   if(materialCache.has(source))return materialCache.get(source);
-  const m=source.clone();
+  const m=source.clone();if(phoneSafe){materialCache.set(source,m);return m}
   m.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,lakeLamp:waterTime.lamp??{value:0}});
    shader.vertexShader='varying vec3 diversityWorld;\n'+shader.vertexShader;
@@ -47,7 +48,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
  const right=new T.Vector3().crossVectors(up,forward).normalize();
  up.crossVectors(forward,right).normalize();
  const rot=new T.Matrix4().set(right.x,right.y,right.z,0,up.x,up.y,up.z,0,forward.x,forward.y,forward.z,0,0,0,0,1);
- const cg=crayMesh.geometry.clone().applyMatrix4(rot);
+ const cg=phoneSafe?crayMesh.geometry.clone():crayMesh.geometry.clone().applyMatrix4(rot);
  cg.computeBoundingBox();const cb=cg.boundingBox,cs=cb.getSize(new T.Vector3()),cc=cb.getCenter(new T.Vector3());
  cg.translate(-cc.x,-cb.min.y,-cc.z);cg.scale(1/cs.z,1/cs.z,1/cs.z);cg.computeBoundingSphere();
  const cm=opticalMaterial(crayMesh.material);
@@ -123,7 +124,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
  function update(dt){
   const delta=Math.min(.1,Math.max(0,dt));ticks++;
   for(const a of animals){
-   if(!a.alive)continue;if(a.suction>0){a.suction=Math.max(0,a.suction-delta);continue;}
+   if(!a.alive)continue;if(phoneSafe&&camera)a.actor.visible=Math.hypot(a.actor.position.x-camera.position.x,a.actor.position.z-camera.position.z)<(camera.position.y>8?70:20);if(a.suction>0){a.suction=Math.max(0,a.suction-delta);continue;}
    const old=habitatRoutePoint(a.route,a.phase,ground);
    let pace=1;
    if(advancedBiology&&a.species==='bluegill'){

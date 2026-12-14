@@ -45,6 +45,8 @@ jobs:
             const assert=(v,msg)=>{if(!v)throw Error(msg)};
             const state=()=>page.evaluate(()=>getCleanView());
             await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+            assert(await page.evaluate(()=>lakeFirstFramePixels.distinct>=3&&lakeFirstFramePixels.bright>=10&&getLakeRuntime().phoneSafe),'Visible phone-safe pixels in actual render buffer');
+            console.log('Phone-safe frame',JSON.stringify(await page.evaluate(()=>({pixels:lakeFirstFramePixels,runtime:getLakeRuntime()}))));
             assert(await page.evaluate(()=>{const r=getLakeRuntime();return r.renderCalls>0&&!r.shaderFailure&&!r.contextLost}),'First frame rendered before startup panel hides');
             assert(await page.locator('#up').innerText()==='U'&&await page.locator('#down').innerText()==='D'&&await page.locator('#reset').innerText()==='R','Compact U D R labels');
             const viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));const controls=await page.locator('#depth').boundingBox();console.log('Corner geometry',JSON.stringify({viewport,controls}));assert(viewport.width-(controls.x+controls.width)>=0&&viewport.width-(controls.x+controls.width)<=48&&viewport.height-(controls.y+controls.height)>=0&&viewport.height-(controls.y+controls.height)<=48,'Depth controls in bottom-right corner');
@@ -88,6 +90,8 @@ jobs:
             assert(await page.evaluate(()=>getWeatherScenario().waterEstimated),'Estimated water explicitly labeled');
             assert(await page.evaluate(()=>getAdditionalFish().some(f=>f.species==='common-carp')&&getAdditionalFish().some(f=>f.species==='rainbow-trout')),'Carp and trout preview spawned');
             await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+            assert(await page.evaluate(()=>lakeFirstFramePixels.distinct>=3&&lakeFirstFramePixels.bright>=10&&getLakeRuntime().phoneSafe),'Visible phone-safe pixels in actual render buffer');
+            console.log('Phone-safe frame',JSON.stringify(await page.evaluate(()=>({pixels:lakeFirstFramePixels,runtime:getLakeRuntime()}))));
             assert(await page.evaluate(()=>getAerialScene().active&&getAerialScene().transparentSurface),'Direct aerial entry with transparent water');
             const initial=await page.evaluate(()=>getAerialScene());
             await page.locator('#cleanSwim').tap();
@@ -116,6 +120,8 @@ jobs:
             await broken.waitForFunction(()=>!!window.lakeInitializationError,{},{timeout:30000});
             assert(await broken.locator('#lakeStartup').isVisible()&&await broken.locator('#lakeCompatibility').isVisible(),'WebGL failure shows recovery panel');
             assert((await broken.locator('#lakeCompatibility').getAttribute('href')).includes('compat=1'),'Compatibility recovery link');
+            await broken.locator('#lakeRecovery').click();await broken.waitForFunction(()=>{const c=document.getElementById('lake');if(!c)return false;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return d[3]>0&&d[0]+d[1]+d[2]>0});
+            assert(await broken.locator('#switch').isVisible(),'2D emergency viewer renders without WebGL');
             await broken.close();
             console.log('Browser errors:',errors);
             if(errors.length)throw Error(errors.join('\n'));
