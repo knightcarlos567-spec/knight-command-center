@@ -12,8 +12,8 @@ export function berthaSkinMaps(T){
   const mottle=noise(u*27,v*31);
   const head=1-smooth(.22,.32,z),tail=smooth(-.405,-.32,z),trunk=head*tail;
   // Dark irregular lateral pigment, not a smooth uniform stripe.
-  const bandCenter=.16+.06*Math.sin(z*15)+.12*(noise(u*20,9)-.5);
-  const band=(1-smooth(.12,.34,Math.abs(top-bandCenter)))*flank*trunk*smooth(.17,.60,noise(u*19,3)+.23*noise(u*53,7));
+  const bandCenter=.16+.08*Math.sin(z*15)+.19*(noise(u*20,v*9)-.5);
+  const bandWidth=.16+.12*noise(u*21,v*12);const band=(1-smooth(bandWidth*.42,bandWidth,Math.abs(top-bandCenter)))*flank*trunk*smooth(.15,.72,.63*noise(u*21,v*13)+.27*noise(u*52,v*31)+.10*noise(u*111,v*79));
   const dorsalSpeck=smooth(.50,.85,mottle)*back;
   let c=[mix(143,58,back),mix(152,75,back),mix(99,41,back)];
   c=c.map((a,i)=>mix(a,[207,205,178][i],belly*.91));
@@ -26,11 +26,11 @@ export function berthaSkinMaps(T){
   const rim=(1-smooth(.018,.095,Math.abs(r-.46)))*smooth(.05,.42,sx);
   const plate=smooth(.14,.80,sx)*(1-smooth(.38,.56,r));
   const fine=noise(u*470,v*420)-.5;
-  const lateralTop=.20+.055*Math.sin(z*9);
-  const pore=(1-smooth(.013,.033,Math.abs(top-lateralTop)))*(1-smooth(.06,.22,Math.abs((u*70+.3)%1-.5)))*flank*trunk;
+  const lateralTop=.20+.055*Math.sin(z*9)+.013*(noise(u*54,v*7)-.5);
+  const poreCell=u*70+.3;const poreSeed=hash(Math.floor(poreCell),7);const pore=(1-smooth(.009,.024,Math.abs(top-lateralTop)))*(1-smooth(.035,.16,Math.abs(poreCell%1-(.5+.14*(poreSeed-.5)))))*flank*trunk*(.55+.45*poreSeed);
   const scaleTone=trunk*((seed-.5)*.085+rim*.065-plate*.025);
   const micro=(n-.5)*.19+fine*.035+scaleTone;
-  c=c.map(a=>clamp(a*(1+micro)*(1-pore*.29),0,255));
+  c=c.map(a=>clamp(a*(1+micro)*(1-pore*.18),0,255));
   // Head mottling and subtle opercular shading.
   const cheek=(1-trunk)*flank*Math.exp(-Math.pow((z-.34)/.08,2))*Math.exp(-Math.pow((top+.10)/.65,2));
   c=c.map((a,i)=>mix(a,[153,158,112][i],cheek*.23));
@@ -39,6 +39,8 @@ export function berthaSkinMaps(T){
   const k=(y*W+x)*4;albedo.set([Math.round(c[0]),Math.round(c[1]),Math.round(c[2]),255],k);
   const hb=Math.round(h*255),rb=Math.round(rgh*255);height.set([hb,hb,hb,255],k);rough.set([rb,rb,rb,255],k);
  }
+ // Blend the longitudinal dorsal seam on all maps without a visible hard join.
+ for(const data of [albedo,height,rough])for(let y=0;y<4;y++){const w=(4-y)/8;for(let x=0;x<W;x++)for(let k=0;k<3;k++){const a=(y*W+x)*4+k,b=((H-1-y)*W+x)*4+k,lo=data[a],hi=data[b];data[a]=Math.round(mix(lo,hi,w));data[b]=Math.round(mix(hi,lo,w));}}
  function texture(data,srgb=false){const t=new T.DataTexture(data,W,H,T.RGBAFormat);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;}
  return {map:texture(albedo,true),bumpMap:texture(height),roughnessMap:texture(rough)};
 }
