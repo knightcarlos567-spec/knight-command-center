@@ -6,7 +6,7 @@ export const bassClasses=Object.freeze([
  {id:'juvenile',inches:6,count:4,body:1,period:9},
  {id:'subadult',inches:10,count:3,body:1,period:12},
  {id:'adult',inches:16,count:2,body:1,period:16},
- {id:'large',inches:22,count:1,body:1.12,period:23},
+ {id:'large',inches:25,count:1,body:1.22,period:32,weightLb:10,displayName:'Old Henry'},
  {id:'trophy',inches:28,count:1,body:1.32,period:40,weightLb:20,sex:'female'}
 ]);
 const basSites=[[-1.4,-3.5,1.25],[1.1,-7,1.4],[-3.6,-9.5,1.2],[3,-13,1.5],[-4,-17,1.65],[1.4,-8.5,2.15]];
