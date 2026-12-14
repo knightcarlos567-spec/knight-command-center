@@ -18,9 +18,10 @@ export function installCleanView({clearInput,mobileMode}){
  body.clean-view #cleanMenu #fishMenu{margin-top:5px}
  body.clean-view #cleanMenu #status,body.clean-view #cleanMenu #hint,body.clean-view #cleanMenu [data-phone-detail]{position:static!important;max-width:100%!important;display:block;transform:none!important;margin:5px 0;color:#d7e7da}
  body.clean-view #cleanMenu #reset{position:static!important}
- body.clean-view #expandedLakeMap{top:calc(env(safe-area-inset-top) + 8px)!important}
+ body.clean-view #expandedLakeMap{top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 16px)!important;left:calc(env(safe-area-inset-left) + 16px)!important;display:flex;flex-direction:column-reverse;align-items:flex-start}
+ body.clean-view #lakeMapDetails{margin-top:0!important;margin-bottom:5px;overscroll-behavior:contain;touch-action:pan-y}
  body.clean-view:not(.clean-swim) #swim{display:none!important}
- body.clean-view #swim{z-index:11;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 12px);touch-action:none}
+ body.clean-view #swim{z-index:11;left:calc(env(safe-area-inset-left) + 20px);top:calc(env(safe-area-inset-top) + 24px);bottom:auto;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
  body.clean-view.clean-immersive #expandedLakeMap,body.clean-view.clean-immersive #swim,body.clean-view.clean-immersive #depth,body.clean-view.clean-immersive #cleanSwim,body.clean-view.clean-immersive #cleanMenu{display:none!important}
  body.clean-view #cleanMenu button:focus-visible,body.clean-view #cleanDock button:focus-visible{outline:3px solid #e0eeac;outline-offset:2px}
  @media(max-height:430px) and (orientation:landscape){body.clean-view #cleanMenu{width:min(320px,44vw)}}
@@ -29,7 +30,7 @@ export function installCleanView({clearInput,mobileMode}){
  home.href='./mobile.html';home.style.cssText='display:block;color:#e7ddb7;padding:8px 0;min-height:44px';
  menu.setAttribute('aria-label','Lake controls');menu.hidden=true;toggle.setAttribute('aria-controls',menu.id);toggle.setAttribute('aria-expanded','false');swim.setAttribute('aria-pressed','false');
  dock.append(toggle);menu.append(swim);body.append(dock,menu);
- const intro=make('p',null,mobileMode?'Left thumb to swim or fly · drag water to look.':'Use WASD or arrow keys to swim · Q/E for depth · drag water to look.');const close=make('button','closeLakeControls','✕');close.setAttribute('aria-label','Close controls');close.onclick=()=>setMenu(false);menu.append(close,intro,immersive);
+ const intro=make('p',null,mobileMode?'Top-left joystick to swim or fly · bottom-left map · drag water to look.':'Use WASD or arrow keys to swim · Q/E for depth · drag water to look.');const close=make('button','closeLakeControls','✕');close.setAttribute('aria-label','Close controls');close.onclick=()=>setMenu(false);menu.append(close,intro,immersive);
  for(const id of ['phoneBar','phoneOptions','predatorControls']){const e=by(id);if(e)menu.append(e)}
  const standaloneLamp=by('lakeFlashlight');if(standaloneLamp&&!menu.contains(standaloneLamp)){standaloneLamp.style.position='static';menu.append(standaloneLamp)}
  for(const e of doc.querySelectorAll('[data-phone-detail]'))if(!menu.contains(e))menu.append(e);
