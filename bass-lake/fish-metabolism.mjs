@@ -4,7 +4,7 @@
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export function mealEnergy(preyLength,predatorLength,species){
  if(!Number.isFinite(preyLength)||!Number.isFinite(predatorLength)||preyLength<=0||predatorLength<=0)return 0;
- const ratio=clamp(preyLength/predatorLength,0,.4);
+ const ratio=clamp(preyLength/predatorLength,0,.55);
  return clamp(5.5*ratio**2.4*(species==='crayfish'?.72:1),.012,.65);
 }
 export function createMetabolism(length,phase=0){
