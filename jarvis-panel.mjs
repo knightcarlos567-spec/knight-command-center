@@ -36,7 +36,7 @@ if(!document.querySelector('knight-jarvis')){
  by('open').onclick=()=>{if(dialog.open)return;if(typeof dialog.showModal!=='function'){display('This browser does not support the command dialog.');return;}document.dispatchEvent(new CustomEvent('knight-jarvis-open'));dialog.showModal();by('open').setAttribute('aria-expanded','true');};
  by('close').onclick=()=>dialog.close();
  function stopVoice(){clearTimeout(greetingTimer);greetingTimer=0;const r=recognition;recognition=null;if(r){try{r.abort();}catch{}}const u=speaking;speaking=null;if(u){try{window.speechSynthesis.cancel();}catch{}}by('mic').textContent='Start microphone';by('mic').disabled=!Rec;}
- dialog.addEventListener('close',()=>{stopVoice();by('open').setAttribute('aria-expanded','false');by('open').focus();});
+ dialog.addEventListener('close',()=>{stopVoice();by('open').setAttribute('aria-expanded','false');document.dispatchEvent(new CustomEvent('knight-jarvis-close'));by('open').focus();});
  dialog.addEventListener('keydown',e=>e.stopPropagation());
  dialog.addEventListener('pointerdown',e=>e.stopPropagation());
  shadow.querySelector('form').onsubmit=e=>{e.preventDefault();run(input.value);};
