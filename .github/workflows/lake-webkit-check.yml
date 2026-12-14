@@ -1,7 +1,7 @@
 name: Safari-engine lake visibility
 on:
   push:
-    branches: ['bass/natural-bass-silhouette']
+    branches: ['bass/graphics-reconstruction']
 permissions:
   contents: read
 jobs:
