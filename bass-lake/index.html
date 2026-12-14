@@ -254,8 +254,9 @@ const habitatEnabled=new URLSearchParams(location.search).get('habitat')!=='off'
 const baselineLayout=habitatEnabled?layoutMicroHabitat(surfaceHeight,gravelDeposit):{rocks:[],grass:[],twigs:[],leaves:[]};
 const timberEnabled=habitatEnabled&&new URLSearchParams(location.search).get('timber')!=='off';
 const timberCounts=timberEnabled?(await import('./restored-timber.mjs')).restoreTimber(T,scene,surfaceHeight,habitatCollision,renderer,enhancedLighting?timberShadowSegments:null):{standingTrees:0,fallenLogs:0,brushPiles:0,segments:0,collisionSegments:0,batches:0,collisionProbe:false};
-const denseRestoration=!phoneSafe&&habitatEnabled&&new URLSearchParams(location.search).get('grassRestoration')!=='off';
+const denseRestoration=(!phoneSafe||!safeOpticsBoot)&&habitatEnabled&&new URLSearchParams(location.search).get('grassRestoration')!=='off';
 const augmented=denseRestoration?(await import('./grass-restoration.mjs')).augmentGrass(baselineLayout,surfaceHeight,gravelDeposit,habitatCollision.blocked):{...baselineLayout,restorationCount:0};
+if(phoneSafe&&denseRestoration){let n=0;augmented.grass=augmented.grass.filter(p=>!p.restoration||n++%3===0).map(p=>p.restoration?{...p,blades:Math.min(3,p.blades)}:p);augmented.restorationCount=augmented.grass.filter(p=>p.restoration).length;}
 const {restorationCount,...contactLayout}=augmented;
 const heroReport=!phoneSafe&&heroVisual&&habitatEnabled&&timberEnabled?(await import('./hero-habitat.mjs')).addHeroHabitat(T,scene,surfaceHeight,habitatCollision,enhancedLighting?timberShadowSegments:null):{paths:0,casters:0,cobbles:0,triangles:0,vertices:0};
 // Grow an irregular foreground canopy while keeping every original rooted clump.
@@ -264,6 +265,7 @@ contactLayout.grass=coverUpgrade.grass;
 const {rockClear}=await import('./habitat-clearance.mjs');
 contactLayout.rocks=contactLayout.rocks.filter(p=>rockClear(habitatCollision.blocked,p.x,p.y,p.z,Math.max(p.r,p.rz)));
 window.getLakeHabitatUpgrade=()=>({extraCoverCount:coverUpgrade.extraCoverCount,coverBedCount:coverUpgrade.coverBedCount,totalPlants:contactLayout.grass.length,tallCoverCount:contactLayout.grass.filter(p=>p.tallCover).length,additionalSolidCover:heroReport.additionalCover??0});
+if(phoneSafe&&denseRestoration){let n=0;contactLayout.grass=contactLayout.grass.filter(p=>!p.tallCover||n++%3===0).map(p=>p.tallCover?{...p,blades:Math.min(3,p.blades)}:p);}
 if(heroVisual)contactLayout.grass=contactLayout.grass.map(p=>p.restoration&&!p.tallCover&&p.z> -11?{...p,height:p.height*(1.16+.42*(.5+.5*Math.sin(p.x*2.1+p.z*1.7))),hero:true,realism}:p);
 const habitatCounts=buildMicroHabitat(T,scene,surfaceHeight,gravelDeposit,habitatEnabled,contactLayout);
 // Bake localized contact occlusion into a world-space texture once. It is not a cast shadow;
