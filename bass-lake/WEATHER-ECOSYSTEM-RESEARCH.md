@@ -1,0 +1,20 @@
+# Project Deepwater — weather ecosystem research baseline
+All fish counts, preferred ranges, rates, weights and water profiles are **illustrative scenario parameters** unless explicitly identified as an observation. This is not a surveyed lake or a validated fisheries forecast.
+
+## Evidence and implementation
+- Largemouth bass winter activity and metabolic costs: https://www.sciencedirect.com/science/article/pii/S1095643324001351 ; lower cold-water activity, not zero feeding. Seasonal activity curve is an authored approximation.
+- Winter dissolved oxygen habitat selection: https://pubmed.ncbi.nlm.nih.gov/19199559/ ; use oxygen as a habitat constraint, not depth alone.
+- Bass home range and movement: https://doi.org/10.2307/1934557 ; https://doi.org/10.1080/02705060.2008.9664247 ; individual site fidelity and variable movement. Trophy relocation uses reachable cover, not a guaranteed dominance hierarchy.
+- Prey body depth and gape: https://doi.org/10.1577/1548-8659(1991)120%3C0500:EAOPSB%3E2.3.CO;2 ; https://www.usgs.gov/publications/prey-vulnerability-peacock-cichlids-and-largemouth-bass-based-predator-gape-and-prey ; relative prey length and body depth are separate restrictions. A two-pound bass is not automatically edible; length, girth and escape matter.
+- Schooling prey and woody cover: https://doi.org/10.1080/00028487.2015.1027002 ; https://experts.illinois.edu/en/publications/effects-of-prey-behavior-and-woody-habitat-complexity-on-foraging/ ; predator/prey response varies with species and size. Wolf Pack pressure is an explicit exploratory hypothesis, not proven organized cooperative hunting.
+- Threadfin shad: https://tpwd.texas.gov/huntwild/wild/species/threadfinshad/ ; cold sensitivity, schooling forage.
+- Golden shiner: https://tpwd.texas.gov/huntwild/wild/species/goldenshiner/ ; distinct forage species; current visual model is provisional.
+- Bluegill, black crappie and channel catfish: https://tpwd.texas.gov/huntwild/wild/species/ ; https://tpwd.texas.gov/huntwild/wild/species/ccf/ ; distinct feeding niches, cover and low-light behavior. Giant channel catfish is a scenario specimen, not a measured fish.
+- Common carp winter aggregation: https://www.usgs.gov/publications/seasonal-distribution-aggregation-and-habitat-selection-common-carp-clear-lake-iowa ; https://digitalcommons.unl.edu/ncfwrustaff/180/ ; winter shoaling may occur below 10 C, locations variable. Current provisional carp model implements bottom browsing, thermal and oxygen preference; full aggregation study calibration remains open.
+- Rainbow trout: https://nas.er.usgs.gov/queries/factsheet.aspx?SpeciesID=910 ; https://doi.org/10.1080/07438140609353894 ; cool oxygenated habitat, not necessarily deepest water. Current provisional trout model implements movement and thermal/oxygen preference, not complete seasonal life cycle.
+- Crayfish: https://www.pubs.ext.vt.edu/420/420-524/420-524.html ; shelter, detritus/invertebrate diet and often nocturnal activity.
+- Lake temperature and oxygen: weather-informed heuristic with seasonal mixing, air-temperature history and wind. Weather data from Open-Meteo if available at lake entry; seasonal fallback otherwise. Water temperature and dissolved oxygen are estimates. No ice assumption. Do not use marine sea temperature as reservoir temperature.
+- Aerial view shows live positions from the existing simulation, with depth-tinted terrain and enlarged symbols, not separate artificial trajectories or a photoreal aerial camera.
+
+## Still required
+Species-specific validated consumption and metabolism parameters, full day/night and seasonal migrations for all taxa, carp and trout production-quality meshes, invertebrate population cycles and fish recruitment balance, dominance and prey avoidance calibration, real-world measured profiles and field validation. Salamanders are not assumed present without local species evidence. School pressure is not a guarantee that a ball forms or that fish are driven to the surface. Existing model food-web pools and visible fish counts are separate representations.
