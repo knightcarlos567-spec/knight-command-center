@@ -1,3 +1,4 @@
+import {edible,feedingWindow} from './weather-biology.mjs';
 // Phase 9: bounded, qualitative habitat selection and individual biological state.
 // Sources: https://www.fws.gov/species/largemouth-bass-micropterus-salmoides
 // https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/largemouth-bass/
@@ -10,9 +11,9 @@ const vec=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 export function biologyProfile(species,length,env,hour){
  if(!Number.isFinite(length)||length<=0||!Number.isFinite(hour)||!env||!['tempC','oxygenMgL','relativeLight'].every(k=>Number.isFinite(env[k])))throw RangeError('Invalid biological sample');
  const cat=species==='channel-catfish',bass=species==='largemouth-bass',juvenile=bass&&length<.18;
- const comfort=cat?26:25,thermal=clamp(1-Math.abs(env.tempC-comfort)/22);
+ const comfort=cat?26:25,thermal=clamp(Math.min(1,Math.pow(2,(env.tempC-comfort)/10))*clamp(1-Math.max(0,env.tempC-comfort)/13));
  const oxygen=clamp((env.oxygenMgL-1.5)/4.5),night=hour<6||hour>=18,twilight=(hour>=5&&hour<9)||(hour>=16&&hour<20);
- return {thermal,oxygen,stress:Math.max(1-thermal,1-oxygen),activity:thermal*oxygen*(cat?(night?1:.55):bass?(twilight?1:night?.42:.68):night?.48:.78),coverWeight:juvenile?1.25:bass?.85:.65,juvenile};
+ return {thermal,oxygen,stress:Math.max(1-thermal,1-oxygen),activity:thermal*oxygen*(cat?(night?1:.55):bass?(env.tempC<17?(hour>=10&&hour<16?1:.55):twilight?1:night?.42:.68):night?.48:.78),coverWeight:juvenile?1.25:bass?.85:.65,juvenile};
 }
 export function chooseHabitat(state,candidates,{sample,wet,cover=()=>0,prey=[],threats=[],hour=12,territory=4}){
  const p=state.position,home=state.home;let best=null,score=-Infinity;
@@ -22,7 +23,7 @@ export function chooseHabitat(state,candidates,{sample,wet,cover=()=>0,prey=[],t
   if(!Array.from({length:n},(_,i)=>(i+1)/n).every(t=>wet(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,p.z+(q.z-p.z)*t)))continue;
   const env=sample(q.x,q.y,q.z),b=biologyProfile(state.species,state.length,env,hour);
   const threat=threats.reduce((m,t)=>t.length>state.length*2.5?Math.max(m,clamp(1-dist(q,t)/2.5)):m,0);
-  const food=prey.reduce((m,t)=>t.length<state.length*.4?Math.max(m,clamp(1-dist(q,t)/2.4)):m,0);
+  const food=prey.reduce((m,t)=>edible(state.length,t)?Math.max(m,clamp(1-dist(q,t)/2.4)):m,0);
   const v=2.8*b.oxygen+1.0*b.thermal+b.coverWeight*clamp(cover(q.x,q.y,q.z))+.65*food-2.1*threat-.14*dist(p,q);
   if(v>score){best={...q};score=v;}
  }
