@@ -8,7 +8,7 @@ if(!document.querySelector('knight-jarvis')){
  shadow.innerHTML=`
  <style>
  :host{position:fixed;z-index:10000;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));font:14px system-ui,sans-serif;color:#e3f3f3}
- :host([lake]){top:35%;bottom:auto}
+ :host([lake]){top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));bottom:auto}:host([lake]) #open{width:44px;height:44px;min-height:44px;padding:0;justify-content:center;gap:0;font-size:0;opacity:.78;box-shadow:none}:host([lake]) #open svg{width:18px;height:18px}:host([lake]) #open:hover,:host([lake]) #open:focus-visible{opacity:1}
  *{box-sizing:border-box}button,input,a{font:inherit}button{min-height:44px;cursor:pointer;color:#e3f3f3;border:1px solid #6b969d;border-radius:8px;padding:8px 12px;background:#193640}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #b5f6e6;outline-offset:2px}button:disabled{opacity:.55;cursor:default}
  #open{border-radius:30px;background:#133642f5;box-shadow:0 4px 22px #0006;font-weight:700;letter-spacing:.08em;display:flex;align-items:center;gap:8px}#open svg{width:21px;height:21px;flex-shrink:0}
  dialog{color:#e3f3f3;background:#102730;border:1px solid #65888c;border-radius:15px;width:min(480px,calc(100vw - 28px));max-height:min(90dvh,640px);overflow:auto;margin:auto;padding:18px;box-shadow:0 16px 80px #0009;overscroll-behavior:contain}dialog::backdrop{background:#030c13b8}

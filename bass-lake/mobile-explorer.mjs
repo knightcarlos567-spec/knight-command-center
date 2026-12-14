@@ -45,13 +45,13 @@ export function installMobileExplorer({status,hint,canvas,pad,depth,reset,clearI
  document.body.append(bar,panel);
  hint.textContent='Drag to look · hold to swim';
  pad.setAttribute('aria-label','Swimming joystick; alternative directional buttons in Explore options');
- reset.textContent='Reset view';
+ reset.textContent='R';reset.setAttribute('aria-label','Reset view');reset.title='Reset view';
  let paused=false;
  function setPaused(value){paused=value;pause.textContent=paused?'Resume':'Pause';pause.setAttribute('aria-pressed',String(paused));clearInput();onPause(paused);}
  pause.onclick=()=>setPaused(!paused);
  settings.onclick=()=>{const open=panel.hidden;panel.hidden=!open;settings.setAttribute('aria-expanded',String(open));clearInput();if(open)setPaused(true);};
  quality.onchange=()=>onQuality(quality.value);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true);});
+ let pausedForVisibility=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){pausedForVisibility=!paused;if(pausedForVisibility)setPaused(true)}else if(pausedForVisibility){pausedForVisibility=false;setPaused(false)}});
  window.addEventListener('pagehide',()=>setPaused(true));
  return {details,paused:()=>paused,setPaused,metrics:()=>({...metrics(),paused,optionsOpen:!panel.hidden,quality:quality.value})};
 }
