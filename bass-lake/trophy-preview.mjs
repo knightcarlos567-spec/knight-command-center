@@ -1,4 +1,4 @@
-import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs';
+import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=adaptive-1';
 import {edible} from './weather-biology.mjs';
 import {bassCondition,shapeCondition,huntingDrive} from './deepwater-realism.mjs';
 // Private, opt-in population preview. Crappie uses an explicitly provisional
