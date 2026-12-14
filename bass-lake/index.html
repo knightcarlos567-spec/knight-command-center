@@ -54,7 +54,7 @@ const swimBounds=expandedLake?{...expansion.bounds,clearance:.30}:null;
 const swimCeiling=expandedLake?7.70:7.4;
 let seed=8271;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 function originalHeight(x,z){return .30*Math.sin(x*.20+z*.13)+.21*Math.cos(z*.29-x*.14)+.055*Math.sin(x*.84+z*.61)+.04*Math.cos(x*1.23-z*.45)+.65/(1+Math.exp(-(x-8)*.32))-.82/(1+Math.exp((z+14)*.25))+(reservoirProfile?reservoirModule.localTerrainOffset(reservoirProfile,x,z):0)}
-function height(x,z){const original=originalHeight(x,z);return expandedLake?expansion.expandedHeight(x,z,original):original;}
+function height(x,z){const original=originalHeight(x,z),base=expandedLake?expansion.expandedHeight(x,z,original):original;if(!livingReservoir||!phoneSafe||safeOpticsBoot||base<=8)return base;const inland=Math.max(0,world.shoreRadius(x,z)-1);const ramp=T.MathUtils.smoothstep(inland,.015,.18);const hill=4.4+2.2*Math.sin(x*.034+Math.cos(z*.027))+1.6*Math.cos(z*.046-x*.023);return base+ramp*Math.max(0,hill);}
 const gridSize=livingReservoir?832:expandedLake?256:100,gridSegments=livingReservoir?(compatMode?208:mobileMode?416:832):expandedLake?(compatMode?184:368):144,gridStep=gridSize/gridSegments;
 const g=new T.PlaneGeometry(gridSize,gridSize,gridSegments,gridSegments);g.rotateX(-Math.PI/2);
 const p=g.attributes.position,colors=new Float32Array(p.count*3),c=new T.Color(),a=new T.Color(0x81735b),b=new T.Color(0x45483c);const seedBeforeTerrain=seed,bankColor=new T.Color(0x596344),beachColor=new T.Color(0x9c896b);
