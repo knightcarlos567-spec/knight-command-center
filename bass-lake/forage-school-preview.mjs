@@ -121,7 +121,7 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
   else{for(const m of groupMeshes){scene.remove(m);meshes.splice(meshes.indexOf(m),1);}}
  }
  if(!groups.length)throw Error('No safe candidate school positions');
- let acc=0,steps=0,alarmSteps=0,captures=0,threats=[],currentFlow={x:.015,y:0,z:0};
+ let acc=0,steps=0,alarmSteps=0,captures=0,threats=[],currentFlow={x:.015,y:0,z:0},thermal=1;
  const originalCount=groups.reduce((n,g)=>n+g.state.length,0);
  const profile=shiner?'shiner':'shad';
  const sight=(a,b)=>[.2,.4,.6,.8,1].every(t=>!blocked(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t));
@@ -152,7 +152,7 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
   if(g.batch){g.batch.count=g.state.length;mesh.updateMatrix();g.batch.setMatrixAt(g.state.length-1,mesh.matrix);g.batch.instanceMatrix.needsUpdate=true;g.batch.computeBoundingSphere();g.batch.visible=true}else scene.add(mesh);
   return true;
  }
- function update(dt){acc=Math.min(.2,acc+Math.max(0,dt));while(acc>=.05){
+ function update(dt){acc=Math.min(.2,acc+Math.max(0,dt)*thermal);while(acc>=.05){
   for(const g of groups){
    if(inspection||!g.state.length)continue;
    if(living&&!natural){const next=advanceRoute(g.route,g.index,g.state);if(next!==g.index)g.visits++;g.index=next;}
@@ -185,7 +185,7 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
  if(g.batch){g.batch.instanceMatrix.needsUpdate=true;if(g.state.length)g.batch.computeBoundingSphere();if(ecosystem){const c=camera.position;g.batch.visible=g.state.some(p=>Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)<29);}}
  }
  }
- function setEcosystemContext(predators,current){if(ecosystem){threats=predators;currentFlow=current;}}
+ function setEcosystemContext(predators,current,tempC=22){if(ecosystem){threats=predators;currentFlow=current;thermal=Math.max(.22,Math.min(1.1,Math.pow(2,(tempC-22)/10)));}}
  // Suction moves the actual prey along a short, collision-checked path.
  function drawToward(id,target,maxDistance,dt=.05){
   if(!ecosystem||!Number.isFinite(maxDistance)||maxDistance<0)return false;
