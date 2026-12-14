@@ -11,7 +11,7 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export function bassCondition(r){
  const v=.045*Math.sin(r.phase*1.37+r.length*8);
  if(r.id==='trophy')return {name:'Big Bertha',belly:.88,width:.30,temperament:.78,style:'ambush'};
- if(r.id==='large')return {name:'Heavyweight',belly:.48+v,width:.15,temperament:.83,style:'ambush'};
+ if(r.id==='large')return {name:r.displayName??'Heavyweight',belly:.48+v,width:.15,temperament:.83,style:'ambush'};
  if(r.id==='wolf')return {name:'Roamer',belly:.015+v,width:-.10+v,temperament:1.1+v,style:'roaming'};
  return {name:r.id==='adult'?'Adult bass':'Young bass',belly:.14+v,width:.035+v,temperament:.92+v,style:r.id==='adult'?'ambush':'individual'};
 }
