@@ -30,7 +30,7 @@ export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail})
  col*=.91+.13*ripples*detail+.10*fine*fade*detail;
  float d=length(w-cameraPosition);
  vec3 transmission=exp(-d*vec3(.060,.028,.038));
- col=mix(vec3(.09,.23,.19),col,transmission);
+ col=mix(waterColor,col,transmission);col=mix(col,waterColor,smoothstep(18.,46.,d));
  gl_FragColor=vec4(clamp(col,0.,.82),1.);
  #include <colorspace_fragment>
  }`});
