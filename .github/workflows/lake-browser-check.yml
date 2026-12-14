@@ -21,6 +21,7 @@ jobs:
           node bass-lake/weather-biology.test.mjs
           node bass-lake/live-lake-weather.test.mjs
           node bass-lake/aerial-flight.test.mjs
+          node bass-lake/lake-legends.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser
           npm install --prefix /tmp/knight-browser --no-save --package-lock=false playwright@1.51.1
@@ -94,6 +95,7 @@ jobs:
             await page.waitForFunction(()=>window.lakeInitializationError||window.lakeInitializationStage==='ready',{},{timeout:90000});
             const weatherStartup=await page.evaluate(()=>({error:window.lakeInitializationError,stage:window.lakeInitializationStage,status:document.getElementById('status')?.textContent}));console.log('Weather startup',JSON.stringify(weatherStartup));if(weatherStartup.error)throw Error(weatherStartup.error);
             assert(await page.evaluate(()=>getWeatherScenario().waterEstimated),'Estimated water explicitly labeled');
+            const legends=await page.evaluate(()=>getLakeLegends());console.log('Lake Legends roster',JSON.stringify(legends));assert(legends.length===7&&legends.every(l=>l.available&&Math.abs(l.target.length-l.inches*.0254)<.00001),'All seven named giants spawned at their assigned size');
             assert(await page.evaluate(()=>getAdditionalFish().some(f=>f.species==='common-carp')&&getAdditionalFish().some(f=>f.species==='rainbow-trout')),'Carp and trout preview spawned');
             await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
             assert(await page.evaluate(()=>lakeFirstFramePixels.distinct>=3&&lakeFirstFramePixels.bright>=10&&getLakeRuntime().phoneSafe),'Visible phone-safe pixels in actual render buffer');
@@ -111,6 +113,7 @@ jobs:
             assert(await page.evaluate(()=>getTrophyPopulation().animals.some(a=>a.key==='large-0'&&a.weightLb===10)),'Old Henry present');
             await page.locator('#cleanToggle').tap();await page.locator('#fishToggle').tap();await page.locator('#findHenry').tap();
             assert(await page.evaluate(()=>getAerialScene().following==='large-0'),'Old Henry aerial tracking');
+            for(const l of legends.slice(2)){await page.locator('#cleanToggle').tap();await page.locator('#fishToggle').tap();await page.locator('#findLegend-'+l.key).tap();assert(await page.evaluate(k=>getAerialScene().following===k,l.key),'Aerial tracks '+l.name);assert(!(await page.evaluate(()=>getCleanView().menuOpen)),'Legend selection dismisses drawer');}
             const fishBefore=await page.evaluate(()=>getTrophyPopulation().ticks);
             const flightPosition=await page.evaluate(()=>getAerialScene().position);
             assert(!(await page.evaluate(()=>getCleanView().menuOpen)),'Fish observation dismisses controls');await page.locator('#cleanToggle').tap();await page.locator('#aerialToggle').tap();
