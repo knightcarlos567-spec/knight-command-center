@@ -13,7 +13,7 @@ export function compactFishGeometry(T,species='largemouth-bass'){
    if(!shad&&!cat&&!blue&&!trout)c=c.map(v=>v*(1-.48*flank*(.7+.3*Math.sin(t*91)))*(.92+.08*Math.cos(t*42)));
    if(blue)c=c.map(v=>v*(1-.25*Math.pow(Math.max(0,Math.sin(t*55)),4)));
    if(trout){const spot=Math.pow(Math.max(0,Math.sin(t*121+Math.cos(a*37))*Math.cos(a*53)),9);c=c.map((v,k)=>v*(1-.55*spot)*(1-.25*flank)+flank*[.16,.045,.07][k]);}
-   colors.push(...c.map(v=>Math.max(0,Math.min(1,v))));
+   const gill=1-smooth(.014,.033,Math.abs(t-.22-.038*y));if(!shad)c=c.map(v=>v*(1-.23*gill*(1-Math.abs(y)*.5)));colors.push(...c.map(v=>Math.max(0,Math.min(1,v))));
    if(i<rows&&j<sides){const n=i*(sides+1)+j;idx.push(n,n+1,n+sides+1,n+1,n+sides+2,n+sides+1)}
   }
  }
@@ -27,7 +27,7 @@ export function compactFishGeometry(T,species='largemouth-bass'){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
 export function compactFishAsset(T,species){
- const scene=new T.Group(),mesh=new T.Mesh(compactFishGeometry(T,species),new T.MeshStandardMaterial({vertexColors:true,roughness:.78,side:T.DoubleSide}));mesh.material.name='Compact_'+species;mesh.name='CompactBody';scene.add(mesh);
+ const scene=new T.Group(),mesh=new T.Mesh(compactFishGeometry(T,species),new T.MeshStandardMaterial({vertexColors:true,roughness:.78,side:T.DoubleSide}));mesh.material.name='Compact_'+species;mesh.material.userData.habitat='fish';mesh.name='CompactBody';scene.add(mesh);
  const eyeMat=new T.MeshBasicMaterial({color:0x17221a});for(const s of [-1,1]){const eye=new T.Mesh(new T.SphereGeometry(.015,10,7),eyeMat);eye.name='Eye'+s;eye.position.set(s*.061,.045,.315);scene.add(eye)}
  const track=new T.NumberKeyframeTrack('CompactBody.rotation[y]',[0,.25,.5,.75,1],[0,.035,0,-.035,0]);const idle=new T.NumberKeyframeTrack('CompactBody.rotation[y]',[0,.5,1],[0,.025,0]);
  return {scene,animations:[new T.AnimationClip('Swim',1,[track]),new T.AnimationClip('Idle',1,[idle])]};
