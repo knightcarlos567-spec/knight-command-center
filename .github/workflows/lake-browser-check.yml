@@ -12,6 +12,12 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for f in bass-lake/*.mjs; do node --check "$f"; done
+          node bass-lake/habitat-clearance.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser
           npm install --prefix /tmp/knight-browser --no-save --package-lock=false playwright@1.51.1
@@ -29,9 +35,37 @@ jobs:
             page.on('pageerror',e=>errors.push(e.message));
             page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
             await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
-            await page.locator('a[href*="livingForage"]').first().click();
-            await page.waitForSelector('canvas',{timeout:90000});
-            await page.waitForTimeout(12000);
+            await page.locator('#enterLivingReservoir').click();
+            await page.waitForFunction(()=>typeof getCleanView==='function'&&typeof getLakeRuntime==='function',{},{timeout:180000});
+            const assert=(v,msg)=>{if(!v)throw Error(msg)};
+            const state=()=>page.evaluate(()=>getCleanView());
+            assert(!(await state()).menuOpen&&!(await state()).movement,'HUD starts collapsed');
+            assert(await page.locator('#cleanToggle').isVisible(),'Restore controls visible');
+            assert(!(await page.locator('#swim').isVisible()),'Joystick tucked away');
+            await page.locator('#cleanSwim').tap();assert(await page.locator('#swim').isVisible(),'Swim toggle reveals movement');
+            await page.locator('#cleanSwim').tap();
+            await page.locator('#cleanToggle').tap();assert((await state()).menuOpen,'Controls menu opens');
+            await page.locator('#fishToggle').tap();assert(await page.locator('#findBertha').isVisible(),'Fish tracking remains accessible');
+            await page.locator('#lakeFlashlight').tap();assert(await page.evaluate(()=>getExpandedLake().flashlight),'Flashlight still works');
+            await page.locator('#cleanImmersive').tap();assert((await state()).immersive,'Immersive mode enabled');
+            assert(!(await page.locator('#expandedLakeMap').isVisible()),'Map hidden in immersive mode');
+            const coverage=await page.locator('#cleanToggle').evaluate(e=>{const r=e.getBoundingClientRect();return 1-r.width*r.height/(innerWidth*innerHeight)});
+            assert(coverage>.90,'Immersive viewing area exceeds 90%');
+            await page.locator('#cleanToggle').tap();assert(!(await state()).immersive,'Controls restore');
+            await page.locator('#lakeMapToggle').tap();assert(await page.locator('#lakeMapDetails').isVisible(),'Map remains accessible');
+            await page.locator('[data-destination="timber"]').tap();assert(await page.evaluate(()=>getExpandedLake().selected==='timber'),'Map destination works');
+            const runtime=await page.evaluate(()=>getLakeRuntime());assert(!runtime.shaderFailure&&!runtime.contextLost,'WebGL intact');
+            const lake=await page.evaluate(()=>getExpandedLake());assert(lake.destinations.every(d=>d.safe),'All map destinations safe');
+            assert(lake.habitat.rocks>50&&lake.habitat.timber>20&&lake.habitat.pads>500,'Habitat retained');
+            assert(await page.evaluate(()=>getTrophyPopulation().allSafe&&getCandidateSchool().allWet),'Fish remain in navigable water');
+            await page.setViewportSize({width:844,height:390});
+            await page.locator('#cleanToggle').tap();assert(await page.locator('#cleanMenu').isVisible(),'Landscape drawer opens');
+            assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
+            await page.locator('#cleanToggle').tap();
+            await page.setViewportSize({width:1280,height:720});
+            await page.locator('#cleanToggle').click();assert(await page.locator('#cleanMenu').isVisible(),'Desktop-width drawer opens');
+            await page.locator('#cleanToggle').click();
+            console.log('Compact HUD / immersive / tracking / map / WebGL / landscape / desktop-width passed',coverage);
             console.log((await page.locator('body').innerText()).slice(0,3000));
             console.log('Browser errors:',errors);
             if(errors.length)throw Error(errors.join('\n'));

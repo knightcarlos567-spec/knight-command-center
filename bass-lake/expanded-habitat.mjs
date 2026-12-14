@@ -1,7 +1,8 @@
+import {clearRegionalHabitat} from './habitat-clearance.mjs';
 import {plantSites,regionAt} from './expanded-terrain.mjs';
 // Regional batched meshes; no third-party art or per-plant draw calls.
 export function buildExpandedHabitat(T,{scene,ground,collision,waterTime,waterSurface,waterColor,waterSun,lakeOptics,world=null}){
- const layout=(world?.plantSites??plantSites)(ground),groups=new Map(),o=new T.Object3D(),up=new T.Vector3(0,1,0),a=new T.Vector3(),b=new T.Vector3();
+ const {layout,segments,report}=clearRegionalHabitat((world?.plantSites??plantSites)(ground),ground),groups=new Map(),o=new T.Object3D(),up=new T.Vector3(0,1,0),a=new T.Vector3(),b=new T.Vector3();
  const materials=[];
  function material(color,roughness=.85){const m=new T.MeshStandardMaterial({color,roughness,side:T.DoubleSide});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,{waterTime,waterSurface,waterColor,waterSun,lakeLamp:waterTime.lamp??{value:0}});s.vertexShader='varying vec3 extWorld;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
@@ -37,10 +38,10 @@ export function buildExpandedHabitat(T,{scene,ground,collision,waterTime,waterSu
   const grass=(layout.grass??[]).filter(p=>p.region===region),benthos=(layout.benthos??[]).filter(p=>p.region===region);
   batch(region,'Submerged pondweed and ribbon grass',grassGeo,grassMat,grass.flatMap(p=>Array.from({length:5},(_,i)=>({...p,angle:p.angle+i*1.25,h:p.height*(.65+i*.08)}))),(o,p)=>{o.position.set(p.x,p.y,p.z);o.rotation.set(.17,p.angle,.13);o.scale.set(.065,p.h,1)});
   batch(region,'Benthic invertebrate habitat markers',rockGeo,benthicMat,benthos,(o,p)=>{o.position.set(p.x,p.y+.025,p.z);o.scale.set(p.radius,.025,p.radius*.38);o.rotation.y=p.angle});
-  const branches=trees.flatMap(p=>{const end=p.fallen?{x:p.x+Math.cos(p.angle)*p.height,y:ground(p.x+Math.cos(p.angle)*p.height,p.z+Math.sin(p.angle)*p.height)+.25,z:p.z+Math.sin(p.angle)*p.height}:{x:p.x+.25,y:p.y+p.height,z:p.z-.12};const start={x:p.x,y:p.y+.08,z:p.z};return [{a:start,b:end,r:p.radius},...Array.from({length:3},(_,i)=>{const t=.35+i*.17,q={x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t,z:start.z+(end.z-start.z)*t},ang=p.angle+i*2.1;return {a:q,b:{x:q.x+Math.cos(ang)*1.1,y:Math.min(7.7,q.y+.9),z:q.z+Math.sin(ang)*1.1},r:p.radius*.38}})]});
+  const branches=trees.flatMap(p=>segments.get(p)??[]);
   batch(region,'Flooded trunks and branches',woodGeo,woodMat,branches,(o,p)=>{cylinder(o,p.a,p.b,p.r);collision.capsule(p.a,p.b,p.r)});
  }
  let visibleRegions=0;
  function update(camera){visibleRegions=0;for(const [name,g] of groups){g.visible=g.children.some(m=>{const b=m.boundingSphere;return Math.hypot(camera.position.x-b.center.x,camera.position.z-b.center.z)<b.radius+38});if(g.visible)visibleRegions++}}
- return {update,cover:()=>[...(layout.grass??[]).filter((_,i)=>i%9===0),...layout.pads.filter((_,i)=>i%7===0).map(p=>({...p,height:7.84-p.y}))],metrics:()=>({pads:layout.pads.length,reeds:layout.reeds.length,rocks:layout.rocks.length,timber:layout.timber.length,regions:groups.size,grass:layout.grass?.length??0,benthos:layout.benthos?.length??0,visibleRegions,batches:[...groups.values()].reduce((n,g)=>n+g.children.length,0)})};
+ return {update,cover:()=>[...(layout.grass??[]).filter((_,i)=>i%9===0),...layout.pads.filter((_,i)=>i%7===0).map(p=>({...p,height:7.84-p.y}))],metrics:()=>({clearance:report,pads:layout.pads.length,reeds:layout.reeds.length,rocks:layout.rocks.length,timber:layout.timber.length,regions:groups.size,grass:layout.grass?.length??0,benthos:layout.benthos?.length??0,visibleRegions,batches:[...groups.values()].reduce((n,g)=>n+g.children.length,0)})};
 }
