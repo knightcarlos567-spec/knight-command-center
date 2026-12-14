@@ -1,4 +1,4 @@
-import {applyObserverMaterial} from './observer-optics.mjs?v=adaptive-1';
+import {applyObserverMaterial} from './observer-optics.mjs?v=natural-1';
 import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=adaptive-1';
 import {edible} from './weather-biology.mjs';
 import {bassCondition,shapeCondition,huntingDrive} from './deepwater-realism.mjs';
