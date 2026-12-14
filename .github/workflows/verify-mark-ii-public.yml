@@ -1,4 +1,4 @@
-name: Verify public detailed bass and surface
+name: Verify public Deepwater graphics reconstruction
 on:
   push:
     branches: ['verify/mark-ii-public']
@@ -21,7 +21,7 @@ jobs:
           import {chromium,webkit,devices} from '/tmp/verify-lake/node_modules/playwright/index.mjs';
           const root='https://knightcarlos567-spec.github.io/knight-command-center/bass-lake/';
           let served=false;
-          for(let i=0;i<24;i++){const response=await fetch(root+'mobile.html?v=adaptive-verify-'+i);const html=await response.text();if(response.ok&&html.includes('surface-1')&&html.includes('Emergency viewer')){served=true;console.log('Phone-safe public landing HTTP',response.status);break}await new Promise(r=>setTimeout(r,5000))}
+          for(let i=0;i<24;i++){const response=await fetch(root+'mobile.html?v=reconstruction-verify-'+i);const html=await response.text();if(response.ok&&html.includes('reconstruction-3')&&html.includes('Emergency viewer')){served=true;console.log('Phone-safe public landing HTTP',response.status);break}await new Promise(r=>setTimeout(r,5000))}
           if(!served)throw Error('Public deployment has not reached phone-safe revision');
           for(const [engine,browser] of [['Chromium',await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})],['WebKit',await webkit.launch()]]){
           try{
@@ -29,7 +29,7 @@ jobs:
             const errors=[];
             page.on('pageerror',e=>errors.push(e.message));
             for(const [id,aerial] of [['enterLivingReservoir',false],['enterAerialReservoir',true]]){
-              await page.goto(root+'mobile.html?v=surface-1');
+              await page.goto(root+'mobile.html?v=reconstruction-3');
               await page.locator('#'+id).click();
               await page.waitForFunction(()=>window.lakeInitializationError||window.lakeInitializationStage==='ready',{},{timeout:90000});
               const err=await page.evaluate(()=>window.lakeInitializationError);
@@ -52,7 +52,7 @@ jobs:
                   if(!await page.locator('#'+button).isVisible())await page.locator('#fishToggle').tap();
                   await page.locator('#'+button).tap();
                   await page.waitForFunction(k=>getLakeRuntime().featuredDetail.visible.includes(k),key,{timeout:30000});
-                  const fishPixels=await page.evaluate(()=>checkVisibleLake());
+                  if(await page.evaluate(()=>getCleanView().menuOpen||getLakeRuntime().featuredDetail.asset!=='reconstructed'))throw Error('Reconstructed fish view not ready');const fishPixels=await page.evaluate(()=>checkVisibleLake());
                   if(fishPixels.distinct<3||fishPixels.bright<10||await page.evaluate(()=>getLakeRuntime().shaderFailure))throw Error('Detailed fish render failed '+key);
                   console.log(engine+' detailed '+key+' passed');
                   if(engine==='Chromium')console.log('LakePreview_'+key+':'+(await page.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));
