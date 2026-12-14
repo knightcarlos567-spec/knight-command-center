@@ -715,15 +715,15 @@ if(reservoirProfile){
 if(weatherDriven&&ecology){const {createAdditionalFish}=await import('./additional-fish.mjs');additionalFish=createAdditionalFish(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,world,foodField,sample:(x,y,z)=>ecology.environment().sample(x,y,z),predators:()=>trophyPopulation?.predators()??[]});window.getAdditionalFish=()=>additionalFish.prey();}
 const {createSimulationClock,daylightProfile}=await import('./lake-runtime.mjs');
 const simulationClock=createSimulationClock(.05,2);
-let ecologyClock=0,ecologyRunning=false,ecologyLight=1,ecologyHud=null,visualTick=0;
+let ecologyClock=0,ecologyRunning=false,ecologyLight=1,ecologyHud=null,visualTick=0,weatherHud=null,realClockAnchor=Date.now();
 let lightProfile=daylightProfile(12);
 if(ecology){
  const panel=document.createElement('div');panel.dataset.phoneDetail='true';panel.style.cssText='position:absolute;top:84px;left:10px;max-width:85%;font:11px system-ui;color:#e6eee3;background:#162b24db;padding:7px;border-radius:5px;z-index:4;display:flex;gap:6px;align-items:center;flex-wrap:wrap';
  ecologyHud=document.createElement('span');panel.append(ecologyHud);
  const advance=document.createElement('button');advance.textContent='+1 day';advance.onclick=()=>{ecology.advance(1);updateEcologyHud();};
  const hours=document.createElement('button');hours.textContent='+6 hours';hours.onclick=()=>{ecology.advance(.25);updateEcologyHud();};
- const play=document.createElement('button');play.textContent='Run clock';play.onclick=()=>{ecologyRunning=!ecologyRunning;play.textContent=ecologyRunning?'Pause clock':'Run clock';};
- for(const b of [advance,hours,play])b.style.cssText='position:static;flex:0 0 auto;padding:6px 9px;touch-action:manipulation';panel.append(advance,hours,play);if(weatherDriven){const note=document.createElement('small');note.textContent='Ramona weather-informed scenario · water temperature and oxygen estimated, not measured';panel.append(note)}document.body.append(panel);
+ const play=document.createElement('button');play.textContent='Fast-forward clock';play.onclick=()=>{ecologyRunning=!ecologyRunning;realClockAnchor=Date.now();play.textContent=ecologyRunning?'Stop fast-forward':'Fast-forward clock';};
+ for(const b of [advance,hours,play])b.style.cssText='position:static;flex:0 0 auto;padding:6px 9px;touch-action:manipulation';panel.append(advance,hours,play);if(weatherDriven){const note=document.createElement('small');note.textContent='Ramona weather-informed scenario · water temperature and oxygen estimated, not measured';weatherHud=note;panel.append(note)}document.body.append(panel);
  window.getLivingEcosystem=()=>({model:ecology.snapshot(),visual:visualPredation.snapshot(),running:ecologyRunning,activity:bassActivity});
  window.advanceLivingEcosystem=days=>{const s=ecology.advance(days);updateEcologyHud();return s;};
 }
@@ -731,7 +731,8 @@ const baseWater=waterColor.value.clone(),baseExposure=renderer.toneMappingExposu
 const baselineSun=sun.intensity,hemisphere=scene.children.find(o=>o.isHemisphereLight),baselineHemi=hemisphere?.intensity??.7;
 function updateEcologyHud(){
  if(!ecology)return;phoneDirty=true;
- const state=ecology.snapshot(),h=state.hour,daylight=h<=6||h>=18?0:Math.sin(Math.PI*(h-6)/12);
+ const state=ecology.snapshot(),h=state.hour;if(weatherHud){const f=c=>Math.round(c*9/5+32),env=ecology.environment(),surface=env.sample(swimmer.x,7.9,swimmer.z),deep=env.sample(swimmer.x,surfaceHeight(swimmer.x,swimmer.z)+.30,swimmer.z);const w=window.getWeatherScenario?.();weatherHud.textContent=(w?.source??'Seasonal scenario')+' · estimated surface '+f(surface.tempC)+'°F · local lakebed '+f(deep.tempC)+'°F · bottom oxygen '+deep.oxygenMgL.toFixed(1)+' mg/L (estimated)';}
+ const daylight=h<=6||h>=18?0:Math.sin(Math.PI*(h-6)/12);
  const season=seasonLighting?.(state.dayOfYear);lightProfile=daylightProfile(h,waterSurface.value-swimmer.y,season?.sunrise??6,season?.sunset??18);ecologyLight=lightProfile.sun;
  sun.intensity=baselineSun*lightProfile.sun;if(hemisphere)hemisphere.intensity=baselineHemi*lightProfile.ambient;
  waterColor.value.copy(baseWater).multiplyScalar(lightProfile.water);scene.background.copy(waterColor.value);renderer.toneMappingExposure=baseExposure*lightProfile.exposure;
@@ -741,6 +742,7 @@ updateEcologyHud();
 function tickEcosystem(dt){
  if(!ecology)return;
  const delta=Math.min(.1,Math.max(0,dt));
+ if(weatherDriven&&!ecologyRunning&&Date.now()-realClockAnchor>=3600000){const hours=Math.min(24,Math.floor((Date.now()-realClockAnchor)/3600000));realClockAnchor+=hours*3600000;ecology.advance(hours/24);updateEcologyHud();}
  if(ecologyRunning){ecologyClock+=delta;if(ecologyClock>=5){const hours=Math.floor(ecologyClock/5);ecologyClock-=hours*5;ecology.advance(hours/24);updateEcologyHud();}}
  visualTick+=delta;if(visualTick<.05)return;
  const step=Math.min(.25,visualTick);visualTick=0;
