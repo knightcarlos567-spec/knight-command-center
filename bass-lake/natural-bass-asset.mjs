@@ -3,15 +3,17 @@
 export function buildNaturalBass(T){
  const root=new T.Group(),body=new T.Group();body.name='BassBody';root.add(body);
  // z, half breadth, upper contour, lower contour; nose to caudal peduncle.
- const stations=[[.49,.025,.022,-.036],[.46,.055,.045,-.059],[.40,.083,.070,-.083],[.33,.091,.104,-.092],[.25,.105,.130,-.112],[.15,.111,.146,-.131],[.03,.107,.139,-.142],[-.10,.095,.112,-.119],[-.23,.070,.083,-.082],[-.34,.040,.048,-.044],[-.40,.026,.034,-.030]];
+ const stations=[[.49,.018,.017,-.025],[.475,.047,.035,-.048],[.46,.065,.047,-.062],[.40,.083,.070,-.083],[.33,.091,.104,-.092],[.25,.105,.130,-.112],[.15,.111,.146,-.131],[.03,.107,.139,-.142],[-.10,.095,.112,-.119],[-.23,.070,.083,-.082],[-.34,.040,.048,-.044],[-.40,.026,.034,-.030]];
  function contour(z){let i=0;while(i<stations.length-2&&z<stations[i+1][0])i++;const a=stations[i],b=stations[i+1],t=Math.max(0,Math.min(1,(a[0]-z)/(a[0]-b[0])));return a.slice(1).map((v,k)=>v+(b[k+1]-v)*t)}
  function skinPoint(z,angle){const [w,top,bot]=contour(z),v=Math.cos(angle);return [Math.sin(angle)*w,v*(v>=0?top:-bot),z]}
  const p=[],ix=[],rows=64,sides=40;
  for(let i=0;i<=rows;i++){let z=.49-.89*i/rows;for(let j=0;j<=sides;j++){p.push(...skinPoint(z,2*Math.PI*j/sides));if(i<rows&&j<sides){let k=i*(sides+1)+j;ix.push(k,k+1,k+sides+1,k+1,k+sides+2,k+sides+1)}}}
+ // Close the nose and tail with indexed end caps; avoid black openings in head-on views.
+ for(const [row,z] of [[0,.49],[rows,-.40]]){const n=p.length/3;p.push(0,0,z);for(let j=0;j<sides;j++){const k=row*(sides+1)+j;if(row===0)ix.push(n,k+1,k);else ix.push(n,k,k+1)}}
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(p,3));geometry.setIndex(ix);geometry.computeVertexNormals();
  const skin=new T.MeshStandardMaterial({color:0x7c8852,roughness:.43,side:T.DoubleSide});skin.name='Skin_Bass';body.add(new T.Mesh(geometry,skin));
- const finMat=new T.MeshStandardMaterial({color:0x697b49,roughness:.66,side:T.DoubleSide,vertexColors:true});finMat.name='Fin_Bass';
- function fin(base,edge){const pp=[],cc=[],ii=[];for(let j=0;j<edge.length;j++){const t=j/(edge.length-1),a=base(t),b=edge[j];for(let k=0;k<5;k++){const u=k/4;pp.push(...a.map((v,l)=>v+(b[l]-v)*u));const q=.67+.24*Math.sin(t*31)*u+.10*u;cc.push(q,q,q*.89);if(j<edge.length-1&&k<4){const n=j*5+k;ii.push(n,n+1,n+5,n+1,n+6,n+5)}}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pp,3));g.setAttribute('color',new T.Float32BufferAttribute(cc,3));g.setIndex(ii);g.computeVertexNormals();body.add(new T.Mesh(g,finMat))}
+ const finMat=new T.MeshStandardMaterial({color:0x596343,roughness:.80,side:T.DoubleSide,vertexColors:true});finMat.name='Fin_Bass';
+ function fin(base,edge){const pp=[],cc=[],ii=[];for(let j=0;j<edge.length;j++){const t=j/(edge.length-1),a=base(t),b=edge[j];for(let k=0;k<5;k++){const u=k/4;pp.push(...a.map((v,l)=>v+(b[l]-v)*u));const q=.72+.10*Math.sin(t*31)*u+.07*u;cc.push(q,q,q*.89);if(j<edge.length-1&&k<4){const n=j*5+k;ii.push(n,n+1,n+5,n+1,n+6,n+5)}}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pp,3));g.setAttribute('color',new T.Float32BufferAttribute(cc,3));g.setIndex(ii);g.computeVertexNormals();body.add(new T.Mesh(g,finMat))}
  fin(t=>[0,.133-.064*t,.22-.32*t],Array.from({length:14},(_,i)=>{const t=i/13;return [0,.137+.092*Math.sin(Math.PI*t)*(.87+.13*Math.cos(i*Math.PI)),.22-.32*t]}));
  fin(t=>[0,.101-.066*t,-.11-.25*t],Array.from({length:13},(_,i)=>{const t=i/12;return [0,.102-.042*t+.080*Math.sin(Math.PI*t),-.11-.25*t]}));
  fin(t=>[0,-.030+.060*t,-.40],Array.from({length:25},(_,i)=>{const t=i/24,y=(t-.5)*.244;return [0,y,-.51+.034*(1-Math.abs(2*t-1))]}));
@@ -20,8 +22,8 @@ export function buildNaturalBass(T){
  const lip=new T.MeshStandardMaterial({color:0x383c22,roughness:.78});lip.name='Mouth';const gill=new T.MeshStandardMaterial({color:0x4c5833,roughness:.75});gill.name='Gill';
  function line(points,r,material){const curve=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)));body.add(new T.Mesh(new T.TubeGeometry(curve,24,r,5,false),material))}
  for(const s of [-1,1]){
-   const mouth=[[.49,-.018],[.455,-.029],[.40,-.049],[.34,-.065],[.285,-.052]].map(([z,y])=>{const [w,top,bot]=contour(z);return [s*(w*Math.sqrt(Math.max(.04,1-(y/(y<0?bot:top))**2))+.0015),y,z]});line(mouth,.0031,lip);
-   const gillPoints=Array.from({length:12},(_,i)=>{const t=i/11,angle=.5+t*2.15,z=.284-.045*Math.sin(Math.PI*t);const q=skinPoint(z,s*angle);q[0]+=s*.0018;return q});line(gillPoints,.0022,gill);
+   const mouth=[[.49,-.006],[.475,-.014],[.455,-.024],[.40,-.037],[.34,-.046],[.285,-.032]].map(([z,y])=>{const [w,top,bot]=contour(z);return [s*(w*Math.sqrt(Math.max(.04,1-(y/(y<0?bot:top))**2))+.0015),y,z]});line(mouth,.0019,lip);
+   const gillPoints=Array.from({length:12},(_,i)=>{const t=i/11,angle=.5+t*2.15,z=.284-.045*Math.sin(Math.PI*t);const q=skinPoint(z,s*angle);q[0]+=s*.0018;return q});line(gillPoints,.0014,gill);
    const eye=new T.Group();eye.position.set(s*.080,.049,.375);eye.rotation.y=s*Math.PI/2;body.add(eye);
    for(const [name,color,r,z] of [['Eye',0x182017,.020,0],['Iris_Red',0x9c7836,.016,.009],['Pupil',0x101411,.0105,.019]]){const m=new T.MeshStandardMaterial({color,roughness:.21});m.name=name;const o=new T.Mesh(new T.SphereGeometry(r,16,10),m);o.scale.z=.46;o.position.z=z;eye.add(o)}
  }
