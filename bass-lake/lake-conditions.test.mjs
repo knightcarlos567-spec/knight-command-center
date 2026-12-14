@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readForecast,forecastURL} from './live-lake-weather.mjs';
+import {conditionsReport,windLabel} from './lake-conditions.mjs';
+const now=new Date('2026-12-14T20:00:00Z'),weather=readForecast({current:{temperature_2m:12,wind_speed_10m:8,wind_direction_10m:0,wind_gusts_10m:14}},now);
+assert.ok(forecastURL.includes('wind_direction_10m'));
+assert.equal(windLabel(weather),'From North · 8 mph · gusts 14 mph');
+assert.equal(windLabel({...weather,windDirectionDeg:359}),'From North · 8 mph · gusts 14 mph');
+assert.equal(windLabel({...weather,windDirectionDeg:180}),'From South · 8 mph · gusts 14 mph');
+assert.equal(windLabel({...weather,windMph:0}),'Calm');
+assert.equal(windLabel(readForecast(null,now)),'Unavailable');
+const sample=tempC=>({tempC,oxygenMgL:7,depthM:2});
+const low=conditionsReport({weather,surface:sample(10),local:sample(8),bottom:sample(7),hour:12});
+assert.equal(low.air,'54°F');assert.equal(low.surface,'50°F');assert.equal(low.level,'Low');
+const high=conditionsReport({weather,local:sample(25),hour:7,activity:'aggressive'});
+assert.equal(high.level,'High');assert.equal(high.mode,'Demo override: aggressive');
+assert.equal(conditionsReport({weather,hour:12}).level,'Unavailable');
+console.log('Conditions: wind origin, calm, fallback, temperature and activity passed');
