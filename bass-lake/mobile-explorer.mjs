@@ -51,7 +51,7 @@ export function installMobileExplorer({status,hint,canvas,pad,depth,reset,clearI
  pause.onclick=()=>setPaused(!paused);
  settings.onclick=()=>{const open=panel.hidden;panel.hidden=!open;settings.setAttribute('aria-expanded',String(open));clearInput();if(open)setPaused(true);};
  quality.onchange=()=>onQuality(quality.value);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true);});
+ let pausedForVisibility=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){pausedForVisibility=!paused;if(pausedForVisibility)setPaused(true)}else if(pausedForVisibility){pausedForVisibility=false;setPaused(false)}});
  window.addEventListener('pagehide',()=>setPaused(true));
  return {details,paused:()=>paused,setPaused,metrics:()=>({...metrics(),paused,optionsOpen:!panel.hidden,quality:quality.value})};
 }
