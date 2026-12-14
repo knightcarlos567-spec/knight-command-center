@@ -1,7 +1,7 @@
 name: Safari-engine lake visibility
 on:
   push:
-    branches: ['bass/shoreline-water-realism']
+    branches: ['bass/surface-trophy-realism']
 permissions:
   contents: read
 jobs:
