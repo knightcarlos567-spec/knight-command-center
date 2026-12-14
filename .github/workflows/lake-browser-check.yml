@@ -19,6 +19,7 @@ jobs:
           for f in bass-lake/*.mjs; do node --check "$f"; done
           node bass-lake/habitat-clearance.test.mjs
           node bass-lake/weather-biology.test.mjs
+          node bass-lake/live-lake-weather.test.mjs
           node bass-lake/aerial-flight.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser
@@ -33,10 +34,11 @@ jobs:
           const browser=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
           try {
             const page=await browser.newPage({...devices['iPhone 13']});
+            await page.clock.setFixedTime(new Date('2026-12-13T20:00:00Z'));
             const errors=[];
             page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.stack??e.message)});page.on('console',m=>{if(m.type()==='error')console.log('BROWSER ERROR',m.text())});
             page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
-            await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{daily:{temperature_2m_mean:[11,12,10,11,12,11,10,12]},current:{temperature_2m:17,wind_speed_10m:10}}}));
+            await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{daily:{time:['2026-12-12','2026-12-13','2026-12-14'],temperature_2m_mean:[11,12,10],sunrise:['2026-12-12T06:44','2026-12-13T06:45','2026-12-14T06:46'],sunset:['2026-12-12T16:43','2026-12-13T16:43','2026-12-14T16:44']},current:{temperature_2m:17,wind_speed_10m:10,cloud_cover:20,time:'2026-12-13T12:00'}}}));
             await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
             if(await page.locator('.lab-grid a').count()!==2)throw Error('Exactly two primary lake choices required');
             await page.locator('#enterLivingReservoir').click();
@@ -46,6 +48,7 @@ jobs:
             const state=()=>page.evaluate(()=>getCleanView());
             await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
             assert(await page.evaluate(()=>lakeFirstFramePixels.distinct>=3&&lakeFirstFramePixels.bright>=10&&getLakeRuntime().phoneSafe),'Visible phone-safe pixels in actual render buffer');
+            assert(await page.evaluate(()=>getLakeRuntime().lighting.daylight>.6),'Daytime test clock renders daylight');
             console.log('Phone-safe frame',JSON.stringify(await page.evaluate(()=>({pixels:lakeFirstFramePixels,runtime:getLakeRuntime()}))));
             assert(await page.evaluate(()=>{const r=getLakeRuntime();return r.renderCalls>0&&!r.shaderFailure&&!r.contextLost}),'First frame rendered before startup panel hides');
             assert(await page.locator('#up').innerText()==='U'&&await page.locator('#down').innerText()==='D'&&await page.locator('#reset').innerText()==='R','Compact U D R labels');
@@ -85,7 +88,7 @@ jobs:
             assert(await page.evaluate(()=>getLakeRuntime().surfaceStyle==='refracted-sky'),'Refracted underwater sky surface enabled');await page.mouse.move(195,260);await page.mouse.down();await page.mouse.move(195,50,{steps:10});await page.mouse.up();const surfacePixels=await page.evaluate(()=>checkVisibleLake());assert(surfacePixels.distinct>=3&&surfacePixels.bright>=10,'Looking upward renders surface');console.log('LakePreview_surface:'+(await page.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));await page.locator('#reset').tap();const photoPixels=await page.evaluate(()=>checkVisibleLake());assert(photoPixels.distinct>=3&&photoPixels.bright>=10,'Photo materials keep frame visible');
             console.log('Compact HUD / immersive / tracking / map / WebGL / landscape / desktop-width passed',coverage);
             await page.setViewportSize({width:390,height:844});
-            await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{daily:{temperature_2m_mean:[11,12,10,11,12,11,10,12]},current:{temperature_2m:17,wind_speed_10m:10}}}));
+            await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{daily:{time:['2026-12-12','2026-12-13','2026-12-14'],temperature_2m_mean:[11,12,10],sunrise:['2026-12-12T06:44','2026-12-13T06:45','2026-12-14T06:46'],sunset:['2026-12-12T16:43','2026-12-13T16:43','2026-12-14T16:44']},current:{temperature_2m:17,wind_speed_10m:10,cloud_cover:20,time:'2026-12-13T12:00'}}}));
             await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
             await page.locator('#enterAerialReservoir').click();
             await page.waitForFunction(()=>window.lakeInitializationError||window.lakeInitializationStage==='ready',{},{timeout:90000});
@@ -131,6 +134,15 @@ jobs:
             await broken.locator('#lakeRecovery').click();await broken.waitForFunction(()=>{const c=document.getElementById('lake');if(!c)return false;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return d[3]>0&&d[0]+d[1]+d[2]>0});
             assert(await broken.locator('#switch').isVisible(),'2D emergency viewer renders without WebGL');
             await broken.close();
+            await page.clock.setFixedTime(new Date('2026-12-14T04:30:00Z'));
+            await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');await page.locator('#enterLivingReservoir').click();await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+            assert(await page.evaluate(()=>getLakeRuntime().lighting.night&&getLakeRuntime().lighting.daylight===0&&getWeatherScenario().sunrise===6.75&&getLivingEcosystem().model.environment.relativeLight===0),'Live local night and exact supplied solar times');
+            console.log('Night environment',JSON.stringify(await page.evaluate(()=>({weather:getWeatherScenario(),light:getLakeRuntime().lighting,water:getExpandedLake().environment}))));
+            console.log('LakePreview_night:'+(await page.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));
+            await page.locator('#quickView').tap();assert(await page.evaluate(()=>getAerialScene().active&&getLakeRuntime().lighting.daylight===0),'Night remains night in aerial view');
+            const nightPixels=await page.evaluate(()=>checkVisibleLake());console.log('Night aerial pixels',JSON.stringify(nightPixels));assert(nightPixels.distinct>=3&&nightPixels.bright>=10,'Night aerial visible');console.log('LakePreview_nightair:'+(await page.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));
+            await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');await page.locator('#enterAerialReservoir').click();await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+            assert(await page.evaluate(()=>getAerialScene().active&&getLakeRuntime().lighting.night&&!getLakeRuntime().shaderFailure),'Direct nighttime aerial entry');
             console.log('Browser errors:',errors);
             if(errors.length)throw Error(errors.join('\n'));
           } finally {await browser.close()}

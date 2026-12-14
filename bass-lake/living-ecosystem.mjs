@@ -25,7 +25,7 @@ export function seasonalProfile(day,hour,options={}){
  if(!Number.isFinite(day)||!Number.isFinite(hour))throw RangeError('Invalid calendar');
  const d=((Math.floor(day)-1)%365+365)%365+1,h=((hour%24)+24)%24;
  const summer=.5+.5*Math.cos((d-210)*Math.PI*2/365);
- const weather=options.weatherDriven?weatherProfile(d,Math.abs(d-(options.weatherDay??d))<8?options.airMeanC:null,options.windMph??10):null;
+ const weather=options.weatherDriven?weatherProfile(d,Math.abs(d-(options.weatherDay??d))<8?options.airMeanC:null,options.windMph??10):null;if(weather&&d===options.weatherDay&&Number.isFinite(options.sunrise)&&Number.isFinite(options.sunset)&&options.sunrise<options.sunset){weather.sunrise=options.sunrise;weather.sunset=options.sunset;}if(weather&&Number.isFinite(options.cloudCover))weather.surfaceLightRelative=1-.45*Math.max(0,Math.min(100,options.cloudCover))/100;
  const surfaceTempC=options.surfaceTempC??weather?.surfaceTempC??(13+14*summer),bottomTempC=options.bottomTempC??weather?.bottomTempC??(11+5*summer);
  return {dayOfYear:d,hour:h,season:summer,environment:createLakeEnvironment({surfaceY:8,surfaceTempC,bottomTempC,...options.waterProfile,...weather,surfaceTempC,bottomTempC,surfaceOxygenMgL:options.surfaceOxygenMgL??weather?.surfaceOxygenMgL??8,bottomOxygenMgL:options.bottomOxygenMgL??weather?.bottomOxygenMgL??options.waterProfile?.bottomOxygenMgL??(7-3*summer),hour:h,currentSpeedMps:options.currentSpeedMps??weather?.currentSpeedMps??.06})};
 }
@@ -37,8 +37,8 @@ export function createLivingEcosystem(start={},options={}){
  let steps=0,carry=0;
  const total0=sum(p),ledger={feeding:0,predation:0,reproduction:0,hatching:0,maturation:0,mortality:0,recycling:0};
  let nest={state:'idle',hours:0,cycles:0};
- let cachedStep=-1,cachedCalendar=null;
- function calendar(){if(cachedStep!==steps){const t=startHour+steps;cachedCalendar=seasonalProfile(startDay+Math.floor(t/24),t%24,options);cachedStep=steps;}return cachedCalendar;}
+ let cachedStep=-1,cachedCalendar=null,liveClock=null;
+ function calendar(){if(cachedStep!==steps){const t=liveClock?liveClock.hour+steps-liveClock.step:startHour+steps;cachedCalendar=seasonalProfile((liveClock?.dayOfYear??startDay)+Math.floor(t/24),((t%24)+24)%24,options);cachedStep=steps;}return cachedCalendar;}
  const snapshot=()=>{const c=calendar();const cohorts=Object.fromEntries(['shad',...kinds].map(s=>[s,Object.fromEntries(stages.map(t=>[t.toLowerCase(),p[s+t]]))]));return {pools:{...p},cohorts,total:sum(p),initialTotal:total0,elapsedDays:steps/24,dayOfYear:c.dayOfYear,hour:c.hour,environment:c.environment.sample(0,6,0),deepEnvironment:c.environment.sample(0,1,0),nest:{...nest},ledger:{...ledger},units:'illustrative nutrient-equivalent units',renderPopulationIndependent:true};};
  function move(from,to,amount,event){const a=Math.min(p[from],Math.max(0,amount));p[from]-=a;p[to]+=a;if(event)ledger[event]+=a;return a;}
  function rate(from,to,r,event){return move(from,to,p[from]*(-Math.expm1(-Math.max(0,r)/24)),event);}
@@ -102,5 +102,5 @@ export function createLivingEcosystem(start={},options={}){
   for(let i=0;i<n;i++)step();
   return snapshot();
  }
- return Object.freeze({snapshot,advance,clock:()=>({hour:calendar().hour,elapsedDays:steps/24,nest:{...nest}}),environment:()=>calendar().environment});
+ return Object.freeze({snapshot,advance,setLiveCalendar(date){if(!Number.isInteger(date.dayOfYear)||!Number.isFinite(date.hour))return;liveClock={dayOfYear:date.dayOfYear,hour:date.hour,step:steps};cachedStep=-1;},setWeather(data){Object.assign(options,data);cachedStep=-1;},clock:()=>({hour:calendar().hour,elapsedDays:steps/24,nest:{...nest}}),environment:()=>calendar().environment});
 }
