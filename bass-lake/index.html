@@ -777,8 +777,11 @@ if(mobileMode){
  document.querySelectorAll('[data-phone-detail]').forEach(el=>phoneUI.details.append(el));
  window.getMobileExplorer=phoneUI.metrics;
  window.getLakeRuntime=()=>({simulation:simulationClock.snapshot(),lighting:{...lightProfile},fps:measuredFps,renderCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,bufferPixels:canvas.width*canvas.height,contextLost:renderer.getContext().isContextLost(),shaderFailure});
- document.addEventListener('knight-jarvis-open',()=>phoneUI.setPaused(true));
- if(document.querySelector('knight-jarvis')?.shadowRoot?.querySelector('dialog')?.open)phoneUI.setPaused(true);
+ let resumeAfterJarvis=false;
+ const pauseForJarvis=()=>{resumeAfterJarvis=!phoneUI.paused();phoneUI.setPaused(true)};
+ document.addEventListener('knight-jarvis-open',pauseForJarvis);
+ document.addEventListener('knight-jarvis-close',()=>{if(resumeAfterJarvis){resumeAfterJarvis=false;if(!document.hidden)phoneUI.setPaused(false);else document.addEventListener('visibilitychange',function resume(){if(!document.hidden){document.removeEventListener('visibilitychange',resume);if(!document.querySelector('knight-jarvis')?.shadowRoot?.querySelector('dialog')?.open)phoneUI.setPaused(false)} });}});
+ if(document.querySelector('knight-jarvis')?.shadowRoot?.querySelector('dialog')?.open)pauseForJarvis();
  status.setAttribute('aria-live','off');
 }
 // Observer controls are separate from the swim pad; camera shortcuts never move fish.
