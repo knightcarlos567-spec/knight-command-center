@@ -1,3 +1,4 @@
+import {legendFor} from './lake-legends.mjs';
 import {regionalBass,bounds as lakeBounds} from './expanded-terrain.mjs';
 // Authored demonstration population, not a survey or calibrated carrying capacity.
 // Trophy weight is an explicit scenario setting, not a length-derived measurement.
@@ -7,7 +8,7 @@ export const bassClasses=Object.freeze([
  {id:'subadult',inches:10,count:3,body:1,period:12},
  {id:'adult',inches:16,count:2,body:1,period:16},
  {id:'large',inches:25,count:1,body:1.22,period:32,weightLb:10,displayName:'Old Henry'},
- {id:'trophy',inches:28,count:1,body:1.32,period:40,weightLb:20,sex:'female'}
+ {id:'trophy',inches:31,count:1,body:1.43,period:46,weightLb:20,sex:'female'}
 ]);
 const basSites=[[-1.4,-3.5,1.25],[1.1,-7,1.4],[-3.6,-9.5,1.2],[3,-13,1.5],[-4,-17,1.65],[1.4,-8.5,2.15]];
 export function populationSites(){
@@ -24,7 +25,7 @@ export function populationSites(){
  // Two separate brush-associated crappie groups, provisional visual adaptation.
  for(let g=0;g<2;g++)for(let i=0;i<6;i++){
   const a=i*2.39996;
-  const inches=7+(i%4);
+  const inches=g===0&&i===0?legendFor('crappie-0-0').inches:7+(i%4);
   specs.push({id:'crappie',species:'black-crappie-preview',key:'crappie-'+g+'-'+i,inches,length:inches*.0254,body:1,school:g,x:(g?2.2:-2.4)+.38*Math.cos(a),z:(g?-12.5:-6.5)+.38*Math.sin(a),height:1.7+.13*Math.sin(a),phase:a,period:13+g*2,radius:.4});
  }
  return specs;
@@ -45,7 +46,7 @@ export function planPopulation(ground,blocked,expanded=false,world=null){
   let chosen=null;
   for(const [dx,dz] of [[0,0],[.7,0],[-.7,0],[0,.8],[0,-.8],[1.4,0],[-1.4,0],[0,1.6],[0,-1.6],[2.4,0],[-2.4,0]]){
    for(const lift of spec.species==='channel-catfish'?[0]:[0,.35,.7]){
-    for(const radius of spec.id==='trophy'?[spec.radius,2.2,1.6,1.0,.48]:[spec.radius]){
+    for(const radius of spec.id==='trophy'?[spec.radius,2.2,1.6,1.0,.48]:legendFor(spec.key)?[spec.radius,.35,.16]:[spec.radius]){
     const r={...spec,x:spec.x+dx,z:spec.z+dz,height:spec.height+lift,radius};
     if(Array.from({length:96},(_,i)=>habitatPosition(r,i/96,ground)).every(p=>clearFish(r,p,ground,blocked))){chosen=r;break;}
     }
