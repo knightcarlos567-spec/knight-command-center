@@ -94,9 +94,9 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     float trunk=(1.0-smoothstep(.26,.35,q.z))*smoothstep(-.42,-.35,q.z);
     float band=(1.0-smoothstep(.015,.045,abs(q.y-.005-.012*sin(q.z*17.0)-.006*sin(q.z*47.0))))*trunk;
     float marks=smoothstep(-.64,.63,sin(q.z*50.0+sin(q.y*47.0)*1.15${bass?.detailed?'+bassMark.x':''})+.38*cos(q.z*94.0+q.y*70.${bass?.detailed?'+bassMark.x*1.7':''}));
-    vec3 pigment=mix(vec3(.38,.43,.22),vec3(.085,.15,.052),dorsal);
-    pigment=mix(pigment,vec3(.67,.66,.48),belly*.91);
-    pigment=mix(pigment,vec3(.043,.075,.035),band*(.56+.32*marks));
+    vec3 pigment=mix(vec3(.38,.43,.24),vec3(.10,.16,.07),dorsal);
+    pigment=mix(pigment,vec3(.73,.72,.57),belly*.94);
+    pigment=mix(pigment,vec3(.043,.075,.035),band*(.48+.32*marks));
     pigment*=1.-.13*mask*(1.-belly)*smoothstep(.01,.06,q.y);
     pigment*=1.0-.22*mask*dorsal;
     ${bass?.detailed?'pigment*=mix(vec3(bassMark.y,bassMark.y*.98,bassMark.y*.90),vec3(1.+bassMark.z*.18,1.+bassMark.z*.12,1.),belly);':''}
@@ -105,7 +105,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     float arc=abs(length(vec2(sc.x+.15,sc.y*.76))-.44);
     float rim=(1.0-smoothstep(.025,.095,arc))*smoothstep(-.22,.04,sc.x);
     float sf=1.0-smoothstep(.38,1.05,max(length(dFdx(scales)),length(dFdy(scales))));
-    pigment*=1.0+trunk*sf*(.18*rim-.065);
+    pigment*=1.0+trunk*sf*(.24*rim-.075);
     diffuseColor.rgb=mix(diffuseColor.rgb,pigment,${bass?.detailed?'.94':'.82'});`:`vec3 pigment=mix(vec3(.53,.59,.51),vec3(.22,.30,.23),dorsal);
     pigment=mix(pigment,vec3(.65,.67,.54),belly*.7);
     pigment=mix(pigment,vec3(.04,.055,.034),mask*.83);
@@ -133,13 +133,13 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.35,.20),.40);
     diffuseColor.rgb*=.80+.40*ray*clarity;
    `);
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',bass?.detailed?`float depth=max(0.,waterSurface-predatorWorld.y);outgoingLight*=exp(-depth*vec3(.035,.015,.022));\n#include <opaque_fragment>`:`
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',bass?.detailed?`float depth=max(0.,waterSurface-predatorWorld.y);outgoingLight*=exp(-depth*vec3(.035,.015,.022));outgoingLight+=diffuseColor.rgb*.055;\n#include <opaque_fragment>`:`
     float depth=max(0.0,waterSurface-predatorWorld.y);
     outgoingLight*=exp(-depth*vec3(.08,.035,.047))*(.96+lakeFocus(predatorWorld)*.48*exp(-depth*.24));
     outgoingLight=lakeTransport(outgoingLight/(vec3(1.0)+outgoingLight*.25),predatorWorld);
     #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=> 'trophy-optics-v9-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
+  m.customProgramCacheKey=()=> 'trophy-optics-v10-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
  }
  const animals=[];
  const pack=wolfPack?planWolfPack(ground,(r,p)=>clearFish(r,p,ground,blocked,waterSurface.value-.6)):null;
