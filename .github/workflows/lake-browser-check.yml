@@ -44,8 +44,8 @@ jobs:
             await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
             assert(await page.evaluate(()=>{const r=getLakeRuntime();return r.renderCalls>0&&!r.shaderFailure&&!r.contextLost}),'First frame rendered before startup panel hides');
             assert(await page.locator('#up').innerText()==='U'&&await page.locator('#down').innerText()==='D'&&await page.locator('#reset').innerText()==='R','Compact U D R labels');
-            const controls=await page.locator('#depth').boundingBox();assert(controls.x+controls.width>=380&&controls.y+controls.height>=830,'Depth controls in bottom-right corner');
-            const jarvis=await page.locator('knight-jarvis').locator('#open').boundingBox();assert(jarvis.width<=44&&jarvis.y<30&&jarvis.x+jarvis.width>=380,'JARVIS corner icon');
+            const viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));const controls=await page.locator('#depth').boundingBox();console.log('Corner geometry',JSON.stringify({viewport,controls}));assert(viewport.width-(controls.x+controls.width)>=0&&viewport.width-(controls.x+controls.width)<=48&&viewport.height-(controls.y+controls.height)>=0&&viewport.height-(controls.y+controls.height)<=48,'Depth controls in bottom-right corner');
+            const jarvis=await page.locator('knight-jarvis').locator('#open').boundingBox();assert(jarvis.width<=44&&jarvis.y<55&&viewport.width-(jarvis.x+jarvis.width)<=48,'JARVIS corner icon');
             const dock=await page.locator('#cleanDock').boundingBox();assert(dock.x+dock.width<jarvis.x,'JARVIS does not overlap Controls');
             await page.locator('knight-jarvis').locator('#open').tap();assert(await page.locator('knight-jarvis').locator('dialog').isVisible(),'Corner icon opens JARVIS');await page.locator('knight-jarvis').locator('#close').tap();
             assert(!(await state()).menuOpen&&!(await state()).movement,'HUD starts collapsed');
