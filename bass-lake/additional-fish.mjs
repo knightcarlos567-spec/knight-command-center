@@ -3,14 +3,37 @@ export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodFi
  const fish=[],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
  const specs=[['common-carp',.72,8],['common-carp',.22,5],['rainbow-trout',.37,14],['rainbow-trout',.18,8]];
  function safe(f,p){const b=world.bounds,r=f.length*.38;return p.x>b.minX+r&&p.x<b.maxX-r&&p.z>b.minZ+r&&p.z<b.maxZ-r&&p.y>ground(p.x,p.z)+Math.max(.12,r*.45)&&p.y<7.5-r&&!blocked(p.x,p.y,p.z)}
- function make(species,length){const carp=species==='common-carp',body=new T.Group(),mat=new T.MeshStandardMaterial({color:carp?0x8b7b4a:0xa5b9af,roughness:.58}),fin=new T.MeshStandardMaterial({color:carp?0x796041:0x748c82,side:T.DoubleSide,roughness:.85});
- const mesh=new T.Mesh(new T.SphereGeometry(1,22,14),mat);mesh.scale.set(length*(carp?.115:.085),length*(carp?.19:.11),length*.43);body.add(mesh);
- const tail=new T.Group();tail.position.z=-length*.40;body.add(tail);
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,0,length*.13,-length*.17,0,0,-length*.105,0,-length*.13,-length*.17,0,0,0,0,0,-length*.105],3));geo.computeVertexNormals();tail.add(new T.Mesh(geo,fin));
- const dorsal=new T.Mesh(new T.ConeGeometry(length*.055,length*.13,4),fin);dorsal.position.set(0,length*(carp?.18:.10),-length*.04);body.add(dorsal);
- if(!carp){const stripe=new T.Mesh(new T.SphereGeometry(1,20,10),new T.MeshStandardMaterial({color:0xc98597,roughness:.65}));stripe.scale.set(length*.087,length*.021,length*.36);body.add(stripe)}
- for(const s of [-1,1]){const eye=new T.Mesh(new T.SphereGeometry(length*.017,8,6),new T.MeshStandardMaterial({color:0x111c18}));eye.position.set(s*length*(carp?.08:.061),length*.035,length*.29);body.add(eye)}
- return {body,tail};}
+ // Original low-poly tapered body with vertex pigmentation and fins.
+ function make(species,length){
+  const carp=species==='common-carp',body=new T.Group(),finMat=new T.MeshStandardMaterial({color:carp?0x776344:0x718b83,side:T.DoubleSide,roughness:.83}),mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.58,metalness:.035});
+  const pos=[],cols=[],idx=[],R=36,S=24;
+  const profile=carp?[[0,.04],[.11,.28],[.23,.68],[.40,1],[.54,.94],[.70,.66],[.87,.30],[1,.02]]:[[0,.03],[.10,.31],[.24,.77],[.42,1],[.58,.92],[.75,.63],[.90,.28],[1,.02]];
+  function width(t){for(let j=1;j<profile.length;j++)if(t<=profile[j][0]){const [a,b]=profile[j-1],[d,e]=profile[j],u=(t-a)/(d-a);return b+(e-b)*u}return .02}
+  for(let i=0;i<=R;i++){const t=i/R,w=width(t);for(let j=0;j<=S;j++){
+   const a=j/S*Math.PI*2,y=Math.cos(a),x=Math.sin(a),z=(.46-t*.90)*length;
+   pos.push(x*w*length*(carp?.115:.080),y*w*length*(carp?.186:.105),z);
+   const back=Math.max(0,y),belly=Math.max(0,-y),base=carp?[.53,.45,.24]:[.53,.63,.59],dark=carp?[.20,.21,.10]:[.16,.25,.20],pale=carp?[.73,.69,.48]:[.82,.82,.73];
+   let k=base.map((v,n)=>v*(1-back*.72-belly*.65)+dark[n]*back*.72+pale[n]*belly*.65);
+   if(!carp){const band=Math.max(0,1-Math.abs(y+.03)*4)*Math.sin(Math.PI*t);k=k.map((v,n)=>v*(1-.60*band)+[.69,.24,.34][n]*.60*band);
+    if(y>-.25&&t>.10&&t<.88&&((i*19+j*37+i*j*11)%41)<4)k=k.map(v=>v*.38);
+   }else if(t>.14&&t<.88){const pattern=.88+.12*Math.cos(i*2.6+j*3.1);k=k.map(v=>v*pattern);}
+   cols.push(...k);
+   if(i<R&&j<S){const n=i*(S+1)+j;idx.push(n,n+S+1,n+1,n+1,n+S+1,n+S+2)}
+  }}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(cols,3));g.setIndex(idx);g.computeVertexNormals();body.add(new T.Mesh(g,mat));
+  const tail=new T.Group();tail.position.z=-length*.43;body.add(tail);
+  function fin(parent,verts,indices){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts.map(v=>v*length),3));g.setIndex(indices);g.computeVertexNormals();parent.add(new T.Mesh(g,finMat))}
+  fin(tail,[0,0,0,0,.145,-.20,0,.045,-.11,0,0,-.065,0,-.045,-.11,0,-.145,-.20],[0,1,2,0,2,3,0,3,4,0,4,5]);
+  if(carp)fin(body,[0,.14,.12,0,.27,.03,0,.22,-.09,0,.11,-.24,0,.08,-.26],[0,1,2,0,2,3,0,3,4]);
+  else{fin(body,[0,.085,.10,0,.19,.015,0,.11,-.12,0,.07,-.12],[0,1,2,0,2,3]);fin(body,[0,.045,-.27,0,.09,-.31,0,.028,-.35],[0,1,2]);}
+  for(const s of [-1,1]){
+   fin(body,[s*.055,-.035,.17,s*.16,-.09,.03,s*.07,-.065,-.025],[0,1,2]);
+   fin(body,[s*.045,-.065,-.035,s*.12,-.13,-.105,s*.035,-.07,-.16],[0,1,2]);
+   const eye=new T.Mesh(new T.SphereGeometry(length*.016,10,8),new T.MeshStandardMaterial({color:0x1b2118,roughness:.26}));eye.position.set(s*length*(carp?.063:.050),length*.038,length*.33);body.add(eye);
+   if(carp){const curve=new T.LineCurve3(new T.Vector3(s*.024*length,-.025*length,.437*length),new T.Vector3(s*.046*length,-.050*length,.466*length));body.add(new T.Mesh(new T.TubeGeometry(curve,3,length*.003,5,false),finMat));}
+  }
+  return {body,tail};
+ }
  let serial=0,clock=0;
  for(const [species,length,count] of specs)for(let i=0;i<count;i++){
  const f={id:species+'-'+serial++,species,length,alive:true,velocity:{x:0,y:0,z:0},phase:i*2.39996,age:0,goal:null,mode:'cruise',hunger:.55,meals:0};
