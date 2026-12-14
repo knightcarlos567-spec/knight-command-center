@@ -14,7 +14,7 @@ export function installCleanView({clearInput,mobileMode}){
  body.clean-view #cleanMenu #status,body.clean-view #cleanMenu #hint,body.clean-view #cleanMenu [data-phone-detail]{position:static!important;max-width:100%!important;display:block;transform:none!important;margin:5px 0;color:#d7e7da}
  body.clean-view #cleanMenu #reset{position:static!important}
  body.clean-view #expandedLakeMap{top:calc(env(safe-area-inset-top) + 8px)!important}
- body.clean-view:not(.clean-swim) #swim,body.clean-view:not(.clean-swim) #depth{display:none!important}
+ body.clean-view:not(.clean-swim) #swim{display:none!important}
  body.clean-view.clean-immersive #expandedLakeMap,body.clean-view.clean-immersive #swim,body.clean-view.clean-immersive #depth,body.clean-view.clean-immersive #cleanSwim,body.clean-view.clean-immersive #cleanMenu{display:none!important}
  body.clean-view #cleanMenu button:focus-visible,body.clean-view #cleanDock button:focus-visible{outline:3px solid #e0eeac;outline-offset:2px}
  @media(max-height:430px) and (orientation:landscape){body.clean-view #cleanMenu{width:min(320px,44vw)}}
@@ -24,7 +24,7 @@ export function installCleanView({clearInput,mobileMode}){
  menu.setAttribute('aria-label','Lake controls');menu.hidden=true;toggle.setAttribute('aria-controls',menu.id);toggle.setAttribute('aria-expanded','false');swim.setAttribute('aria-pressed','false');
  dock.append(swim,toggle);body.append(dock,menu);
  const intro=make('p',null,mobileMode?'Tap Swim for movement · drag water to look.':'Use WASD or arrow keys to swim · Q/E for depth · drag water to look.');menu.append(intro,immersive);
- for(const id of ['phoneBar','phoneOptions','predatorControls','reset']){const e=by(id);if(e)menu.append(e)}
+ for(const id of ['phoneBar','phoneOptions','predatorControls']){const e=by(id);if(e)menu.append(e)}
  const standaloneLamp=by('lakeFlashlight');if(standaloneLamp&&!menu.contains(standaloneLamp)){standaloneLamp.style.position='static';menu.append(standaloneLamp)}
  for(const e of doc.querySelectorAll('[data-phone-detail]'))if(!menu.contains(e))menu.append(e);
  const stats=make('details'),summary=make('summary',null,'Simulation details');stats.append(summary);for(const id of ['status','hint']){const e=by(id);if(e)stats.append(e)}menu.append(stats,jarvis,home);
@@ -35,7 +35,7 @@ export function installCleanView({clearInput,mobileMode}){
  function setMenu(v){menu.hidden=!v;toggle.setAttribute('aria-expanded',String(v));toggle.textContent=hidden?'Show controls':v?'Controls ▴':'Controls ▾';if(!v){clearInput();if(!mobileMode&&!hidden)view?.focus({preventScroll:true})}}
  function setImmersive(v){hidden=v;clearInput();body.classList.toggle('clean-immersive',v);setMenu(false);if(v)toggle.focus({preventScroll:true})}
  toggle.onclick=()=>hidden?setImmersive(false):setMenu(menu.hidden);swim.onclick=()=>setMovement(!movement);immersive.onclick=()=>setImmersive(true);
- function tuckJarvis(){const host=doc.querySelector('knight-jarvis'),root=host?.shadowRoot;if(!root)return false;if(!root.getElementById('cleanJarvisStyle')){const s=make('style','cleanJarvisStyle');s.textContent='#open{display:none!important}';root.append(s);root.querySelector('dialog')?.addEventListener('close',()=>toggle.focus({preventScroll:true}))}return true}
+ function tuckJarvis(){const host=doc.querySelector('knight-jarvis'),root=host?.shadowRoot;if(!root)return false;if(!root.getElementById('cleanJarvisStyle')){const s=make('style','cleanJarvisStyle');s.textContent=':host([lake]) #open{display:flex!important}';root.append(s);root.querySelector('dialog')?.addEventListener('close',()=>toggle.focus({preventScroll:true}))}return true}
  if(!tuckJarvis()){const observer=new MutationObserver(()=>{if(tuckJarvis())observer.disconnect()});observer.observe(body,{childList:true});window.addEventListener('pagehide',()=>observer.disconnect(),{once:true})}
  jarvis.onclick=async()=>{setMenu(false);if(!tuckJarvis()){try{await import('../jarvis-panel.mjs')}catch{}}tuckJarvis();doc.querySelector('knight-jarvis')?.shadowRoot?.getElementById('open')?.click()};
  doc.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!dock.contains(e.target))setMenu(false)},true);
