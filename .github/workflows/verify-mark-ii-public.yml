@@ -1,4 +1,4 @@
-name: Verify public Mark II lake
+name: Verify public phone-safe lake
 on:
   push:
     branches: ['verify/mark-ii-public']
@@ -15,16 +15,15 @@ jobs:
           node-version: '22'
       - run: |
           npm install --prefix /tmp/verify-lake --no-save --package-lock=false playwright@1.51.1
-          /tmp/verify-lake/node_modules/.bin/playwright install --with-deps chromium
+          /tmp/verify-lake/node_modules/.bin/playwright install --with-deps chromium webkit
       - run: |
           node --input-type=module <<'JS'
-          import {chromium,devices} from '/tmp/verify-lake/node_modules/playwright/index.mjs';
+          import {chromium,webkit,devices} from '/tmp/verify-lake/node_modules/playwright/index.mjs';
           const root='https://knightcarlos567-spec.github.io/knight-command-center/bass-lake/';
-          const response=await fetch(root+'mobile.html?v=mark-ii-verify');
-          const html=await response.text();
-          if(!response.ok||!html.includes('enterAerialReservoir'))throw Error('Public landing page unavailable or previous release still served: '+response.status);
-          console.log('Public Mark II landing HTTP',response.status);
-          const browser=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          let served=false;
+          for(let i=0;i<24;i++){const response=await fetch(root+'mobile.html?v=iphone-visible-verify-'+i);const html=await response.text();if(response.ok&&html.includes('iphone-visible-1')&&html.includes('Emergency viewer')){served=true;console.log('Phone-safe public landing HTTP',response.status);break}await new Promise(r=>setTimeout(r,5000))}
+          if(!served)throw Error('Public deployment has not reached phone-safe revision');
+          for(const [engine,browser] of [['Chromium',await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})],['WebKit',await webkit.launch()]]){
           try{
             const page=await browser.newPage({...devices['iPhone 13']});
             const errors=[];
@@ -36,11 +35,11 @@ jobs:
               const err=await page.evaluate(()=>window.lakeInitializationError);
               if(err)throw Error(err);
               await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
-              const state=await page.evaluate(()=>({aerial:getAerialScene(),runtime:getLakeRuntime(),controls:['up','down','reset'].map(id=>document.getElementById(id).textContent)}));
-              if(state.aerial.active!==aerial||state.runtime.shaderFailure||state.runtime.contextLost||state.runtime.renderCalls<=0||state.controls.join('')!=='UDR')throw Error('Public scene verification failed '+JSON.stringify(state));
-              console.log('Public '+id+' first frame passed',JSON.stringify(state));
+              const state=await page.evaluate(()=>({aerial:getAerialScene(),runtime:getLakeRuntime(),pixels:window.lakeFirstFramePixels,controls:['up','down','reset'].map(id=>document.getElementById(id).textContent)}));
+              if(!state.runtime.phoneSafe||!state.pixels||state.pixels.distinct<3||state.pixels.bright<10||state.aerial.active!==aerial||state.runtime.shaderFailure||state.runtime.contextLost||state.runtime.renderCalls<=0||state.controls.join('')!=='UDR')throw Error('Public scene verification failed '+JSON.stringify(state));
+              console.log(engine+' public '+id+' first frame passed',JSON.stringify(state));
             }
             if(errors.length)throw Error(errors.join('\n'));
-            console.log('Public Mark II mobile-emulated browser passed');
-          }finally{await browser.close()}
+            console.log(engine+' public phone-safe lake passed');
+          }finally{await browser.close()}}
           JS
