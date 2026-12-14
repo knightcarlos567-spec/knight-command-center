@@ -1,0 +1,46 @@
+name: Verify public Mark II lake
+on:
+  push:
+    branches: ['verify/mark-ii-public']
+    paths: ['.github/workflows/verify-mark-ii-public.yml']
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/verify-lake --no-save --package-lock=false playwright@1.51.1
+          /tmp/verify-lake/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/verify-lake/node_modules/playwright/index.mjs';
+          const root='https://knightcarlos567-spec.github.io/knight-command-center/bass-lake/';
+          const response=await fetch(root+'mobile.html?v=mark-ii-verify');
+          const html=await response.text();
+          if(!response.ok||!html.includes('enterAerialReservoir'))throw Error('Public landing page unavailable or previous release still served: '+response.status);
+          console.log('Public Mark II landing HTTP',response.status);
+          const browser=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            const page=await browser.newPage({...devices['iPhone 13']});
+            const errors=[];
+            page.on('pageerror',e=>errors.push(e.message));
+            for(const [id,aerial] of [['enterLivingReservoir',false],['enterAerialReservoir',true]]){
+              await page.goto(root+'mobile.html?v=mark-ii-verify');
+              await page.locator('#'+id).click();
+              await page.waitForFunction(()=>window.lakeInitializationError||window.lakeInitializationStage==='ready',{},{timeout:90000});
+              const err=await page.evaluate(()=>window.lakeInitializationError);
+              if(err)throw Error(err);
+              await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+              const state=await page.evaluate(()=>({aerial:getAerialScene(),runtime:getLakeRuntime(),controls:['up','down','reset'].map(id=>document.getElementById(id).textContent)}));
+              if(state.aerial.active!==aerial||state.runtime.shaderFailure||state.runtime.contextLost||state.runtime.renderCalls<=0||state.controls.join('')!=='UDR')throw Error('Public scene verification failed '+JSON.stringify(state));
+              console.log('Public '+id+' first frame passed',JSON.stringify(state));
+            }
+            if(errors.length)throw Error(errors.join('\n'));
+            console.log('Public Mark II mobile-emulated browser passed');
+          }finally{await browser.close()}
+          JS
