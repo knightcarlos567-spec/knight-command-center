@@ -1,3 +1,4 @@
+import {rockClear} from './habitat-clearance.mjs';
 // Authored foreground cover: continuous tapered tubes with shared UVs and natural
 // radius variation; the original lake and its collision geometry stay intact.
 export function addHeroHabitat(T,scene,ground,collision,shadowSegments){
@@ -58,7 +59,7 @@ export function addHeroHabitat(T,scene,ground,collision,shadowSegments){
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=1+.15*Math.sin(x*4+y*3)*Math.cos(z*5-y*2)+.06*Math.sin(x*11-z*9+y*7);p.setXYZ(i,x*f,y*f*.69,z*f);}
  rg.computeVertexNormals();rg.computeBoundingSphere();
  const rm=new T.MeshStandardMaterial({color:0x9b956c,roughness:.97});rm.userData.habitat='rock';
- const rocks=[[-1.65,1.9,.28],[1.9,2.2,.44],[2.65,3.6,.38],[-2.8,-1.8,.52],[1.8,-4.8,.35],[4.3,-.2,.32],[-4.7,-5.1,.5],[3.1,-6.5,.46]];
+ const rocks=[[-1.65,1.9,.28],[1.9,2.2,.44],[2.65,3.6,.38],[-2.8,-1.8,.52],[1.8,-4.8,.35],[4.3,-.2,.32],[-4.7,-5.1,.5],[3.1,-6.5,.46]].filter(([x,z,r])=>rockClear(collision.blocked,x,ground(x,z)+r*.22,z,r));
  const batch=new T.InstancedMesh(rg,rm,rocks.length),dummy=new T.Object3D();
  rocks.forEach(([x,z,r],i)=>{dummy.position.copy(at(x,z,r*.22));dummy.rotation.set(rand()*.18,rand()*6.283,rand()*.25);dummy.scale.set(r,r,r*(.75+rand()*.48));dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);c.setHSL(.10+rand()*.045,.16,.50+rand()*.18);batch.setColorAt(i,c);const q=dummy.position.clone();collision.capsule(q,q,r*.75);shadowSegments?.push({a:q,b:q,r:r*.70});});
  batch.instanceMatrix.needsUpdate=true;batch.instanceColor.needsUpdate=true;batch.computeBoundingSphere();scene.add(batch);
