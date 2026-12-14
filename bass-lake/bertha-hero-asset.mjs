@@ -4,7 +4,7 @@ import {berthaSkinMaps} from './bertha-skin-maps.mjs';
 // long maxilla, opercular plate, spiny/soft dorsal and swept paired fins.
 export function buildBertha(T,{stage2=true,stage3=false}={}){
  const root=new T.Group(),body=new T.Group();body.name='BassBody';root.add(body);
- const S=stage3?[[.500,.024,.003,-.029],[.486,.044,.021,-.053],[.455,.064,.043,-.075],[.415,.079,.066,-.088],[.367,.089,.091,-.100],[.31,.100,.115,-.119],[.245,.113,.143,-.139],[.16,.119,.153,-.148],[.05,.116,.150,-.153],[-.055,.103,.127,-.140],[-.17,.080,.096,-.099],[-.285,.049,.059,-.052],[-.374,.028,.034,-.031],[-.405,.025,.029,-.027]]:[[.500,.019,.004,-.025],[.486,.040,.027,-.050],[.455,.063,.049,-.069],[.415,.079,.071,-.083],[.367,.088,.093,-.098],[.31,.100,.119,-.118],[.245,.113,.143,-.139],[.16,.119,.153,-.148],[.05,.116,.150,-.153],[-.055,.103,.127,-.140],[-.17,.080,.096,-.099],[-.285,.049,.059,-.052],[-.374,.028,.034,-.031],[-.405,.025,.029,-.027]];
+ const S=stage3?[[.500,.029,.008,-.036],[.486,.051,.025,-.061],[.455,.074,.049,-.085],[.415,.089,.072,-.102],[.367,.100,.099,-.115],[.31,.116,.124,-.134],[.245,.129,.150,-.155],[.16,.135,.159,-.167],[.05,.132,.156,-.171],[-.055,.117,.132,-.155],[-.17,.080,.096,-.099],[-.285,.049,.059,-.052],[-.374,.028,.034,-.031],[-.405,.025,.029,-.027]]:[[.500,.019,.004,-.025],[.486,.040,.027,-.050],[.455,.063,.049,-.069],[.415,.079,.071,-.083],[.367,.088,.093,-.098],[.31,.100,.119,-.118],[.245,.113,.143,-.139],[.16,.119,.153,-.148],[.05,.116,.150,-.153],[-.055,.103,.127,-.140],[-.17,.080,.096,-.099],[-.285,.049,.059,-.052],[-.374,.028,.034,-.031],[-.405,.025,.029,-.027]];
  // Monotone Hermite interpolation prevents shoulders and jaw acquiring polygonal steps.
  function section(z){let i=0;while(i<S.length-2&&z<S[i+1][0])i++;const a=S[i],b=S[i+1],u=Math.max(0,Math.min(1,(a[0]-z)/(a[0]-b[0]))),h=a[0]-b[0];return [1,2,3].map(k=>{const d=(b[k]-a[k])/h;function slope(j){if(j===0)return (S[1][k]-S[0][k])/(S[0][0]-S[1][0]);if(j===S.length-1)return (S[j][k]-S[j-1][k])/(S[j-1][0]-S[j][0]);const l=(S[j][k]-S[j-1][k])/(S[j-1][0]-S[j][0]),r=(S[j+1][k]-S[j][k])/(S[j][0]-S[j+1][0]);return l*r<=0?0:2*l*r/(l+r)}return (2*u*u*u-3*u*u+1)*a[k]+(u*u*u-2*u*u+u)*h*slope(i)+(-2*u*u*u+3*u*u)*b[k]+(u*u*u-u*u)*h*slope(i+1)})}
  const smooth=(lo,hi,x)=>{const t=Math.max(0,Math.min(1,(x-lo)/(hi-lo)));return t*t*(3-2*t)};
@@ -16,7 +16,7 @@ export function buildBertha(T,{stage2=true,stage3=false}={}){
   const gillZ=.272-.041*Math.sin(Math.PI*Math.max(0,Math.min(1,(aa-.38)/2.48)))+.018*Math.max(0,Math.min(1,(aa-.38)/2.48));
   const gillMask=smooth(.35,.5,aa)*(1-smooth(2.73,2.89,aa)),gill=Math.exp(-Math.pow((z-gillZ)/.006,2))*gillMask,operculum=Math.exp(-Math.pow((z-gillZ-.023)/.025,2))*gillMask;
   const socket=Math.exp(-Math.pow((z-.385)/.025,2)-Math.pow((y-.041)/.021,2))*flank,brow=Math.exp(-Math.pow((z-.385)/.033,2)-Math.pow((y-.059)/.011,2))*flank;
-  x+=Math.sign(s)*(jawMask*(-.0046*seam+.0035*lip+.0037*maxilla)-.0031*gill+.0038*operculum-.0030*socket+.0031*brow);
+  x+=Math.sign(s)*(jawMask*(-.0054*seam+.0047*lip+.0048*maxilla)-.0031*gill+.0038*operculum-.0030*socket+.0031*brow);
  }
  return [x,y,z]}
  function surface(z,y,s){const [w,t,b]=section(z);const v=Math.max(-1,Math.min(1,y/(y>=0?t:-b)));const a=Math.acos(v)*s;return point(z,a)}
@@ -35,8 +35,8 @@ export function buildBertha(T,{stage2=true,stage3=false}={}){
  fan(t=>[0,-.027+.056*t,-.405],edge(31,(t)=>[0,(t-.5)*.226,-.510+.029*(1-Math.abs(2*t-1)) ]),.006,'caudal');
  fan(t=>[0,section(-.12-.24*t)[2]+.005,-.12-.24*t],edge(19,t=>[0,section(-.12-.24*t)[2]-.055*Math.sin(Math.PI*t),-.12-.24*t ]),.004,'anal');
  for(const s of [-1,1]){
-  fan(t=>[s*(.091+.008*t),-.020-.034*t,.256-.034*t],edge(19,t=>[s*(.100+.050*Math.sin(Math.PI*t)),-.034-.067*Math.sin(Math.PI*t),.255-.195*t ]),s*.012,'pectoral');
-  fan(t=>[s*.043,-.127,.13-.065*t],edge(15,t=>[s*(.047+.035*Math.sin(Math.PI*t)),-.135-.043*Math.sin(Math.PI*t),.12-.14*t ]),s*.006,'pelvic');
+  fan(t=>[s*(section(.256-.034*t)[0]*.79+.008*t),-.020-.034*t,.256-.034*t],edge(19,t=>[s*(.100+.050*Math.sin(Math.PI*t)),-.034-.067*Math.sin(Math.PI*t),.255-.195*t ]),s*.012,'pectoral');
+  fan(t=>[s*.043,section(.13-.065*t)[2]*.86,.13-.065*t],edge(15,t=>[s*(.047+.035*Math.sin(Math.PI*t)),-.135-.043*Math.sin(Math.PI*t),.12-.14*t ]),s*.006,'pelvic');
  }
  const lip=new T.MeshStandardMaterial({color:0x52553a,roughness:.67});lip.name='Mouth';const gill=new T.MeshStandardMaterial({color:0x565f40,roughness:.71});gill.name='Gill';
  function groove(points,r,mat){const c=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)));body.add(new T.Mesh(new T.TubeGeometry(c,36,r,7,false),mat))}

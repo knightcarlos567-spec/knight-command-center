@@ -1,0 +1,56 @@
+name: Command Center station audit
+on:
+  push:
+    branches: ['bass/lake-legends', 'main']
+    paths:
+      - 'jarvis-*.mjs'
+      - '.github/workflows/command-center-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {existsSync} from 'node:fs';
+          import {destinations,resolveCommand,safeDestination} from './jarvis-command.mjs';
+          const base='https://example.invalid/knight-command-center/';
+          for(const [key,d] of Object.entries(destinations)){
+            const path=d.path.split('?')[0].replace(/\/$/,'/index.html');
+            assert.ok(existsSync(path),path);
+            assert.equal(resolveCommand('open '+d.label).key,key);
+            assert.ok(safeDestination(key,base).startsWith(base));
+          }
+          assert.equal(safeDestination('unrecognized',base),null);
+          console.log('All '+Object.keys(destinations).length+' JARVIS routes passed');
+          JS
+      - run: |
+          npm install --prefix /tmp/knight-audit --no-save --package-lock=false playwright@1.51.1
+          /tmp/knight-audit/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8080 &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/knight-audit/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch();
+          try{
+            const page=await browser.newPage({...devices['iPhone 13']});
+            for(const path of ['index.html','operation-tank-top-v150.html','valor-career/','bass-lake/mobile.html','cuyamaca.html','destiny/','mission-control.html','command-center.html']){
+              const errors=[];const listener=e=>errors.push(e.message);page.on('pageerror',listener);
+              const result=await page.goto('http://localhost:8080/'+path,{waitUntil:'domcontentloaded'});
+              assert.equal(result.status(),200,path);
+              await page.waitForTimeout(650);
+              assert.ok(await page.locator('body').innerText(),path+' empty');
+              console.log('Station '+path+' HTTP 200; errors: '+JSON.stringify(errors));
+              page.off('pageerror',listener);
+              assert.equal(errors.length,0,path+' runtime errors');
+            }
+          }finally{await browser.close()}
+          JS
