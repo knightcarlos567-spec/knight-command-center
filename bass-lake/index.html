@@ -712,7 +712,7 @@ if(reservoirProfile){
  }catch{const unavailable=document.createElement('div');unavailable.textContent='Mapped outline unavailable; no synthetic outline substituted.';outline.append(unavailable);}
 
 }
-if(weatherDriven&&ecology){const {createAdditionalFish}=await import('./additional-fish.mjs');additionalFish=createAdditionalFish(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,world,sample:(x,y,z)=>ecology.environment().sample(x,y,z),predators:()=>trophyPopulation?.predators()??[]});window.getAdditionalFish=()=>additionalFish.prey();}
+if(weatherDriven&&ecology){const {createAdditionalFish}=await import('./additional-fish.mjs');additionalFish=createAdditionalFish(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,world,foodField,sample:(x,y,z)=>ecology.environment().sample(x,y,z),predators:()=>trophyPopulation?.predators()??[]});window.getAdditionalFish=()=>additionalFish.prey();}
 const {createSimulationClock,daylightProfile}=await import('./lake-runtime.mjs');
 const simulationClock=createSimulationClock(.05,2);
 let ecologyClock=0,ecologyRunning=false,ecologyLight=1,ecologyHud=null,visualTick=0;
