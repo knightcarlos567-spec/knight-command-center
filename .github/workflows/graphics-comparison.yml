@@ -1,4 +1,4 @@
-name: Graphics reconstruction visual comparison
+name: Graphics reconstruction second visual comparison
 on:
   push:
     branches: ['bass/graphics-reconstruction']
@@ -45,6 +45,7 @@ jobs:
                   await page.waitForFunction(()=>Object.values(getLakeRuntime().localMaterials??{}).length===3&&Object.values(getLakeRuntime().localMaterials).every(x=>x!=='pending'),{},{timeout:30000});
                 }
                 await capture('underwater');
+                if(version!=='earlier'){await page.mouse.move(190,260);await page.mouse.down();await page.mouse.move(190,55,{steps:8});await page.mouse.up();await capture('surface');await page.locator('#reset').tap()}
                 if(version!=='earlier'){await page.locator('#cleanToggle').tap();await page.locator('#observerQuality').selectOption('rich');await page.locator('#closeLakeControls').tap()}
                 for(const [button,key,name] of [['findBertha','trophy-0','bertha'],['findHenry','large-0','henry']]){
                   if(!await page.locator('#fishToggle').isVisible())await page.locator('#cleanToggle').tap();
