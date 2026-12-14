@@ -29,9 +29,10 @@ export function installCleanView({clearInput,mobileMode}){
  for(const e of doc.querySelectorAll('[data-phone-detail]'))if(!menu.contains(e))menu.append(e);
  const stats=make('details'),summary=make('summary',null,'Simulation details');stats.append(summary);for(const id of ['status','hint']){const e=by(id);if(e)stats.append(e)}menu.append(stats,jarvis,home);
  body.classList.add('clean-view');
+ const view=by('view');if(view){view.tabIndex=0;view.addEventListener('pointerdown',()=>{if(!mobileMode)view.focus({preventScroll:true})})}
  let movement=false,hidden=false;
  function setMovement(v){clearInput();movement=v;body.classList.toggle('clean-swim',v);swim.setAttribute('aria-pressed',String(v));swim.textContent=v?'Hide swim':'Swim'}
- function setMenu(v){menu.hidden=!v;toggle.setAttribute('aria-expanded',String(v));toggle.textContent=hidden?'Show controls':v?'Controls ▴':'Controls ▾';if(!v)clearInput()}
+ function setMenu(v){menu.hidden=!v;toggle.setAttribute('aria-expanded',String(v));toggle.textContent=hidden?'Show controls':v?'Controls ▴':'Controls ▾';if(!v){clearInput();if(!mobileMode&&!hidden)view?.focus({preventScroll:true})}}
  function setImmersive(v){hidden=v;clearInput();body.classList.toggle('clean-immersive',v);setMenu(false);if(v)toggle.focus({preventScroll:true})}
  toggle.onclick=()=>hidden?setImmersive(false):setMenu(menu.hidden);swim.onclick=()=>setMovement(!movement);immersive.onclick=()=>setImmersive(true);
  function tuckJarvis(){const host=doc.querySelector('knight-jarvis'),root=host?.shadowRoot;if(!root)return false;if(!root.getElementById('cleanJarvisStyle')){const s=make('style','cleanJarvisStyle');s.textContent='#open{display:none!important}';root.append(s);root.querySelector('dialog')?.addEventListener('close',()=>toggle.focus({preventScroll:true}))}return true}
