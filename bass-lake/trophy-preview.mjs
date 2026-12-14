@@ -129,7 +129,23 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     diffuseColor.rgb=mix(diffuseColor.rgb,pigment,.91);
     diffuseColor.rgb*=1.0+detailFade*(edge*.16-.055);`}
    `);
-   if(bassSkin&&trophy&&!bass?.stage2)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   if(bassSkin&&bass?.stage2)shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    // Preserve the mapped skin's pigment, but resolve individual overlapping
+    // scale edges at the actual screen-space footprint of the hero fish.
+    vec3 q=vFishBind;
+    float trunk=(1.-smoothstep(.255,.34,q.z))*smoothstep(-.43,-.34,q.z);
+    vec2 grid=vec2(q.z*89.,q.y*106.);
+    vec2 cell=grid;cell.x+=.5*mod(floor(cell.y),2.);
+    vec2 p=fract(cell)-vec2(.48,.50);
+    float arc=abs(length(vec2(p.x+.15,p.y*.76))-.44);
+    float aa=clamp(fwidth(arc)*.65,.018,.12);
+    float edge=(1.-smoothstep(.025,.085+aa,arc))*smoothstep(-.22,.04,p.x);
+    float res=1.-smoothstep(.46,1.2,max(length(dFdx(grid)),length(dFdy(grid))));
+    float plate=1.-smoothstep(.32,.50,length(vec2(p.x+.05,p.y*.85)));
+    float variation=fract(sin(dot(floor(cell),vec2(12.9898,78.233)))*43758.5453)-.5;
+    diffuseColor.rgb*=1.+trunk*res*(.32*edge-.082+.09*plate+.07*variation);
+    `);
+   if(bassSkin&&trophy)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
     vec2 sUV=vec2(vFishBind.z*89.0,vFishBind.y*106.0);
     vec2 stUV=sUV;stUV.x+=.5*mod(floor(stUV.y),2.0);
     vec2 sc2=fract(stUV)-vec2(.48,.50);
@@ -176,7 +192,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     outgoingLight=lakeTransport(outgoingLight/(vec3(1.0)+outgoingLight*.25),predatorWorld);
     #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=> 'trophy-optics-v14-'+!!bass?.stage2+'-'+!!bass?.hero+'-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
+  m.customProgramCacheKey=()=> 'trophy-optics-v15-'+!!bass?.stage2+'-'+!!bass?.hero+'-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
  }
  const animals=[];
  const pack=wolfPack?planWolfPack(ground,(r,p)=>clearFish(r,p,ground,blocked,waterSurface.value-.6)):null;
