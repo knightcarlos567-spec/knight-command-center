@@ -19,6 +19,7 @@ jobs:
           for f in bass-lake/*.mjs; do node --check "$f"; done
           node bass-lake/habitat-clearance.test.mjs
           node bass-lake/weather-biology.test.mjs
+          node bass-lake/aerial-flight.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser
           npm install --prefix /tmp/knight-browser --no-save --package-lock=false playwright@1.51.1
@@ -35,7 +36,9 @@ jobs:
             const errors=[];
             page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.stack??e.message)});page.on('console',m=>{if(m.type()==='error')console.log('BROWSER ERROR',m.text())});
             page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
+            await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{daily:{temperature_2m_mean:[11,12,10,11,12,11,10,12]},current:{temperature_2m:17,wind_speed_10m:10}}}));
             await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+            if(await page.locator('.lab-grid a').count()!==2)throw Error('Exactly two primary lake choices required');
             await page.locator('#enterLivingReservoir').click();
             await page.waitForFunction(()=>window.lakeInitializationError||window.lakeInitializationStage==='ready',{},{timeout:90000});
             const startup=await page.evaluate(()=>({error:window.lakeInitializationError,stage:window.lakeInitializationStage,status:document.getElementById('status')?.textContent}));console.log('Startup',JSON.stringify(startup));if(startup.error)throw Error(startup.error);
@@ -78,22 +81,30 @@ jobs:
             await page.setViewportSize({width:390,height:844});
             await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{daily:{temperature_2m_mean:[11,12,10,11,12,11,10,12]},current:{temperature_2m:17,wind_speed_10m:10}}}));
             await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
-            await page.locator('#enterWeatherReservoir').click();
+            await page.locator('#enterAerialReservoir').click();
             await page.waitForFunction(()=>window.lakeInitializationError||window.lakeInitializationStage==='ready',{},{timeout:90000});
             const weatherStartup=await page.evaluate(()=>({error:window.lakeInitializationError,stage:window.lakeInitializationStage,status:document.getElementById('status')?.textContent}));console.log('Weather startup',JSON.stringify(weatherStartup));if(weatherStartup.error)throw Error(weatherStartup.error);
             assert(await page.evaluate(()=>getWeatherScenario().waterEstimated),'Estimated water explicitly labeled');
             assert(await page.evaluate(()=>getAdditionalFish().some(f=>f.species==='common-carp')&&getAdditionalFish().some(f=>f.species==='rainbow-trout')),'Carp and trout preview spawned');
-            await page.locator('#cleanToggle').tap();await page.locator('#aerialToggle').tap();
-            assert(await page.locator('#aerialLake').isVisible(),'Live aerial observer opens');
-            await page.getByRole('button',{name:'Nearby fish'}).tap();
-            await page.getByRole('button',{name:'3D overhead'}).tap();
-            assert(await page.evaluate(()=>getAerialScene().active),'Same-scene overhead camera enabled');
-            await page.waitForTimeout(500);
-            assert(await page.evaluate(()=>!getLakeRuntime().shaderFailure&&!getLakeRuntime().contextLost),'3D overhead graphics intact');
-            await page.getByRole('button',{name:'Fish map',exact:true}).tap();
-            assert(!(await page.evaluate(()=>getAerialScene().active)),'Map camera restored');
-            await page.getByRole('button',{name:'Underwater view'}).tap();
-            assert(!(await page.locator('#aerialLake').isVisible()),'Underwater return works');
+            await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+            assert(await page.evaluate(()=>getAerialScene().active&&getAerialScene().transparentSurface),'Direct aerial entry with transparent water');
+            const initial=await page.evaluate(()=>getAerialScene());
+            await page.locator('#cleanSwim').tap();
+            const pad=await page.locator('#swim').boundingBox();
+            await page.mouse.move(pad.x+pad.width/2,pad.y+pad.height*.2);await page.mouse.down();await page.waitForTimeout(850);await page.mouse.up();
+            const moved=await page.evaluate(()=>getAerialScene());
+            assert(Math.hypot(moved.position[0]-initial.position[0],moved.position[2]-initial.position[2])>.1,'Aerial flight moves over lake');
+            const u=await page.locator('#up').boundingBox();
+            await page.mouse.move(u.x+u.width/2,u.y+u.height/2);await page.mouse.down();await page.waitForTimeout(650);await page.mouse.up();
+            assert(await page.evaluate(a=>getAerialScene().altitude>a,moved.altitude),'Aerial altitude increases');
+            assert(await page.evaluate(()=>getTrophyPopulation().animals.some(a=>a.key==='large-0'&&a.weightLb===10)),'Old Henry present');
+            await page.locator('#cleanToggle').tap();await page.locator('#fishToggle').tap();await page.locator('#findHenry').tap();
+            assert(await page.evaluate(()=>getAerialScene().following==='large-0'),'Old Henry aerial tracking');
+            const fishBefore=await page.evaluate(()=>getTrophyPopulation().ticks);
+            await page.locator('#aerialToggle').tap();
+            assert(!(await page.evaluate(()=>getAerialScene().active)),'Returns to underwater without navigation');
+            assert(await page.evaluate(t=>getTrophyPopulation().ticks>=t,fishBefore),'Fish simulation not reset');
+            assert(await page.evaluate(()=>!getLakeRuntime().shaderFailure&&!getLakeRuntime().contextLost),'Aerial graphics intact');
             assert(await page.evaluate(()=>getLocalFoodWeb().wormPatches>0&&getLivingEcosystem().model.cohorts.trout&&getLivingEcosystem().model.cohorts.carp),'Extended food web present');
             console.log('Weather scenario, additional fish, extended food web, map and 3D aerial observer smoke checks passed.');
             console.log((await page.locator('body').innerText()).slice(0,3000));

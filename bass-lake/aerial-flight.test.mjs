@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {advanceFlight,flightAt} from './aerial-flight.mjs';
+const bounds={minX:-183,maxX:183,minZ:-397,maxZ:152},ground=()=>5;
+let p=flightAt(0,0);
+for(let i=0;i<100;i++)p=advanceFlight(p,{forward:1,yaw:0},.1,bounds,ground);
+assert.ok(p.z<-30);
+const y=p.y;
+p=advanceFlight(p,{vertical:1},.1,bounds,ground);assert.ok(p.y>y);
+for(let i=0;i<1000;i++)p=advanceFlight(p,{vertical:-1,side:1,yaw:0},.1,bounds,ground);
+assert.equal(p.x,bounds.maxX);assert.equal(p.y,9.2);
+p=advanceFlight({x:0,y:9.2,z:0},{forward:1},.1,bounds,()=>11);assert.ok(p.y>=12.2);
+for(let i=0;i<1000;i++)p=advanceFlight(p,{vertical:1},.1,bounds,ground);
+assert.equal(p.y,110);
+console.log('Aerial translation, altitude, terrain clearance and bounds passed.');
