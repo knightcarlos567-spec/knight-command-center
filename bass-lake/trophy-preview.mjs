@@ -233,7 +233,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     }else{
      if(prior.mode.startsWith('nest-')||['seek-oxygen','shelter','conserve'].includes(prior.mode))a.state={...prior,mode:'recover',elapsed:0};
 
-    a.state=(catfishPhase||finalPhases)&&r.species==='channel-catfish'?stepCatfish(a.state,delta,{wet,ground,patrol:a.route,cues,light:environmentSample?Math.min(1,environmentSample(old.x,old.y,old.z).relativeLight*5):.65}):stepPredator(a.state,delta,{wet,ground,patrol:a.route,prey:localPrey,strikeFraction:environmentSample?.42:.7,drive:a.drive?.drive??1,feeding:getFeedingPose(r.key).stage!=='idle'});
+    a.state=(catfishPhase||finalPhases)&&r.species==='channel-catfish'?stepCatfish(a.state,delta,{wet,ground,patrol:a.route,cues,tempC:env?.tempC??24,light:environmentSample?Math.min(1,environmentSample(old.x,old.y,old.z).relativeLight*5):.65}):stepPredator(a.state,delta,{wet,ground,patrol:a.route,prey:localPrey,strikeFraction:environmentSample?.42:.7,drive:a.drive?.drive??1,feeding:getFeedingPose(r.key).stage!=='idle'});
     }
     if(finalPhases&&r.id==='trophy'&&!a.ambush)a.state=boundTrophyStep(prior,a.state,{x:r.x,z:r.z},r.radius+.65);
     target=a.state.position;velocity=a.state.velocity;mode=a.state.mode;
