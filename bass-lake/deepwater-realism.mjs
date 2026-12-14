@@ -1,3 +1,4 @@
+import {feedingWindow} from './weather-biology.mjs';
 // Qualitative scenario parameters, not measured fish physiology.
 export const activityProfiles=Object.freeze({
  inactive:{label:'Inactive',drive:.12,hungerBonus:-.55,range:.65,rest:1.5},
@@ -20,8 +21,9 @@ export function shapeCondition(trait,metabolism){
 export function huntingDrive(metabolism,activity='normal',trait={temperament:1},env={}){
  const p=activityProfiles[activity]??activityProfiles.normal;
  const hunger=clamp(metabolism.hunger+p.hungerBonus),energy=metabolism.energy,stomach=metabolism.stomach;
- const allowed=activity!=='inactive'&&hunger>=.16&&stomach<.72&&energy>.10&&(env.oxygenMgL??6)>=3;
- return {allowed,hunger,drive:p.drive*trait.temperament,range:p.range,rest:p.rest};
+ const window=Number.isFinite(env.tempC)?feedingWindow(env.tempC,env.oxygenMgL??6,env.hour??12):{feeding:1,thermal:1};
+ const allowed=activity!=='inactive'&&hunger>=.16&&stomach<.72&&energy>.10&&window.feeding>.055&&(env.oxygenMgL??6)>=3;
+ return {allowed,hunger,drive:p.drive*trait.temperament*Math.max(.18,window.feeding),range:p.range*Math.max(.55,window.thermal),rest:p.rest/Math.max(.25,window.thermal)};
 }
 export function schoolCenter(fish){return fish.reduce((s,p)=>({x:s.x+p.x/fish.length,y:s.y+p.y/fish.length,z:s.z+p.z/fish.length}),{x:0,y:0,z:0})}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);

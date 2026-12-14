@@ -9,7 +9,7 @@ permissions:
 jobs:
   mobile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,6 +18,7 @@ jobs:
       - run: |
           for f in bass-lake/*.mjs; do node --check "$f"; done
           node bass-lake/habitat-clearance.test.mjs
+          node bass-lake/weather-biology.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser
           npm install --prefix /tmp/knight-browser --no-save --package-lock=false playwright@1.51.1
@@ -32,11 +33,12 @@ jobs:
           try {
             const page=await browser.newPage({...devices['iPhone 13']});
             const errors=[];
-            page.on('pageerror',e=>errors.push(e.message));
+            page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.stack??e.message)});page.on('console',m=>{if(m.type()==='error')console.log('BROWSER ERROR',m.text())});
             page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
             await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
             await page.locator('#enterLivingReservoir').click();
-            await page.waitForFunction(()=>typeof getCleanView==='function'&&typeof getLakeRuntime==='function',{},{timeout:180000});
+            await page.waitForFunction(()=>window.lakeInitializationError||window.lakeInitializationStage==='ready',{},{timeout:90000});
+            const startup=await page.evaluate(()=>({error:window.lakeInitializationError,stage:window.lakeInitializationStage,status:document.getElementById('status')?.textContent}));console.log('Startup',JSON.stringify(startup));if(startup.error)throw Error(startup.error);
             const assert=(v,msg)=>{if(!v)throw Error(msg)};
             const state=()=>page.evaluate(()=>getCleanView());
             assert(!(await state()).menuOpen&&!(await state()).movement,'HUD starts collapsed');
@@ -66,6 +68,20 @@ jobs:
             await page.locator('#cleanToggle').click();assert(await page.locator('#cleanMenu').isVisible(),'Desktop-width drawer opens');
             await page.locator('#cleanToggle').click();
             console.log('Compact HUD / immersive / tracking / map / WebGL / landscape / desktop-width passed',coverage);
+            await page.setViewportSize({width:390,height:844});
+            await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{daily:{temperature_2m_mean:[11,12,10,11,12,11,10,12]},current:{temperature_2m:17,wind_speed_10m:10}}}));
+            await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+            await page.locator('#enterWeatherReservoir').click();
+            await page.waitForFunction(()=>window.lakeInitializationError||window.lakeInitializationStage==='ready',{},{timeout:90000});
+            const weatherStartup=await page.evaluate(()=>({error:window.lakeInitializationError,stage:window.lakeInitializationStage,status:document.getElementById('status')?.textContent}));console.log('Weather startup',JSON.stringify(weatherStartup));if(weatherStartup.error)throw Error(weatherStartup.error);
+            assert(await page.evaluate(()=>getWeatherScenario().waterEstimated),'Estimated water explicitly labeled');
+            assert(await page.evaluate(()=>getAdditionalFish().some(f=>f.species==='common-carp')&&getAdditionalFish().some(f=>f.species==='rainbow-trout')),'Carp and trout preview spawned');
+            await page.locator('#cleanToggle').tap();await page.locator('#aerialToggle').tap();
+            assert(await page.locator('#aerialLake').isVisible(),'Live aerial observer opens');
+            await page.getByRole('button',{name:'Nearby fish'}).tap();
+            await page.getByRole('button',{name:'Underwater view'}).tap();
+            assert(!(await page.locator('#aerialLake').isVisible()),'Underwater return works');
+            console.log('Weather scenario, additional fish and aerial observer smoke checks passed.');
             console.log((await page.locator('body').innerText()).slice(0,3000));
             console.log('Browser errors:',errors);
             if(errors.length)throw Error(errors.join('\n'));

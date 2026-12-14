@@ -1,3 +1,4 @@
+import {edible} from './weather-biology.mjs';
 // Illustrative freshwater predator behavior. No population, consumption or
 // predation-rate claims. Capture/kill events are deliberately not implemented.
 const vec=p=>p&&['x','y','z'].every(k=>Number.isFinite(p[k]));
@@ -11,7 +12,7 @@ function safe(a,b,wet){
  return true;
 }
 export function createPredator(species,home,length=.45){
- if(!['largemouth-bass','channel-catfish'].includes(species)||!vec(home)||!Number.isFinite(length)||length<.075||length>.9)throw RangeError('Invalid predator');
+ if(!['largemouth-bass','channel-catfish'].includes(species)||!vec(home)||!Number.isFinite(length)||length<.075||length>(species==='channel-catfish'?1.3:.9))throw RangeError('Invalid predator');
  return {species,home:{...home},position:{...home},velocity:zero(),length,mode:'hold',elapsed:0,clock:0,visits:0};
 }
 export function stepPredator(state,dt,{wet=()=>true,ground=()=>0,prey=[],patrol=[],strikeFraction=.7,drive=1,feeding=false}={}){
@@ -19,7 +20,7 @@ export function stepPredator(state,dt,{wet=()=>true,ground=()=>0,prey=[],patrol=
  if(!dt)return {...state,position:{...state.position},velocity:{...state.velocity}};
  const p=state.position,cat=state.species==='channel-catfish',clock=state.clock+dt;
  let mode=state.mode,elapsed=state.elapsed+dt,visits=state.visits,target=state.home;
- const nearest=prey.filter(q=>vec(q)&&Number.isFinite(q.length)&&q.length<state.length*.40&&dist(p,q)<2.4*Math.min(1.4,drive)&&(!cat||q.y-ground(q.x,q.z)<.55)&&safe(p,q,wet)).sort((a,b)=>dist(p,a)-dist(p,b))[0];
+ const nearest=prey.filter(q=>vec(q)&&Number.isFinite(q.length)&&edible(state.length,q)&&dist(p,q)<2.4*Math.min(1.4,drive)&&(!cat||q.y-ground(q.x,q.z)<.55)&&safe(p,q,wet)).sort((a,b)=>dist(p,a)-dist(p,b))[0];
  const change=m=>{if(m!==mode){mode=m;elapsed=0;}};
  if(mode==='approach'&&!feeding&&(!nearest||elapsed>4))change('recover');
  if(mode==='recover'&&elapsed>4)change('hold');
@@ -31,13 +32,13 @@ export function stepPredator(state,dt,{wet=()=>true,ground=()=>0,prey=[],patrol=
   if(dist(p,target)<.24&&patrol.length){visits++;target=patrol[visits%patrol.length];}
  }else if(mode==='approach'&&nearest){const d=dist(p,nearest);const lead=.12;const ahead={x:nearest.x+(nearest.velocity?.x??0)*lead,y:nearest.y+(nearest.velocity?.y??0)*lead,z:nearest.z+(nearest.velocity?.z??0)*lead};const gap=dist(p,ahead),k=gap>1e-6?Math.max(0,gap-state.length*.46)/gap:0;target=blend(p,ahead,k);if(!safe(p,target,wet))target=blend(p,nearest,d>0?Math.max(0,d-state.length*.46)/d:0);}
  if(feeding&&!cat){mode='approach';target=p;}
- if(cat)target={...target,y:ground(target.x,target.z)+.28};
+ if(cat)target={...target,y:ground(target.x,target.z)+Math.max(.28,state.length*.46)};
  let delta={x:target.x-p.x,y:target.y-p.y,z:target.z-p.z};
  const speed=(mode==='approach'?Math.min(1.55,.74*drive):mode==='patrol'?(cat?.20:.32*(.45+.55*Math.min(1,drive))):.15)*(state.length>.65?.62:state.length<.1?.55:1);
  let desired=limit({x:delta.x*1.6,y:delta.y*1.6,z:delta.z*1.6},speed);
  let velocity=blend(state.velocity,desired,Math.min(1,dt*2.8));
  let next={x:p.x+velocity.x*dt,y:p.y+velocity.y*dt,z:p.z+velocity.z*dt};
- if(cat){next.y=ground(next.x,next.z)+.28;velocity.y=(next.y-p.y)/dt;}
+ if(cat){next.y=ground(next.x,next.z)+Math.max(.28,state.length*.46);velocity.y=(next.y-p.y)/dt;}
  if(!safe(p,next,wet)){next={...p};velocity=zero();change('recover');}
  return {...state,position:next,velocity,clock,elapsed,mode,visits};
 }
