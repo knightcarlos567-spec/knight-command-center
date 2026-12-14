@@ -20,6 +20,7 @@ export function populationSites(){
   }
  });
  for(let i=0;i<3;i++)specs.push({id:'catfish',species:'channel-catfish',key:'catfish-'+i,inches:14+i*5,length:(14+i*5)*.0254,body:1,x:2-i*2,z:-5-i*7,height:.28,phase:i*2.4,period:28+i*4,radius:.65});
+ specs.push({id:'catfish',species:'channel-catfish',key:'catfish-giant',inches:36,length:36*.0254,weightLb:20,body:1.08,x:6,z:-24,height:.42,phase:1.6,period:45,radius:1.2});
  // Two separate brush-associated crappie groups, provisional visual adaptation.
  for(let g=0;g<2;g++)for(let i=0;i<6;i++){
   const a=i*2.39996;
