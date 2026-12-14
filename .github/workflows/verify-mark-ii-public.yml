@@ -1,4 +1,4 @@
-name: Verify public Big Bertha hero and live night
+name: Verify public Big Bertha closest tracking and live night
 on:
   push:
     branches: ['verify/mark-ii-public']
@@ -8,7 +8,7 @@ permissions:
 jobs:
   public:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -55,6 +55,16 @@ jobs:
                   await page.waitForFunction(k=>getLakeRuntime().featuredDetail.visible.includes(k),key,{timeout:30000});
                   if(await page.evaluate(()=>getCleanView().menuOpen||getLakeRuntime().featuredDetail.asset!=='reconstructed'||getLakeRuntime().featuredDetail.berthaAsset!=='hero'))throw Error('Reconstructed fish view not ready');const fishPixels=await page.evaluate(()=>checkVisibleLake());
                   if(fishPixels.distinct<3||fishPixels.bright<10||await page.evaluate(()=>getLakeRuntime().shaderFailure))throw Error('Detailed fish render failed '+key);
+                  if(key==='trophy-0'){
+                    await page.locator('#cleanToggle').tap();if(!await page.locator('#followCloser').isVisible())await page.locator('#fishToggle').tap();
+                    await page.locator('#followCloser').tap();await page.locator('#followCloser').tap();await page.locator('#closeLakeControls').tap();
+                    await page.waitForFunction(()=>getFishFollow().distanceIndex===0&&getLakeRuntime().featuredDetail.visible.includes('trophy-0'),{},{timeout:30000});
+                    await page.waitForTimeout(1200);
+                    const close=await page.evaluate(()=>({pixels:checkVisibleLake(),track:getFishFollow(),runtime:getLakeRuntime()}));
+                    if(close.pixels.distinct<3||close.pixels.bright<10||close.runtime.shaderFailure||close.runtime.contextLost)throw Error('Close-up failed');
+                    console.log(engine+' public closest Bertha passed',JSON.stringify({distance:close.track.distanceScale,pixels:close.pixels,asset:close.runtime.featuredDetail.berthaAsset}));
+                    console.log('BerthaClose_'+engine+':'+(await page.screenshot({type:'jpeg',quality:88,scale:'css'})).toString('base64'));
+                  }
                   console.log(engine+' detailed '+key+' passed');
                   if(engine==='Chromium')console.log('LakePreview_'+key+':'+(await page.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));
                 }
@@ -64,6 +74,13 @@ jobs:
             for(const id of ['enterLivingReservoir','enterAerialReservoir']){
               await page.goto(root+'mobile.html?v=bertha-hero-1');await page.locator('#'+id).click();await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
               const n=await page.evaluate(()=>({light:getLakeRuntime().lighting,weather:getWeatherScenario(),pixels:checkVisibleLake()}));if(!n.light.night||n.light.daylight!==0||n.pixels.distinct<3||n.pixels.bright<10)throw Error('Night view failed '+JSON.stringify(n));console.log(engine+' public night '+id+' passed',JSON.stringify(n));
+              if(id==='enterLivingReservoir'){
+                await page.locator('#cleanToggle').tap();await page.locator('#fishToggle').tap();
+                await page.locator('#lakeFlashlight').tap();await page.locator('#findBertha').tap();
+                await page.waitForFunction(()=>getLakeRuntime().featuredDetail.visible.includes('trophy-0'),{},{timeout:30000});
+                const p=await page.evaluate(()=>({pixels:checkVisibleLake(),flashlight:getExpandedLake().flashlight,night:getLakeRuntime().lighting.night}));if(!p.flashlight||!p.night||p.pixels.distinct<3||p.pixels.bright<10)throw Error('Night Bertha flashlight failed '+JSON.stringify(p));console.log(engine+' public Bertha night flashlight passed',JSON.stringify(p));
+                console.log('BerthaNight_'+engine+':'+(await page.screenshot({type:'jpeg',quality:85,scale:'css'})).toString('base64'));
+              }
             }
             if(errors.length)throw Error(errors.join('\n'));
             console.log(engine+' public phone-safe lake passed');
