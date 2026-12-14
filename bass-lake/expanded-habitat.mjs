@@ -23,9 +23,10 @@ export function buildExpandedHabitat(T,{scene,ground,collision,waterTime,waterSu
  function cylinder(o,p,q,r){a.set(p.x,p.y,p.z);b.set(q.x,q.y,q.z);o.position.copy(a).add(b).multiplyScalar(.5);b.sub(a);o.quaternion.setFromUnitVectors(up,b.clone().normalize());o.scale.set(r,b.length(),r)}
  const leaf=new T.Shape();leaf.moveTo(0,0);for(let i=0;i<=(phoneSafe?12:30);i++){const t=.20+(Math.PI*2-.40)*i/(phoneSafe?12:30);leaf.lineTo(Math.cos(t)*(1+.045*Math.cos(t*5)),Math.sin(t)*(1+.025*Math.sin(t*7)))}leaf.lineTo(0,0);
  const leafGeo=new T.ShapeGeometry(leaf,24);leafGeo.rotateX(-Math.PI/2);
- const stemGeo=new T.CylinderGeometry(1,1,1,5),rockGeo=new T.IcosahedronGeometry(1,phoneSafe?0:1),woodGeo=new T.CylinderGeometry(.56,1,1,phoneSafe?5:8);
+ const stemGeo=new T.CylinderGeometry(1,1,1,5),rockGeo=new T.IcosahedronGeometry(1,1),woodGeo=new T.CylinderGeometry(.56,1,1,phoneSafe?5:8);
  const grassGeo=new T.PlaneGeometry(1,1,1,3);grassGeo.translate(0,.5,0);const grassMat=material(0x476b32),benthicMat=material(0x8d765a);
  const padMat=material(0x496a28),stemMat=material(0x526d35),reedMat=material(0x7e7739),rockMat=material(0x777064),woodMat=material(0x49392b),veinMat=material(0x778c42);
+ rockMat.userData.habitat='rock';woodMat.userData.habitat='wood';grassMat.userData.habitat='plant';padMat.userData.habitat='plant';reedMat.userData.habitat='plant';
  const regions=[...new Set(Object.values(layout).flat().map(p=>p.region))];
  for(const region of regions){
   const pads=layout.pads.filter(p=>p.region===region),reeds=layout.reeds.filter(p=>p.region===region),rocks=layout.rocks.filter(p=>p.region===region),trees=layout.timber.filter(p=>p.region===region);
@@ -36,7 +37,7 @@ export function buildExpandedHabitat(T,{scene,ground,collision,waterTime,waterSu
   batch(region,'Shoreline reeds',stemGeo,reedMat,reeds.flatMap(p=>[p,{...p,x:p.x+.05,height:p.height*.8},{...p,z:p.z-.07,height:p.height*.7}]),(o,p)=>cylinder(o,p,{x:p.x+.07*Math.sin(p.angle),y:p.y+p.height,z:p.z+.08*Math.cos(p.angle)},.014));
   batch(region,'Rocky ledges and rubble',rockGeo,rockMat,rocks,(o,p)=>{o.position.set(p.x,p.y+p.radius*.24,p.z);o.scale.set(p.radius,p.radius*.65,p.radius*.8);o.rotation.y=p.angle;collision.ellipsoid(o.position.clone(),{x:p.radius,y:p.radius*.65,z:p.radius*.8},(x,y,z)=>({x,y,z}))});
   const grass=(layout.grass??[]).filter(p=>p.region===region),benthos=(layout.benthos??[]).filter(p=>p.region===region);
-  batch(region,'Submerged pondweed and ribbon grass',grassGeo,grassMat,grass.flatMap(p=>Array.from({length:phoneSafe?2:5},(_,i)=>({...p,angle:p.angle+i*1.25,h:p.height*(.65+i*.08)}))),(o,p)=>{o.position.set(p.x,p.y,p.z);o.rotation.set(.17,p.angle,.13);o.scale.set(.065,p.h,1)});
+  batch(region,'Submerged pondweed and ribbon grass',grassGeo,grassMat,grass.flatMap(p=>Array.from({length:phoneSafe?3:5},(_,i)=>({...p,angle:p.angle+i*1.25,h:p.height*(.65+i*.08)}))),(o,p)=>{o.position.set(p.x,p.y,p.z);o.rotation.set(.17,p.angle,.13);o.scale.set(.065,p.h,1)});
   batch(region,'Benthic invertebrate habitat markers',rockGeo,benthicMat,benthos,(o,p)=>{o.position.set(p.x,p.y+.025,p.z);o.scale.set(p.radius,.025,p.radius*.38);o.rotation.y=p.angle});
   const branches=trees.flatMap(p=>segments.get(p)??[]);
   batch(region,'Flooded trunks and branches',woodGeo,woodMat,branches,(o,p)=>{cylinder(o,p.a,p.b,p.r);collision.capsule(p.a,p.b,p.r)});
