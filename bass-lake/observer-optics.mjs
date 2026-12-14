@@ -5,7 +5,9 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
  material.userData.observerOptics=true;
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,observerDetail:detail,observerLamp:waterTime.lamp});
-  shader.vertexShader='varying vec3 observerWorld; varying vec3 observerLocal;\n'+shader.vertexShader;
+  shader.vertexShader='varying vec3 observerWorld; varying vec3 observerLocal; uniform float waterTime;\n'+shader.vertexShader;
+  if(habitat==='fish')shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  float swimTail=smoothstep(.02,.52,-position.z);transformed.x+=swimTail*swimTail*.07*sin(waterTime*8.-position.z*8.);`);
   shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec4 observerP=vec4(transformed,1.0);
     #ifdef USE_INSTANCING
@@ -23,7 +25,7 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     float obsA=sin(dot(obsUV,vec2(2.2,1.3))+sin(obsUV.y*.72+waterTime*.7));
     float obsB=sin(dot(obsUV,vec2(-1.9,2.7))-waterTime*.46);
     float obsCaustic=pow(max(0.,1.-abs(obsA+obsB)*.76),4.);
-    float obsGrain=sin(dot(observerWorld,vec3(11.1,7.9,8.5)))*sin(dot(observerWorld,vec3(-6.2,13.7,4.1)));
+    float obsGrain=${habitat==='wood'?'sin(observerLocal.x*42.+sin(observerLocal.y*5.)*2.)*.8':habitat==='rock'?'sin(dot(observerWorld,vec3(13.1,5.9,8.5)))*sin(dot(observerWorld,vec3(-6.2,13.7,4.1)))':'sin(dot(observerWorld,vec3(11.1,7.9,8.5)))*sin(dot(observerWorld,vec3(-6.2,13.7,4.1)))'};
     float obsFade=1.0-smoothstep(12.,36.,obsRange);
     float obsAmount=observerDetail*obsFade;
     outgoingLight*=1.+obsAmount*(.17*obsGrain+.60*obsCaustic*exp(-obsDepth*.11));
