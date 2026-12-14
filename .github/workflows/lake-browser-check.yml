@@ -140,7 +140,9 @@ jobs:
             console.log('Night environment',JSON.stringify(await page.evaluate(()=>({weather:getWeatherScenario(),light:getLakeRuntime().lighting,water:getExpandedLake().environment}))));
             console.log('LakePreview_night:'+(await page.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));
             await page.locator('#quickView').tap();assert(await page.evaluate(()=>getAerialScene().active&&getLakeRuntime().lighting.daylight===0),'Night remains night in aerial view');
-            const nightPixels=await page.evaluate(()=>checkVisibleLake());assert(nightPixels.distinct>=3&&nightPixels.bright>=10,'Night aerial visible');console.log('LakePreview_nightair:'+(await page.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));
+            const nightPixels=await page.evaluate(()=>checkVisibleLake());console.log('Night aerial pixels',JSON.stringify(nightPixels));assert(nightPixels.distinct>=3&&nightPixels.bright>=10,'Night aerial visible');console.log('LakePreview_nightair:'+(await page.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));
+            await page.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');await page.locator('#enterAerialReservoir').click();await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+            assert(await page.evaluate(()=>getAerialScene().active&&getLakeRuntime().lighting.night&&!getLakeRuntime().shaderFailure),'Direct nighttime aerial entry');
             console.log('Browser errors:',errors);
             if(errors.length)throw Error(errors.join('\n'));
           } finally {await browser.close()}
