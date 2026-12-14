@@ -7,7 +7,7 @@ const routes=Object.freeze({
  valor:{path:'valor-career/',label:'Knights of Valor',aliases:['knights of valor','valor','joust','jousting','tournament']},
  cuyamaca:{path:'cuyamaca.html',label:'Lake Cuyamaca',aliases:['cuyamaca','lake cuyamaca','cuyamaca reconnaissance']},
  lakehistory:{path:'bass-lake/history.html',label:'Reservoir history',aliases:['reservoir history','lake history','lake records','historical lakes']},
- livinglake:{path:'bass-lake/?mobile=1&realism=1&cinematic=1&shadAnatomy=1&livingForage=1&naturalSchools=1&schoolDensity=expanded&speciesDiversity=1&trophyPopulation=1&finalPhases=1&forageAbundance=1&ecosystem=1&advancedBiology=1&wolfPack=1&expandedLake=1&livingReservoir=1',label:'Living underwater lake',aliases:['living lake','living underwater lake','underwater lake']},
+ livinglake:{path:'bass-lake/?mobile=1&realism=1&cinematic=1&shadAnatomy=1&livingForage=1&naturalSchools=1&schoolDensity=expanded&speciesDiversity=1&trophyPopulation=1&finalPhases=1&forageAbundance=1&ecosystem=1&advancedBiology=1&wolfPack=1&expandedLake=1&livingReservoir=1&weatherEcosystem=1&v=lake-legends-1',label:'Living underwater lake',aliases:['living lake','living underwater lake','underwater lake']},
  console:{path:'command-center.html',label:'JARVIS console',aliases:['console','jarvis console','command console']},
  brief:{path:'command-center.html?module=brief',label:'Daily briefing',aliases:['daily briefing','briefing','daily brief','intelligence']},
  weather:{path:'command-center.html?module=weather',label:'Weather station',aliases:['weather','forecast','weather station']},
