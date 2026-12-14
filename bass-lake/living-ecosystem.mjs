@@ -6,18 +6,20 @@ import {createLakeEnvironment} from './lake-environment.mjs';
 import {stepShadFeeding} from './shad-feeding.mjs';
 import {stepShadLifeCycle} from './shad-lifecycle.mjs';
 const clamp=x=>Math.max(0,Math.min(1,x));
-const kinds=['bluegill','shiner','crayfish','bass','catfish','crappie'];
+const kinds=['bluegill','shiner','crayfish','bass','catfish','crappie','carp','trout'];
 const stages=['Egg','Fry','Juvenile','Adult'];
-const initial={dissolved:40,phytoplankton:15,zooplankton:5,detritus:30,benthos:10,shadEgg:0,shadFry:0,shadJuvenile:2,shadAdult:5};
+const initial={dissolved:40,phytoplankton:15,zooplankton:5,detritus:30,benthos:10,worms:2,insectLarvae:3,shadEgg:0,shadFry:0,shadJuvenile:2,shadAdult:5};
 for(const s of kinds)for(const t of stages)initial[s+t]=t==='Adult'?(s==='bass'?.8:s==='catfish'?.7:2):t==='Juvenile'?.7:0;
 const keys=Object.keys(initial),sum=p=>keys.reduce((a,k)=>a+p[k],0);
 const life={
- bluegill:{warm:19,season:[100,260],hatch:4,grow:100,food:['zooplankton','benthos']},
+ bluegill:{warm:19,season:[100,260],hatch:4,grow:100,food:['zooplankton','benthos','insectLarvae']},
  shiner:{warm:19,season:[105,260],hatch:5,grow:105,food:['zooplankton','phytoplankton']},
- crayfish:{warm:15,season:[65,280],hatch:24,grow:150,food:['detritus','benthos']},
- bass:{warm:16,season:[75,190],hatch:5,grow:240,food:['shadJuvenile','shinerJuvenile','bluegillJuvenile','crayfishJuvenile','crappieJuvenile']},
- catfish:{warm:23,season:[135,245],hatch:8,grow:250,food:['benthos','crayfishJuvenile','shadJuvenile']},
- crappie:{warm:15,season:[65,185],hatch:4,grow:150,food:['shadJuvenile','shinerJuvenile','zooplankton']}
+ crayfish:{warm:15,season:[65,280],hatch:24,grow:150,food:['detritus','benthos','worms']},
+ bass:{warm:16,season:[75,190],hatch:5,grow:240,food:['shadJuvenile','shinerJuvenile','bluegillJuvenile','crayfishJuvenile','crappieJuvenile','troutJuvenile','carpFry']},
+ catfish:{warm:23,season:[135,245],hatch:8,grow:250,food:['benthos','worms','insectLarvae','crayfishJuvenile','shadJuvenile']},
+ crappie:{warm:15,season:[65,185],hatch:4,grow:150,food:['shadJuvenile','shinerJuvenile','zooplankton','insectLarvae']},
+ carp:{warm:18,season:[95,240],hatch:5,grow:220,food:['worms','insectLarvae','benthos','detritus']},
+ trout:{warm:6,season:[40,150],hatch:40,grow:220,food:['zooplankton','insectLarvae','worms','shadFry']}
 };
 export function seasonalProfile(day,hour,options={}){
  if(!Number.isFinite(day)||!Number.isFinite(hour))throw RangeError('Invalid calendar');
@@ -51,6 +53,10 @@ export function createLivingEcosystem(start={},options={}){
   rate('phytoplankton','detritus',.035+.04*(1-light),'mortality');
   rate('zooplankton','detritus',.02+.07*(1-oxygen),'mortality');
   rate('benthos','detritus',.012+.07*(1-clamp(deep.oxygenMgL/6)),'mortality');
+  feed('detritus','worms',p.worms*.07*warm*oxygen*dt,.45,'feeding');
+  feed('detritus','insectLarvae',p.insectLarvae*.09*warm*oxygen*dt,.46,'feeding');
+  rate('worms','detritus',.008+.06*(1-oxygen),'mortality');
+  rate('insectLarvae','detritus',.02+.07*(1-oxygen),'mortality');
   rate('detritus','dissolved',.12*warm*(.3+.7*oxygen),'recycling');
   // Reuse prior verified shad feeding and life-cycle rather than duplicate them.
   Object.assign(p,stepShadFeeding(p,dt,env));
@@ -66,14 +72,14 @@ export function createLivingEcosystem(start={},options={}){
   else if(nest.state==='postspawn'&&nest.hours>=720){nest={...nest,state:'idle',hours:0};}
   for(const s of kinds){
    const r=life[s],E=s+'Egg',F=s+'Fry',J=s+'Juvenile',A=s+'Adult';
-   const bottom=s==='catfish'||s==='crayfish',local=bottom?deep:env,o=clamp(local.oxygenMgL/6),t=clamp((local.tempC-5)/17)*clamp((36-local.tempC)/8);
+   const bottom=['catfish','crayfish','carp'].includes(s),local=s==='trout'?(Math.abs(deep.tempC-15)<Math.abs(env.tempC-15)&&deep.oxygenMgL>=5?deep:env):bottom?deep:env,o=clamp(local.oxygenMgL/(s==='trout'?7:6)),t=s==='trout'?clamp((local.tempC-3)/9)*clamp((25-local.tempC)/8):clamp((local.tempC-5)/17)*clamp((36-local.tempC)/8);
    const activity=s==='catfish'||s==='crayfish'?(h<6||h>=18?1:.52):s==='bass'?(h<9||h>=16?1:.55):.8;
    eat(F,['zooplankton'],p[F]*.19*t*o*dt,.36,'feeding');
    const juvenileFoods=s==='bass'?['zooplankton','benthos','shadFry','bluegillFry','shinerFry']:r.food;
    eat(J,juvenileFoods,p[J]*.055*t*o*dt,.36,s==='bass'?'predation':'feeding');
    eat(A,r.food,p[A]*.045*t*o*activity*dt,.38,['bass','catfish','crappie'].includes(s)?'predation':'feeding');
    // Larger bass can also take other small bass and adult forage; finite pools.
-   if(s==='bass')eat(A,['bassJuvenile','shadAdult','shinerAdult','bluegillJuvenile','crayfishAdult'],p[A]*.013*t*o*activity*dt,.38,'predation');
+   if(s==='bass')eat(A,['bassJuvenile','shadAdult','shinerAdult','bluegillJuvenile','crayfishAdult','troutJuvenile','carpJuvenile'],p[A]*.013*t*o*activity*dt,.38,'predation');
    const food=r.food.reduce((a,k)=>a+p[k],0),available=food/(1+food);
    rate(J,A,t*o*available/r.grow,'maturation');
    rate(F,J,t*o*available/35,'maturation');
@@ -83,7 +89,7 @@ export function createLivingEcosystem(start={},options={}){
    rate(J,'detritus',.004+.022*(1-o)+.02*(1-available),'mortality');
    rate(A,'detritus',.0015+.012*(1-o)+.009*(1-available),'mortality');
    const spawn=s==='bass'?nest.state==='spawning':d>=r.season[0]&&d<=r.season[1]&&h>=5&&h<9;
-   if(spawn&&local.tempC>=r.warm)rate(A,E,.035*t*o*substrate*available,'reproduction');
+   if(spawn&&local.tempC>=r.warm&&(s!=='trout'||(options.troutSpawningHabitat===true&&local.tempC<=15)))rate(A,E,.035*t*o*substrate*available,'reproduction');
   }
   // Egg/fry predation occurs after hatching and before the next hour's transfers.
   eat('bluegillAdult',['bassEgg','shadEgg','crappieEgg'],p.bluegillAdult*.006*warm*oxygen*dt,.34,'predation');
