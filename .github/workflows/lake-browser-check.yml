@@ -54,11 +54,11 @@ jobs:
             const dock=await page.locator('#cleanDock').boundingBox();assert(dock.x+dock.width<jarvis.x,'JARVIS does not overlap Controls');
             await page.locator('knight-jarvis').locator('#open').tap();assert(await page.locator('knight-jarvis').locator('dialog').isVisible(),'Corner icon opens JARVIS');await page.locator('knight-jarvis').locator('#close').tap();
             await page.waitForFunction(()=>!getMobileExplorer().paused,{},{timeout:5000});
-            assert(!(await state()).menuOpen&&!(await state()).movement,'HUD starts collapsed');
+            assert(!(await state()).menuOpen&&(await state()).movement,'Collapsed menu with default thumb joystick');
+            const stick=await page.locator('#swim').boundingBox();assert(stick&&stick.x<32&&viewport.height-stick.y-stick.height<40,'Thumb control bottom left');
             assert(await page.locator('#cleanToggle').isVisible(),'Restore controls visible');
-            assert(!(await page.locator('#swim').isVisible()),'Joystick tucked away');
-            await page.locator('#cleanSwim').tap();assert(await page.locator('#swim').isVisible(),'Swim toggle reveals movement');
-            await page.locator('#cleanSwim').tap();
+            await page.locator('#cleanToggle').tap();await page.locator('#cleanSwim').tap();assert(!(await page.locator('#swim').isVisible()),'Optional hide joystick');
+            await page.locator('#cleanSwim').tap();await page.locator('#closeLakeControls').tap();assert(await page.locator('#swim').isVisible(),'Thumb control restored');
             await page.locator('#cleanToggle').tap();assert((await state()).menuOpen,'Controls menu opens');
             await page.locator('#fishToggle').tap();assert(await page.locator('#findBertha').isVisible(),'Fish tracking remains accessible');
             await page.locator('#lakeFlashlight').tap();assert(await page.evaluate(()=>getExpandedLake().flashlight),'Flashlight still works');
@@ -82,7 +82,7 @@ jobs:
             await page.locator('#cleanToggle').click();
             await page.waitForFunction(()=>Object.values(getLakeRuntime().localMaterials??{}).length===3&&Object.values(getLakeRuntime().localMaterials).every(s=>s!=='pending'),{},{timeout:30000});
             const mats=await page.evaluate(()=>getLakeRuntime().localMaterials);console.log('Local photographic materials',JSON.stringify(mats));assert(Object.values(mats).every(s=>s.startsWith('photo')),'All local photographic material groups restored');
-            const photoPixels=await page.evaluate(()=>checkVisibleLake());assert(photoPixels.distinct>=3&&photoPixels.bright>=10,'Photo materials keep frame visible');
+            assert(await page.evaluate(()=>getLakeRuntime().surfaceStyle==='refracted-sky'),'Refracted underwater sky surface enabled');const photoPixels=await page.evaluate(()=>checkVisibleLake());assert(photoPixels.distinct>=3&&photoPixels.bright>=10,'Photo materials keep frame visible');
             console.log('Compact HUD / immersive / tracking / map / WebGL / landscape / desktop-width passed',coverage);
             await page.setViewportSize({width:390,height:844});
             await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{daily:{temperature_2m_mean:[11,12,10,11,12,11,10,12]},current:{temperature_2m:17,wind_speed_10m:10}}}));
@@ -98,7 +98,6 @@ jobs:
             assert(await page.evaluate(()=>getAerialScene().active&&getAerialScene().transparentSurface),'Direct aerial entry with transparent water');
             assert(await page.evaluate(()=>getLakeRuntime().dryBankPlants>100&&getAerialScene().altitude===32),'Scenic shore entry and regional dry-bank vegetation');
             const initial=await page.evaluate(()=>getAerialScene());
-            await page.locator('#cleanSwim').tap();
             const pad=await page.locator('#swim').boundingBox();
             await page.mouse.move(pad.x+pad.width/2,pad.y+pad.height*.2);await page.mouse.down();await page.waitForTimeout(850);await page.mouse.up();
             const moved=await page.evaluate(()=>getAerialScene());
@@ -116,7 +115,7 @@ jobs:
             assert(await page.evaluate(p=>{const q=getAerialScene().position;return Math.hypot(q[0]-p[0],q[2]-p[2])<11},flightPosition),'Dive stays at observed lake location');
             await page.locator('#quickView').tap();assert(await page.evaluate(()=>getAerialScene().active),'One-tap aerial transition');
             await page.locator('#quickView').tap();assert(!(await page.evaluate(()=>getAerialScene().active)),'One-tap underwater transition');
-            await page.locator('#cleanToggle').tap();await page.locator('#observerQuality').selectOption('rich');assert(await page.evaluate(()=>getLakeRuntime().observerDetail===1),'Rich lighting setting applies in place');await page.waitForFunction(()=>getLakeRuntime().featuredDetail?.status==='ready',{},{timeout:30000});assert(await page.evaluate(()=>getLakeRuntime().featuredDetail.enabled),'Original trophy model loaded without resetting lake');await page.locator('#observerQuality').selectOption('safe');assert(await page.evaluate(()=>!getLakeRuntime().featuredDetail.enabled),'Detailed model can be disabled in place');await page.locator('#closeLakeControls').tap();
+            await page.locator('#cleanToggle').tap();await page.locator('#observerQuality').selectOption('rich');assert(await page.evaluate(()=>getLakeRuntime().observerDetail===1),'Rich lighting setting applies in place');await page.waitForFunction(()=>getLakeRuntime().featuredDetail?.status==='ready',{},{timeout:30000});assert(await page.evaluate(()=>getLakeRuntime().featuredDetail.enabled),'Original trophy model loaded without resetting lake');await page.locator('#closeLakeControls').tap();await page.locator('#cleanToggle').tap();await page.locator('#fishToggle').tap();await page.locator('#findBertha').tap();await page.waitForFunction(()=>getLakeRuntime().featuredDetail.visible.includes('trophy-0'),{},{timeout:30000});assert(await page.evaluate(()=>!getLakeRuntime().shaderFailure),'Original bass skin and fin shaders render');const bassSizes=await page.evaluate(()=>getTrophyPopulation().animals.filter(a=>['trophy-0','large-0','adult-0'].includes(a.key)).map(a=>({key:a.key,length:a.length,body:a.body})));console.log('Distinct bass sizes',JSON.stringify(bassSizes));assert(bassSizes.find(a=>a.key==='trophy-0').length>bassSizes.find(a=>a.key==='large-0').length&&bassSizes.find(a=>a.key==='trophy-0').body>bassSizes.find(a=>a.key==='large-0').body,'Bertha longer and heavier-bodied than Henry');await page.locator('#cleanToggle').tap();await page.locator('#observerQuality').selectOption('safe');assert(await page.evaluate(()=>!getLakeRuntime().featuredDetail.enabled),'Detailed model can be disabled in place');await page.locator('#closeLakeControls').tap();
             assert(await page.evaluate(t=>getTrophyPopulation().ticks>=t,fishBefore),'Fish simulation not reset');
             assert(await page.evaluate(()=>!getLakeRuntime().shaderFailure&&!getLakeRuntime().contextLost),'Aerial graphics intact');
             assert(await page.evaluate(()=>getLocalFoodWeb().wormPatches>0&&getLivingEcosystem().model.cohorts.trout&&getLivingEcosystem().model.cohorts.carp),'Extended food web present');
