@@ -19,7 +19,7 @@ export function installCleanView({clearInput,mobileMode}){
  body.clean-view #cleanMenu #status,body.clean-view #cleanMenu #hint,body.clean-view #cleanMenu [data-phone-detail]{position:static!important;max-width:100%!important;display:block;transform:none!important;margin:5px 0;color:#d7e7da}
  body.clean-view #cleanMenu #reset{position:static!important}
  body.clean-view #expandedLakeMap{top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 16px)!important;left:calc(env(safe-area-inset-left) + 16px)!important;display:flex;flex-direction:column-reverse;align-items:flex-start}
- body.clean-view #lakeMapDetails{margin-top:0!important;margin-bottom:5px;overscroll-behavior:contain;touch-action:pan-y}
+ body.clean-view #lakeMapDetails{margin-top:0!important;margin-bottom:5px;width:min(330px,calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)))!important;overscroll-behavior:contain;touch-action:pan-y}
  body.clean-view:not(.clean-swim) #swim{display:none!important}
  body.clean-view #swim{z-index:11;left:calc(env(safe-area-inset-left) + 20px);top:calc(env(safe-area-inset-top) + 24px);bottom:auto;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
  body.clean-view.clean-immersive #expandedLakeMap,body.clean-view.clean-immersive #swim,body.clean-view.clean-immersive #depth,body.clean-view.clean-immersive #cleanSwim,body.clean-view.clean-immersive #cleanMenu{display:none!important}
