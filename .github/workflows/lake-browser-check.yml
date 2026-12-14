@@ -80,6 +80,9 @@ jobs:
             await page.setViewportSize({width:1280,height:720});
             await page.locator('#cleanToggle').click();assert(await page.locator('#cleanMenu').isVisible(),'Desktop-width drawer opens');
             await page.locator('#cleanToggle').click();
+            await page.waitForFunction(()=>Object.values(getLakeRuntime().localMaterials??{}).length===3&&Object.values(getLakeRuntime().localMaterials).every(s=>s!=='pending'),{},{timeout:30000});
+            const mats=await page.evaluate(()=>getLakeRuntime().localMaterials);console.log('Local photographic materials',JSON.stringify(mats));assert(Object.values(mats).every(s=>s.startsWith('photo')),'All local photographic material groups restored');
+            const photoPixels=await page.evaluate(()=>checkVisibleLake());assert(photoPixels.distinct>=3&&photoPixels.bright>=10,'Photo materials keep frame visible');
             console.log('Compact HUD / immersive / tracking / map / WebGL / landscape / desktop-width passed',coverage);
             await page.setViewportSize({width:390,height:844});
             await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{daily:{temperature_2m_mean:[11,12,10,11,12,11,10,12]},current:{temperature_2m:17,wind_speed_10m:10}}}));
