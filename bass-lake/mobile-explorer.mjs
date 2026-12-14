@@ -21,7 +21,7 @@ export function lookDelta(dx,dy,sensitivity=1){
  const s=Math.max(.5,Math.min(1.5,sensitivity))*.004;
  return {yaw:-dx*s,pitch:-dy*s};
 }
-export function installMobileExplorer({status,hint,canvas,pad,depth,reset,clearInput,onPause,onQuality,onLook,onStep,metrics}){
+export function installMobileExplorer({status,hint,canvas,pad,depth,reset,clearInput,onPause,onQuality,onLook,onStep,metrics,initialQuality='balanced'}){
  document.body.classList.add('mobile-explorer');
  const make=(tag,text,attrs={})=>{const el=document.createElement(tag);if(text)el.textContent=text;for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
  const bar=make('header',null,{id:'phoneBar'});
@@ -33,6 +33,7 @@ export function installMobileExplorer({status,hint,canvas,pad,depth,reset,clearI
  const instructions=make('p','Drag the water to look. Hold the left pad to swim; use Rise and Dive to change depth. The scene works in portrait or landscape.');
  const quality=make('select',null,{'aria-label':'Graphics quality'});
  for(const [value,label] of [['balanced','Balanced'],['detail','Detail'],['battery','Battery saver']])quality.append(make('option',label,{value}));
+ quality.value=initialQuality;
  const qLabel=make('label','Graphics quality ');qLabel.append(quality);
  const steps=make('div',null,{class:'phoneSteps','aria-label':'Alternative exploration controls'});
  for(const [label,action] of [['Forward','forward'],['Back','back'],['Left','left'],['Right','right'],['Rise','rise'],['Dive','dive'],['Look left','look-left'],['Look right','look-right'],['Look up','look-up'],['Look down','look-down']]){
