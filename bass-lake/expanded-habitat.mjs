@@ -42,6 +42,6 @@ export function buildExpandedHabitat(T,{scene,ground,collision,waterTime,waterSu
   batch(region,'Flooded trunks and branches',woodGeo,woodMat,branches,(o,p)=>{cylinder(o,p.a,p.b,p.r);collision.capsule(p.a,p.b,p.r)});
  }
  let visibleRegions=0;
- function update(camera){visibleRegions=0;for(const [name,g] of groups){g.visible=g.children.some(m=>{const b=m.boundingSphere;return Math.hypot(camera.position.x-b.center.x,camera.position.z-b.center.z)<b.radius+38});if(g.visible)visibleRegions++}}
+ function update(camera){visibleRegions=0;for(const [name,g] of groups){g.visible=g.children.some(m=>{const b=m.boundingSphere;return Math.hypot(camera.position.x-b.center.x,camera.position.z-b.center.z)<b.radius+(camera.position.y>8?Math.min(120,38+(camera.position.y-8)*1.2):38)});if(g.visible)visibleRegions++}}
  return {update,cover:()=>[...(layout.grass??[]).filter((_,i)=>i%9===0),...layout.pads.filter((_,i)=>i%7===0).map(p=>({...p,height:7.84-p.y}))],metrics:()=>({clearance:report,pads:layout.pads.length,reeds:layout.reeds.length,rocks:layout.rocks.length,timber:layout.timber.length,regions:groups.size,grass:layout.grass?.length??0,benthos:layout.benthos?.length??0,visibleRegions,batches:[...groups.values()].reduce((n,g)=>n+g.children.length,0)})};
 }
