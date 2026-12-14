@@ -182,7 +182,7 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
   }
   if(g.batch){pose.position.copy(m.position);pose.rotation.copy(m.rotation);pose.scale.copy(m.scale);pose.updateMatrix();g.batch.setMatrixAt(i,pose.matrix);}
  }
- if(g.batch){g.batch.instanceMatrix.needsUpdate=true;if(g.state.length)g.batch.computeBoundingSphere();if(ecosystem){const c=camera.position;g.batch.visible=g.state.some(p=>Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)<29);}}
+ if(g.batch){g.batch.instanceMatrix.needsUpdate=true;if(g.state.length)g.batch.computeBoundingSphere();if(ecosystem){const c=camera.position;g.batch.visible=g.state.some(p=>Math.hypot(p.x-c.x,p.z-c.z)<(c.y>8?Math.min(110,29+(c.y-8)*1.2):29));}}
  }
  }
  function setEcosystemContext(predators,current,tempC=22){if(ecosystem){threats=predators;currentFlow=current;thermal=Math.max(.22,Math.min(1.1,Math.pow(2,(tempC-22)/10)));}}
