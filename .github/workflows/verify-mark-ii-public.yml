@@ -1,4 +1,4 @@
-name: Verify public adaptive lake
+name: Verify public photographic lake
 on:
   push:
     branches: ['verify/mark-ii-public']
@@ -21,7 +21,7 @@ jobs:
           import {chromium,webkit,devices} from '/tmp/verify-lake/node_modules/playwright/index.mjs';
           const root='https://knightcarlos567-spec.github.io/knight-command-center/bass-lake/';
           let served=false;
-          for(let i=0;i<24;i++){const response=await fetch(root+'mobile.html?v=adaptive-verify-'+i);const html=await response.text();if(response.ok&&(html.includes('adaptive-1')||html.includes('natural-1'))&&html.includes('Emergency viewer')){served=true;console.log('Phone-safe public landing HTTP',response.status);break}await new Promise(r=>setTimeout(r,5000))}
+          for(let i=0;i<24;i++){const response=await fetch(root+'mobile.html?v=adaptive-verify-'+i);const html=await response.text();if(response.ok&&html.includes('realism-2')&&html.includes('Emergency viewer')){served=true;console.log('Phone-safe public landing HTTP',response.status);break}await new Promise(r=>setTimeout(r,5000))}
           if(!served)throw Error('Public deployment has not reached phone-safe revision');
           for(const [engine,browser] of [['Chromium',await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})],['WebKit',await webkit.launch()]]){
           try{
@@ -29,7 +29,7 @@ jobs:
             const errors=[];
             page.on('pageerror',e=>errors.push(e.message));
             for(const [id,aerial] of [['enterLivingReservoir',false],['enterAerialReservoir',true]]){
-              await page.goto(root+'mobile.html?v=mark-ii-verify');
+              await page.goto(root+'mobile.html?v=realism-2');
               await page.locator('#'+id).click();
               await page.waitForFunction(()=>window.lakeInitializationError||window.lakeInitializationStage==='ready',{},{timeout:90000});
               const err=await page.evaluate(()=>window.lakeInitializationError);
@@ -37,7 +37,7 @@ jobs:
               await page.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
               const state=await page.evaluate(()=>({aerial:getAerialScene(),runtime:getLakeRuntime(),pixels:window.lakeFirstFramePixels,controls:['up','down','reset'].map(id=>document.getElementById(id).textContent)}));
               if(!state.runtime.phoneSafe||!state.pixels||state.pixels.distinct<3||state.pixels.bright<10||state.aerial.active!==aerial||state.runtime.shaderFailure||state.runtime.contextLost||state.runtime.renderCalls<=0||state.controls.join('')!=='UDR')throw Error('Public scene verification failed '+JSON.stringify(state));
-              console.log(engine+' public '+id+' first frame passed',JSON.stringify(state));
+              await page.waitForFunction(()=>Object.values(getLakeRuntime().localMaterials??{}).length===3&&Object.values(getLakeRuntime().localMaterials).every(s=>s!=='pending'),{},{timeout:30000});const materialState=await page.evaluate(()=>getLakeRuntime().localMaterials);if(!Object.values(materialState).every(s=>s.startsWith('photo')))throw Error('Photo material group failed '+JSON.stringify(materialState));const pixels=await page.evaluate(()=>checkVisibleLake());if(pixels.distinct<3||pixels.bright<10)throw Error('Photo material output invisible');console.log(engine+' public '+id+' first frame passed',JSON.stringify({...state,materialState,pixels}));if(engine==='Chromium')console.log('LakePreview_'+id+':'+(await page.screenshot({type:'jpeg',quality:55,scale:'css'})).toString('base64'));
             }
             if(errors.length)throw Error(errors.join('\n'));
             console.log(engine+' public phone-safe lake passed');
