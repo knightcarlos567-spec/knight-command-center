@@ -27,7 +27,7 @@ export function buildExpandedHabitat(T,{scene,ground,collision,waterTime,waterSu
  const stemGeo=new T.CylinderGeometry(1,1,1,5),rockGeo=new T.IcosahedronGeometry(1,1),woodGeo=new T.CylinderGeometry(.56,1,1,phoneSafe?5:8);
  const grassGeo=new T.PlaneGeometry(1,1,1,5);grassGeo.translate(0,.5,0);if(naturalMaterials){const p=grassGeo.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setX(i,p.getX(i)*(1-.86*y)+.55*y*y);p.setZ(i,.27*y*y)}p.needsUpdate=true;grassGeo.computeVertexNormals();}const grassMat=material(0x476b32),benthicMat=material(0x8d765a);
  const padMat=material(0x496a28),stemMat=material(0x526d35),reedMat=material(0x7e7739),rockMat=material(0x777064),woodMat=material(0x49392b),veinMat=material(0x778c42);
- rockMat.userData.habitat='rock';woodMat.userData.habitat='wood';grassMat.userData.habitat='plant';padMat.userData.habitat='plant';reedMat.userData.habitat='plant';
+ rockMat.userData.habitat='rock';woodMat.userData.habitat='wood';grassMat.userData.habitat='ribbon-grass';padMat.userData.habitat='plant';reedMat.userData.habitat='plant';
  const regions=[...new Set(Object.values(layout).flat().map(p=>p.region))];
  for(const region of regions){
   const pads=layout.pads.filter(p=>p.region===region),reeds=layout.reeds.filter(p=>p.region===region),rocks=layout.rocks.filter(p=>p.region===region),trees=layout.timber.filter(p=>p.region===region);
