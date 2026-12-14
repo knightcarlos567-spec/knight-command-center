@@ -13,7 +13,7 @@ const routes=Object.freeze({
  weather:{path:'command-center.html?module=weather',label:'Weather station',aliases:['weather','forecast','weather station']},
  family:{path:'command-center.html?module=family',label:'Family preparedness',aliases:['family','family preparedness','readiness','emergency preparedness']},
  stocks:{path:'command-center.html?module=stocks',label:'Paper portfolio',aliases:['paper portfolio','stocks','simulated investments','portfolio']},
- field:{path:'command-center.html?module=fish',label:'Field fishing information',aliases:['field fishing','fishing information','field resources']}
+ field:{path:'command-center.html?module=fish',label:'Field fishing information',aliases:['field fishing','field fishing information','fishing information','field resources']}
 });
 const messages=Object.freeze({
  help:'Try “open The Iron Forge”, “open Bass Laboratory”, “living lake”, “reservoir history”, “Knights of Valor”, “Lake Cuyamaca”, “mission control”, “weather”, “daily briefing”, “system status”, or “help”. These are local commands, not an AI conversation.',
