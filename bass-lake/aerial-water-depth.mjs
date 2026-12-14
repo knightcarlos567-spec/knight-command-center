@@ -1,6 +1,6 @@
 // Single-pass aerial interface. Depth is sampled from the same triangulated
 // terrain used for collisions, not a separately drawn shoreline polygon.
-export function makeAerialWater(T,{ground,gridSize,waterTime,waterSun,detail}){
+export function makeAerialWater(T,{ground,gridSize,waterTime,waterSun,detail,clarity={value:1}}){
  const N=384,data=new Uint8Array(N*N*4);
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
   const x=(i/(N-1)-.5)*gridSize,z=(j/(N-1)-.5)*gridSize,k=(j*N+i)*4;
@@ -8,8 +8,8 @@ export function makeAerialWater(T,{ground,gridSize,waterTime,waterSun,detail}){
  }
  const bathy=new T.DataTexture(data,N,N,T.RGBAFormat);bathy.minFilter=T.LinearFilter;bathy.magFilter=T.LinearFilter;bathy.needsUpdate=true;
  const geometry=new T.PlaneGeometry(gridSize,gridSize);geometry.rotateX(-Math.PI/2);
- const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{waterTime,waterSun,detail,daylight:waterTime.daylight??{value:1},bathy:{value:bathy},span:{value:gridSize}},vertexShader:`varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
- uniform float waterTime,detail,span,daylight;uniform vec3 waterSun;uniform sampler2D bathy;varying vec3 p;
+ const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{waterTime,waterSun,detail,clarity,daylight:waterTime.daylight??{value:1},bathy:{value:bathy},span:{value:gridSize}},vertexShader:`varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
+ uniform float waterTime,detail,span,daylight,clarity;uniform vec3 waterSun;uniform sampler2D bathy;varying vec3 p;
  void main(){
  vec3 V=normalize(cameraPosition-p);vec2 q=p.xz;
  float d=texture2D(bathy,q/span+.5).r*25.;
@@ -23,9 +23,9 @@ export function makeAerialWater(T,{ground,gridSize,waterTime,waterSun,detail}){
  float glint=pow(max(0.,dot(R,normalize(waterSun))),65.);
  float deep=1.-exp(-d*.11);
  vec3 col=mix(vec3(.19,.32,.22),vec3(.055,.19,.23),deep);
- col=mix(col,sky,min(.85,.13+fres*.75))+vec3(.45,.42,.31)*glint;
+ col=mix(col,sky,min(.85,mix(.13,.07,clarity)+fres*.75))+vec3(.45,.42,.31)*glint*mix(1.,.36,clarity);
  float wave=.5+.5*sin(a+sin(b)*.7)*cos(b+c*.25);col*=.89+.18*wave;
- col=mix(vec3(.012,.032,.047)+fres*.035,col,daylight);float opacity=clamp(.06+deep*.29+fres*.32+glint*.08*daylight,0.,.74);
+ col=mix(vec3(.012,.032,.047)+fres*.035,col,daylight);float naturalOpacity=clamp(.06+deep*.29+fres*.32+glint*.08*daylight,0.,.74);float clearOpacity=clamp(.035+deep*.095+fres*.24+glint*.025*daylight+wave*.012,0.,.42);float opacity=mix(naturalOpacity,clearOpacity,clarity);
  gl_FragColor=vec4(col,opacity);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
