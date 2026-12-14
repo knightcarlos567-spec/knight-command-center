@@ -116,7 +116,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     float lateral=(1.-smoothstep(.0014,.0035+lineAA,lineDist))*trunk*flank;
     pigment=mix(pigment,vec3(.075,.10,.046),lateral*(.26+.48*pore*poreAA)*heroBertha);
     float scaleFleck=fract(sin(dot(floor(scales),vec2(12.9898,78.233)))*43758.5453);
-    pigment*=1.+heroBertha*trunk*sf*(.23*(scaleFleck-.5)+.15*rim);
+    pigment*=1.+heroBertha*trunk*sf*(.105*(scaleFleck-.5)+.095*rim);
     float freckle=smoothstep(.76,.96,sin(q.z*191.+sin(q.y*82.))*cos(q.y*133.-q.z*17.));
     pigment*=1.-heroBertha*freckle*.13*(1.-belly)*trunk;
     float cheek=exp(-pow((q.z-.335)/.085,2.)-pow((q.y+.016)/.075,2.));
@@ -134,7 +134,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     vec2 sc2=fract(stUV)-vec2(.48,.50);
     float rib=(1.0-smoothstep(.03,.12,abs(length(vec2(sc2.x+.15,sc2.y*.76))-.44)))*smoothstep(-.22,.04,sc2.x);
     float fade=1.0-smoothstep(.36,1.05,max(length(dFdx(sUV)),length(dFdy(sUV))));
-    float bump=rib*fade*(1.0-smoothstep(.26,.35,vFishBind.z))*smoothstep(-.42,-.35,vFishBind.z)*${bass?.detailed?'mix(.00024,.00043,heroBertha)':'.00024'};
+    float bump=rib*fade*(1.0-smoothstep(.26,.35,vFishBind.z))*smoothstep(-.42,-.35,vFishBind.z)*${bass?.detailed?'mix(.00024,.00030,heroBertha)':'.00024'};
     vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
     vec3 rx=cross(sy,normal),ry=cross(normal,sx);
     float determinant=dot(sx,rx);
@@ -155,7 +155,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     outgoingLight=lakeTransport(outgoingLight/(vec3(1.0)+outgoingLight*.25),predatorWorld);
     #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=> 'trophy-optics-v11-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
+  m.customProgramCacheKey=()=> 'trophy-optics-v12-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
  }
  const animals=[];
  const pack=wolfPack?planWolfPack(ground,(r,p)=>clearFish(r,p,ground,blocked,waterSurface.value-.6)):null;
