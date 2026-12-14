@@ -66,7 +66,7 @@ export function createVisualPredation({getActivity=()=> 'normal'}={}){
    if(getActivity()==='inactive'||p.species!=='largemouth-bass'||p.huntAllowed===false||p.mode!=='approach'||p.length<.18||!Number.isFinite(p.yaw)||active.has(p.key)||clock<(cooldown.get(p.key)??0))continue;
    const mouth=mouthPosition(p);let best=null,range=Math.max(.055,p.length*.24);
    for(const q of available.values()){
-    if(reserved.has(q.id)||!edible(p.length,q)||!aligned(p,q,.55))continue;
+    if(q.id===p.key||reserved.has(q.id)||!edible(p.length,q)||!aligned(p,q,.55))continue;
     if(p.targetId&&q.id!==p.targetId)continue;
     const d=dist(mouth,q);if(d>range||!clear(mouth,q))continue;best=q;range=d;
    }
