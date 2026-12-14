@@ -53,8 +53,12 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
      vec3 bq=fishBind;
      float trunkU=(bq.z-.015)/.23; float trunkShape=exp(-trunkU*trunkU);
      float ventral=smoothstep(.005,.115,-bq.y);
-     transformed.y-=bassLength*.115*bassShape.x*trunkShape*ventral;
-     transformed.x+=transformed.x*bassShape.y*trunkShape;
+     transformed.y-=bassLength*${bass?.detailed?'.044':'.115'}*bassShape.x*trunkShape*ventral;
+     transformed.x+=transformed.x*bassShape.y*trunkShape*${bass?.detailed?'.72':'1.'};
+     ${bass?.detailed?`// A long, compressed bass profile with a broad lower jaw, not a rounded panfish body.
+     float headMask=smoothstep(.23,.43,bq.z);float lowerJaw=headMask*(1.-smoothstep(-.075,.005,bq.y));
+     transformed.z+=bassLength*.024*lowerJaw;
+     transformed.y-=bassLength*.014*lowerJaw;`:''}
      float jaw=smoothstep(.29,.46,bq.z)*(1.0-smoothstep(-.055,.035,bq.y));
      float throat=exp(-pow((bq.z-.30)*8.0,2.0))*exp(-pow((bq.y+.06)*8.0,2.0));
      float operculum=exp(-pow((bq.z-.30)*12.0,2.0))*smoothstep(.025,.08,abs(bq.x));
@@ -86,11 +90,12 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     float detailFade=1.0-smoothstep(.45,1.1,max(length(dFdx(st)),length(dFdy(st))));`:''}
     ${bassSkin?`// 60-70 approximate lateral scales over the scaled body; no scales on the head.
     float trunk=(1.0-smoothstep(.26,.35,q.z))*smoothstep(-.42,-.35,q.z);
-    float band=(1.0-smoothstep(.019,.051,abs(q.y-.005-.009*sin(q.z*17.0))))*trunk;
-    float marks=smoothstep(-.46,.35,sin(q.z*50.0+sin(q.y*39.0)*.55${bass?.detailed?'+bassMark.x':''})+.38*cos(q.z*94.0${bass?.detailed?'+bassMark.x*1.7':''}));
+    float band=(1.0-smoothstep(.015,.045,abs(q.y-.005-.012*sin(q.z*17.0)-.006*sin(q.z*47.0))))*trunk;
+    float marks=smoothstep(-.64,.63,sin(q.z*50.0+sin(q.y*47.0)*1.15${bass?.detailed?'+bassMark.x':''})+.38*cos(q.z*94.0+q.y*70.${bass?.detailed?'+bassMark.x*1.7':''}));
     vec3 pigment=mix(vec3(.38,.43,.22),vec3(.085,.15,.052),dorsal);
     pigment=mix(pigment,vec3(.67,.66,.48),belly*.91);
-    pigment=mix(pigment,vec3(.038,.062,.022),band*(.48+.48*marks));
+    pigment=mix(pigment,vec3(.043,.075,.035),band*(.56+.32*marks));
+    pigment*=1.-.13*mask*(1.-belly)*smoothstep(.01,.06,q.y);
     pigment*=1.0-.22*mask*dorsal;
     ${bass?.detailed?'pigment*=mix(vec3(bassMark.y,bassMark.y*.98,bassMark.y*.90),vec3(1.+bassMark.z*.18,1.+bassMark.z*.12,1.),belly);':''}
     vec2 scales=vec2(q.z*89.0,q.y*106.0);scales.x+=.5*mod(floor(scales.y),2.0);
@@ -98,8 +103,8 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     float arc=abs(length(vec2(sc.x+.15,sc.y*.76))-.44);
     float rim=(1.0-smoothstep(.025,.095,arc))*smoothstep(-.22,.04,sc.x);
     float sf=1.0-smoothstep(.38,1.05,max(length(dFdx(scales)),length(dFdy(scales))));
-    pigment*=1.0+trunk*sf*(.30*rim-.10);
-    diffuseColor.rgb=mix(diffuseColor.rgb,pigment,.82);`:`vec3 pigment=mix(vec3(.53,.59,.51),vec3(.22,.30,.23),dorsal);
+    pigment*=1.0+trunk*sf*(.18*rim-.065);
+    diffuseColor.rgb=mix(diffuseColor.rgb,pigment,${bass?.detailed?'.94':'.82'});`:`vec3 pigment=mix(vec3(.53,.59,.51),vec3(.22,.30,.23),dorsal);
     pigment=mix(pigment,vec3(.65,.67,.54),belly*.7);
     pigment=mix(pigment,vec3(.04,.055,.034),mask*.83);
     diffuseColor.rgb=mix(diffuseColor.rgb,pigment,.91);
@@ -132,7 +137,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     outgoingLight=lakeTransport(outgoingLight/(vec3(1.0)+outgoingLight*.25),predatorWorld);
     #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=> 'trophy-optics-v7-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
+  m.customProgramCacheKey=()=> 'trophy-optics-v8-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
  }
  const animals=[];
  const pack=wolfPack?planWolfPack(ground,(r,p)=>clearFish(r,p,ground,blocked,waterSurface.value-.6)):null;
@@ -169,7 +174,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
  let ticks=0,elapsedTime=0,featuredEnabled=false,featuredStatus='off',featuredPromise=null,featuredSource=null,featuredLimit=2,visibleDetail=new Set();
  function setFeaturedDetail(enabled,limit=2){featuredEnabled=!!enabled;featuredLimit=Math.max(1,Math.min(3,limit));if(!enabled){visibleDetail.clear();for(const a of animals){if(a.detailBody)a.detailBody.visible=false;a.body.visible=true}return Promise.resolve(featuredStatus)}if(!phoneSafe||!observerDetail)return Promise.resolve('full-detail');if(featuredPromise)return featuredPromise;featuredStatus='loading';featuredPromise=(async()=>{try{const gltf=await loader.loadAsync('../forage-intake/largemouth-bass.glb');const box=new T.Box3().setFromObject(gltf.scene),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),swim=gltf.animations.find(a=>a.name==='Swim'),idle=gltf.animations.find(a=>a.name==='Idle');if(!swim||!idle||size.z<=0)throw Error('Missing bass model clips');gltf.scene.updateMatrixWorld(true);gltf.scene.traverse(o=>{if(!o.isMesh)return;o.geometry=o.geometry.clone();const p=o.geometry.attributes.position,coords=new Float32Array(p.count*3),v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).sub(center).divideScalar(size.z);coords.set([v.x,v.y,v.z],i*3)}o.geometry.setAttribute('fishBind',new T.BufferAttribute(coords,3));});featuredSource={gltf,size,center,swim,idle};featuredStatus='ready';return featuredStatus}catch(e){featuredStatus='unavailable';console.warn('Detailed bass unavailable; compact fish retained',String(e));return featuredStatus}})();return featuredPromise;}
  function installDetail(a){if(a.detailBody||!featuredSource)return;const {gltf,size,center,swim,idle}=featuredSource,model=gltf.scene.clone(true);model.position.sub(center);const bass={...a.bass,key:'detail-'+a.r.key,modelLength:size.z,detailed:true,mark:new T.Vector3(a.r.key==='trophy-0'?1.3:a.r.key==='large-0'?3.6:a.r.phase*1.7,a.r.key==='large-0'?.81:a.r.key==='trophy-0'?1.07:.92+.12*Math.sin(a.r.phase+1),a.r.key==='trophy-0'?1:.25)};model.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(m=>shade(m,false,a.r.id==='trophy',bass)):shade(o.material,false,a.r.id==='trophy',bass)});
- const group=new T.Group(),scale=a.r.length/size.z;const named=a.r.key==='trophy-0'||a.r.key==='large-0';group.scale.set(scale*(a.r.id==='wolf'?.94:a.r.body),scale*(a.r.id==='wolf'?.95:a.r.body),scale);group.name='Detailed '+(named?a.trait.name:a.r.key);group.add(model);group.visible=false;a.actor.add(group);const mixer=new T.AnimationMixer(model),s=mixer.clipAction(swim),i=mixer.clipAction(idle);s.play();i.play();Object.assign(a,{detailBody:group,detailMixer:mixer,detailSwim:s,detailIdle:i})}
+ const group=new T.Group(),scale=a.r.length/size.z;const named=a.r.key==='trophy-0'||a.r.key==='large-0';const breadth=a.r.key==='trophy-0'?1.24:a.r.key==='large-0'?1.13:a.r.id==='wolf'?.91:1;const height=a.r.key==='trophy-0'?.94:a.r.key==='large-0'?.85:a.r.id==='wolf'?.70:.77;group.scale.set(scale*breadth,scale*height,scale);group.name='Detailed '+(named?a.trait.name:a.r.key);group.add(model);group.visible=false;a.actor.add(group);const mixer=new T.AnimationMixer(model),s=mixer.clipAction(swim),i=mixer.clipAction(idle);s.play();i.play();Object.assign(a,{detailBody:group,detailMixer:mixer,detailSwim:s,detailIdle:i})}
  function selectDetail(){visibleDetail.clear();if(!featuredEnabled||!featuredSource||!camera||camera.position.y>8)return;const eligible=animals.filter(a=>a.bass&&a.r.length>=.23).map(a=>({a,d:Math.hypot(a.position.x-camera.position.x,a.position.y-camera.position.y,a.position.z-camera.position.z),named:a.r.key==='trophy-0'||a.r.key==='large-0'})).filter(q=>q.d<(q.named?8:4.5)).sort((a,b)=>(a.d-(a.named?2:0))-(b.d-(b.named?2:0)));for(const q of eligible.slice(0,featuredLimit)){installDetail(q.a);visibleDetail.add(q.a.r.key)}}
  function update(dt){
   const delta=Math.min(.1,Math.max(0,dt));ticks++;elapsedTime+=delta;if(ticks%4===1)selectDetail();
@@ -271,7 +276,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     if(!world||!camera||Math.hypot(a.position.x-camera.position.x,a.position.z-camera.position.z)<45)a.mixer.update(delta);
     a.feedingStage=p.stage;const breathing=.5+.5*Math.sin(elapsedTime*(3.2+Math.min(2,s.drive*2))+r.phase);
     a.bass.pose.value.set(p.gape,.08+.09*breathing+.83*p.flare,Math.sin(s.tailPhase)*s.drive);
-    if(a.detailBody){const near=featuredEnabled&&a.actor.visible&&visibleDetail.has(a.r.key);a.detailBody.visible=!!near;a.body.visible=!near;if(near){a.detailSwim.setEffectiveWeight(s.swimWeight);a.detailIdle.setEffectiveWeight(1-s.swimWeight);a.detailSwim.timeScale=s.clipRate;a.detailMixer.update(delta)}}
+    if(a.detailBody){const near=featuredEnabled&&a.actor.visible&&visibleDetail.has(a.r.key);a.detailBody.visible=!!near;a.body.visible=!near;if(near){a.detailSwim.setEffectiveWeight(s.swimWeight);a.detailIdle.setEffectiveWeight(1-s.swimWeight);a.detailSwim.timeScale=s.clipRate*(a.r.id==='trophy'?.80:a.r.id==='large'?.90:1);a.detailMixer.update(delta)}}
     a.bass.finPose.value.set(s.finSpread,s.finSweep,s.turnRate);a.bass.feedPose.value.set(p.throat??0,p.protrusion??0);
     // Growth reserve is represented in condition, not an unvalidated change
     // in length or collision bounds. Preserve the authored trophy size.
