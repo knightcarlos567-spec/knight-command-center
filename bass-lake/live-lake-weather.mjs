@@ -3,7 +3,7 @@ import {localCalendar,weatherProfile} from './weather-biology.mjs';
 export const forecastURL='https://api.open-meteo.com/v1/forecast?latitude=33.04&longitude=-116.87&daily=temperature_2m_mean,sunrise,sunset&current=temperature_2m,wind_speed_10m,cloud_cover,weather_code&past_days=7&forecast_days=2&wind_speed_unit=mph&timezone=America%2FLos_Angeles';
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const parseHour=s=>{const m=typeof s==='string'&&s.match(/T(\d\d):(\d\d)/);return m?Number(m[1])+Number(m[2])/60:null};
-export function localDateKey(now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(now)}
+export function localDateKey(now=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
 export function readForecast(data,now=new Date()){
  const date=localCalendar(now),dayKey=localDateKey(now),daily=data?.daily??{},current=data?.current??{};
  const times=daily.time??[],today=times.indexOf(dayKey),index=today>=0?today:-1;
