@@ -8,8 +8,8 @@
 <script type="importmap">{"imports":{"three":"../bass-lake/vendor/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
 <script type="module">
 const status=document.getElementById('status'),canvas=document.getElementById('view');
-const mobileMode=new URLSearchParams(location.search).get('mobile')==='1',compatMode=new URLSearchParams(location.search).get('compat')==='1';
-let phonePaused=false,phoneDirty=true,phoneQuality='balanced',phoneUI=null;
+const mobileMode=new URLSearchParams(location.search).get('mobile')==='1',phoneSafe=mobileMode&&new URLSearchParams(location.search).get('detail3d')!=='1',compatMode=phoneSafe||new URLSearchParams(location.search).get('compat')==='1';
+let phonePaused=false,phoneDirty=true,phoneQuality=phoneSafe?'battery':'balanced',phoneUI=null;
 if(mobileMode)document.body.classList.add('mobile-explorer');
 try{
 async function loadLakeEngine(importModule,show){
@@ -78,7 +78,7 @@ if(!expandedLake)scene.add(floor);else{
   const tile=new T.Mesh(geo,floor.material);tile.receiveShadow=true;scene.add(tile);terrainTiles.push(tile);
  }
 }
-function updateTerrainTiles(){for(const tile of terrainTiles){const b=tile.geometry.boundingSphere;tile.visible=Math.hypot(camera.position.x-b.center.x,camera.position.z-b.center.z)<b.radius+(camera.position.y>8?Math.min(230,30+(camera.position.y-8)*1.8):livingReservoir?34:40);}}
+function updateTerrainTiles(){for(const tile of terrainTiles){const b=tile.geometry.boundingSphere;tile.visible=Math.hypot(camera.position.x-b.center.x,camera.position.z-b.center.z)<b.radius+(phoneSafe?(camera.position.y>8?Math.min(120,22+(camera.position.y-8)*1.1):22):camera.position.y>8?Math.min(230,30+(camera.position.y-8)*1.8):livingReservoir?34:40);}}
 // Spatial grid for large rocks and solid branches. Small gravel and plant leaves are not solid.
 function makeLakeCollision(cellSize=3,padding=.20){
  const cells=new Map(),index=n=>Math.floor(n/cellSize),key=(x,z)=>x+':'+z;
@@ -254,10 +254,10 @@ const habitatEnabled=new URLSearchParams(location.search).get('habitat')!=='off'
 const baselineLayout=habitatEnabled?layoutMicroHabitat(surfaceHeight,gravelDeposit):{rocks:[],grass:[],twigs:[],leaves:[]};
 const timberEnabled=habitatEnabled&&new URLSearchParams(location.search).get('timber')!=='off';
 const timberCounts=timberEnabled?(await import('./restored-timber.mjs')).restoreTimber(T,scene,surfaceHeight,habitatCollision,renderer,enhancedLighting?timberShadowSegments:null):{standingTrees:0,fallenLogs:0,brushPiles:0,segments:0,collisionSegments:0,batches:0,collisionProbe:false};
-const denseRestoration=habitatEnabled&&new URLSearchParams(location.search).get('grassRestoration')!=='off';
+const denseRestoration=!phoneSafe&&habitatEnabled&&new URLSearchParams(location.search).get('grassRestoration')!=='off';
 const augmented=denseRestoration?(await import('./grass-restoration.mjs')).augmentGrass(baselineLayout,surfaceHeight,gravelDeposit,habitatCollision.blocked):{...baselineLayout,restorationCount:0};
 const {restorationCount,...contactLayout}=augmented;
-const heroReport=heroVisual&&habitatEnabled&&timberEnabled?(await import('./hero-habitat.mjs')).addHeroHabitat(T,scene,surfaceHeight,habitatCollision,enhancedLighting?timberShadowSegments:null):{paths:0,casters:0,cobbles:0,triangles:0,vertices:0};
+const heroReport=!phoneSafe&&heroVisual&&habitatEnabled&&timberEnabled?(await import('./hero-habitat.mjs')).addHeroHabitat(T,scene,surfaceHeight,habitatCollision,enhancedLighting?timberShadowSegments:null):{paths:0,casters:0,cobbles:0,triangles:0,vertices:0};
 // Grow an irregular foreground canopy while keeping every original rooted clump.
 const coverUpgrade=heroVisual&&denseRestoration?(await import('./grass-restoration.mjs')).addLakeCover(contactLayout,surfaceHeight,gravelDeposit,habitatCollision.blocked):{...contactLayout,extraCoverCount:0,coverBedCount:0};
 contactLayout.grass=coverUpgrade.grass;
@@ -291,12 +291,12 @@ function contactBytes(layout,N=1024){
  for(const p of layout.leaves||[])stamp(p.x+Math.cos(p.yaw)*p.length*.5,p.z+Math.sin(p.yaw)*p.length*.5,p.length*.25,p.width*.32,p.yaw,.13);
  return bytes;
 }
-const contactSize=habitatEnabled?1024:1;
+const contactSize=habitatEnabled?(phoneSafe?256:1024):1;
 const contactData=contactBytes(contactLayout,contactSize);
 const shadowReport=enhancedLighting&&timberEnabled?(await import('./timber-shadows.mjs')).bakeTimberShadows(contactData,contactSize,timberShadowSegments,surfaceHeight,waterSun.value):{casters:0,stamps:0,peak:0};
 const contactTexture=new T.DataTexture(contactData,contactSize,contactSize,T.RGBAFormat);
 contactTexture.magFilter=T.LinearFilter;contactTexture.minFilter=T.LinearMipmapLinearFilter;contactTexture.generateMipmaps=true;contactTexture.needsUpdate=true;
-const enhancedTextures=habitatEnabled&&new URLSearchParams(location.search).get('textureRestoration')!=='off';
+const enhancedTextures=!phoneSafe&&habitatEnabled&&new URLSearchParams(location.search).get('textureRestoration')!=='off';
 const restoredWood=new Set();scene.traverse(o=>{if(o.name==='Restored submerged timber')restoredWood.add(o.material)});
 let particleReport={count:0,drawObjects:0,worldAnchored:false};
 if(cinematic){
@@ -313,6 +313,7 @@ if(cinematic){
 }
 const opticalMaterials=new Set();scene.traverse(o=>{if(o.isMesh&&!o.material?.isShaderMaterial){for(const m of (Array.isArray(o.material)?o.material:[o.material]))opticalMaterials.add(m)}});
 for(const m of opticalMaterials){
+if(phoneSafe)continue;
 m.onBeforeCompile=shader=>{
 shader.uniforms.lakeLamp=waterTime.lamp;shader.uniforms.waterTime=waterTime;shader.uniforms.waterSurface=waterSurface;shader.uniforms.waterColor=waterColor;shader.uniforms.waterSun=waterSun;
 shader.vertexShader='varying vec3 lakeWorld; uniform float waterTime;\n'+shader.vertexShader;
@@ -452,7 +453,7 @@ if(enhancedTextures){
  restorePhotoMaterial('rock_01',new Set([...opticalMaterials].filter(m=>m.userData.habitat==='rock')),'rock',1,.43).catch(()=>textureRestorationState.rock='fallback');
 }
 function photoSummary(){const values=Object.values(photoStates);return values.filter(x=>x==='photo').length+'/2 photo materials'+(values.includes('pending')?' loading':values.includes('fallback')||values.includes('partial')?' · fallback/partial':'')}
-const surfaceGeo=new T.PlaneGeometry(gridSize,gridSize,livingReservoir?128:expandedLake?88:48,livingReservoir?128:expandedLake?88:48);surfaceGeo.rotateX(Math.PI/2);
+const surfaceGeo=new T.PlaneGeometry(gridSize,gridSize,phoneSafe?32:livingReservoir?128:expandedLake?88:48,phoneSafe?32:livingReservoir?128:expandedLake?88:48);surfaceGeo.rotateX(Math.PI/2);
 // Analytic irregular wave field: several nonparallel wavelengths, view-dependent
 // underwater transmission and a distorted Snell window, without a second scene render.
 const surfaceMat=new T.ShaderMaterial({uniforms:{uTime:waterTime,waterTime,waterColor,waterSurface,waterSun,lakeLamp:waterTime.lamp},side:T.DoubleSide,transparent:false,
@@ -482,7 +483,7 @@ gl_FragColor=vec4(col,1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});
-const waterRoof=new T.Mesh(surfaceGeo,surfaceMat);waterRoof.position.y=waterSurface.value;scene.add(waterRoof);
+const waterRoof=new T.Mesh(surfaceGeo,phoneSafe?new T.MeshBasicMaterial({color:0x527e72,side:T.DoubleSide}):surfaceMat);waterRoof.position.y=waterSurface.value;scene.add(waterRoof);
 // A separate thin translucent surface for aerial viewing, bounded by the shoreline.
 const aerialShape=new T.Shape();if(world){for(let i=0;i<=144;i++){const p=world.contourPoint(i*Math.PI*2/144,0);if(i===0)aerialShape.moveTo(p.x,-p.z);else aerialShape.lineTo(p.x,-p.z)}}else{aerialShape.moveTo(-19,-13);aerialShape.lineTo(19,-13);aerialShape.lineTo(19,37);aerialShape.lineTo(-19,37);aerialShape.lineTo(-19,-13)}
 const aerialWaterGeo=new T.ShapeGeometry(aerialShape);aerialWaterGeo.rotateX(-Math.PI/2);const aerialWater=new T.Mesh(aerialWaterGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{waterTime},vertexShader:'varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float waterTime;varying vec3 p;void main(){float w=sin(p.x*1.4+p.z*.8+waterTime*.8)*sin(p.z*1.9-p.x*.55-waterTime*.6);float shine=pow(max(0.,w),12.);gl_FragColor=vec4(mix(vec3(.19,.47,.43),vec3(.76,.86,.83),shine),.12+.14*shine);}'}));aerialWater.position.y=8.02;aerialWater.visible=false;scene.add(aerialWater);
@@ -493,7 +494,7 @@ particlePos.set(particleBase);const pg=new T.BufferGeometry();pg.setAttribute('p
 const pm=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:waterTime},vertexShader:`uniform float uTime; varying float vAlpha; void main(){vec3 p=position; p.x+=.28*sin(uTime*.18+p.z);p.z+=.17*cos(uTime*.13+p.x);p.y+=.09*sin(uTime*.25+p.x+p.z);vec4 mv=modelViewMatrix*vec4(p,1.0);float d=max(1.0,-mv.z);gl_PointSize=clamp(10.0/d,1.0,3.5);vAlpha=.26*exp(-d*.07)*smoothstep(.5,2.0,d);gl_Position=projectionMatrix*mv;}`,fragmentShader:`varying float vAlpha;void main(){float a=1.0-smoothstep(.1,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(.68,.74,.60,a*vAlpha);}`});
 scene.add(new T.Points(pg,pm));
 let expandedHabitat=null;
-if(expandedLake){const {buildExpandedHabitat}=await import('./expanded-habitat.mjs');expandedHabitat=buildExpandedHabitat(T,{scene,ground:surfaceHeight,collision:habitatCollision,waterTime,waterSurface,waterColor,waterSun,lakeOptics,world});}
+if(expandedLake){const {buildExpandedHabitat}=await import('./expanded-habitat.mjs');expandedHabitat=buildExpandedHabitat(T,{scene,ground:surfaceHeight,collision:habitatCollision,waterTime,waterSurface,waterColor,waterSun,lakeOptics,world,phoneSafe});}
 // Existing terrain, vegetation and debris have fixed object transforms.
 // Water, plant and particle motion remains shader-driven. Future movable
 // objects retain Three.js default automatic matrix updates.
@@ -643,13 +644,13 @@ let candidateSchool=null;
 const livingForage=new URLSearchParams(location.search).get('livingForage')==='1';
 if(livingForage||reviewMode==='anatomy'||new URLSearchParams(location.search).get('candidateSchool')==='1'){
  const {createForageSchool}=await import('./forage-school-preview.mjs');
- candidateSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living:livingForage,realism,anatomy:realism&&new URLSearchParams(location.search).get('shadAnatomy')==='1',inspection:reviewMode==='anatomy',natural:realism&&new URLSearchParams(location.search).get('naturalSchools')==='1',large:realism&&new URLSearchParams(location.search).get('schoolDensity')==='large',expanded:realism&&new URLSearchParams(location.search).get('schoolDensity')==='expanded',instanced:new URLSearchParams(location.search).get('fishBatching')!=='off',ecosystem:ecosystemMode,expandedLake,world,foodField,cover:fishCover,replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
+ candidateSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,phoneSafe,living:livingForage,realism,anatomy:realism&&new URLSearchParams(location.search).get('shadAnatomy')==='1',inspection:reviewMode==='anatomy',natural:realism&&new URLSearchParams(location.search).get('naturalSchools')==='1',large:realism&&new URLSearchParams(location.search).get('schoolDensity')==='large',expanded:realism&&new URLSearchParams(location.search).get('schoolDensity')==='expanded',instanced:new URLSearchParams(location.search).get('fishBatching')!=='off',ecosystem:ecosystemMode,expandedLake,world,foodField,cover:fishCover,replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
  window.getCandidateSchool=()=>candidateSchool.metrics();
 }
 let speciesDiversity=null;
 if(new URLSearchParams(location.search).get('speciesDiversity')==='1'){
  const {createSpeciesDiversity}=await import('./species-diversity.mjs');
- speciesDiversity=await createSpeciesDiversity(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish:cinematic,advancedBiology,foodField,camera,world,ecosystem:ecosystemMode,cover:fishCover,abundant:new URLSearchParams(location.search).get('forageAbundance')==='1'});
+ speciesDiversity=await createSpeciesDiversity(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish:cinematic||phoneSafe,phoneSafe,advancedBiology,foodField,camera,world,ecosystem:ecosystemMode,cover:fishCover,abundant:new URLSearchParams(location.search).get('forageAbundance')==='1'});
  window.getSpeciesDiversity=()=>speciesDiversity.metrics();
  const credit=document.createElement('div');credit.dataset.phoneDetail='true';credit.style.cssText='position:absolute;top:42px;left:10px;max-width:85%;font:10px system-ui;color:#e6eee3;background:#162b24b3;padding:4px 6px;border-radius:4px;z-index:3';
  const link=document.createElement('a');link.href='https://vinish.dev/free-3d-models/freshwater-fish';link.textContent='Bluegill: vinish.dev';link.style.color='inherit';link.target='_blank';link.rel='noopener';
@@ -658,14 +659,14 @@ if(new URLSearchParams(location.search).get('speciesDiversity')==='1'){
 let shinerSchool=null;
 if(new URLSearchParams(location.search).get('forageAbundance')==='1'){
  const {createForageSchool}=await import('./forage-school-preview.mjs');
- shinerSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living:true,realism:true,instanced:true,natural:true,shiner:true,ecosystem:ecosystemMode,expandedLake,world,foodField,cover:fishCover,replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
+ shinerSchool=await createForageSchool(T,{scene,camera,ground:surfaceHeight,ceiling:waterSurface.value-.6,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,phoneSafe,living:true,realism:true,instanced:true,natural:true,shiner:true,ecosystem:ecosystemMode,expandedLake,world,foodField,cover:fishCover,replenish:new URLSearchParams(location.search).get('replenish')!=='off'});
  window.getShinerSchool=()=>shinerSchool.metrics();
 }
 let trophyPopulation=null,fishInspection=null;
 if(new URLSearchParams(location.search).get('trophyPopulation')==='1'){
  const {createTrophyPopulation}=await import('./trophy-preview.mjs');
  window.lakeProgress('Loading fish population…');status.textContent='Loading fish population…';window.lakeInitializationStage='fish population';
- trophyPopulation=await createTrophyPopulation(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,bassOnly:new URLSearchParams(location.search).get('bassOnly')==='1',catfishPhase:new URLSearchParams(location.search).get('catfishPhase')==='1',finalPhases:new URLSearchParams(location.search).get('finalPhases')==='1',environmentSample:ecology?(x,y,z)=>ecology.environment().sample(x,y,z):null,advancedBiology,expandedLake,world,camera,getActivity:()=>bassActivity,getBiologyClock:()=>ecology?.clock()??{hour:12,nest:{state:'idle'}},wolfPack:new URLSearchParams(location.search).get('wolfPack')==='1',huntingCover:[...fishCover.map(p=>({...p,kind:'weed-bed'})),...timberShadowSegments.filter(s=>s.r>.10).filter((s,i)=>i%9===0).map(s=>({x:(s.a.x+s.b.x)/2,z:(s.a.z+s.b.z)/2,height:.75,kind:'submerged-timber'}))],getFeedingPose:key=>visualPredation?.pose(key)??{gape:0,flare:0,stage:'idle'},getCaptureCounts:()=>visualPredation?.counts()??{},getMealEnergy:()=>visualPredation?.mealEnergy()??{},getBottomCues:()=>speciesDiversity?.prey().filter(a=>a.species==='crayfish')??[],getPrey:()=>[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[]),...(additionalFish?.prey()??[])]});
+ trophyPopulation=await createTrophyPopulation(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,phoneSafe,bassOnly:new URLSearchParams(location.search).get('bassOnly')==='1',catfishPhase:new URLSearchParams(location.search).get('catfishPhase')==='1',finalPhases:new URLSearchParams(location.search).get('finalPhases')==='1',environmentSample:ecology?(x,y,z)=>ecology.environment().sample(x,y,z):null,advancedBiology,expandedLake,world,camera,getActivity:()=>bassActivity,getBiologyClock:()=>ecology?.clock()??{hour:12,nest:{state:'idle'}},wolfPack:new URLSearchParams(location.search).get('wolfPack')==='1',huntingCover:[...fishCover.map(p=>({...p,kind:'weed-bed'})),...timberShadowSegments.filter(s=>s.r>.10).filter((s,i)=>i%9===0).map(s=>({x:(s.a.x+s.b.x)/2,z:(s.a.z+s.b.z)/2,height:.75,kind:'submerged-timber'}))],getFeedingPose:key=>visualPredation?.pose(key)??{gape:0,flare:0,stage:'idle'},getCaptureCounts:()=>visualPredation?.counts()??{},getMealEnergy:()=>visualPredation?.mealEnergy()??{},getBottomCues:()=>speciesDiversity?.prey().filter(a=>a.species==='crayfish')??[],getPrey:()=>[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[]),...(additionalFish?.prey()??[])]});
  window.getTrophyPopulation=()=>trophyPopulation.metrics();window.lakeInitializationStage='fish population ready';
  if(advancedBiology)window.getIndividualBiology=()=>trophyPopulation.metrics().animals.map(a=>({key:a.key,species:a.species,length:a.length,position:a.position,mode:a.mode,...a.biology}));
  // Frame the real actor, not guessed world coordinates. Only review cameras move.
@@ -743,8 +744,8 @@ function updateEcologyHud(){
  const state=ecology.snapshot(),h=state.hour;if(weatherHud){const f=c=>Math.round(c*9/5+32),env=ecology.environment(),surface=env.sample(swimmer.x,7.9,swimmer.z),deep=env.sample(swimmer.x,surfaceHeight(swimmer.x,swimmer.z)+.30,swimmer.z);const w=window.getWeatherScenario?.();weatherHud.textContent=(w?.source??'Seasonal scenario')+' · estimated surface '+f(surface.tempC)+'°F · local lakebed '+f(deep.tempC)+'°F · bottom oxygen '+deep.oxygenMgL.toFixed(1)+' mg/L (estimated)';}
  const daylight=h<=6||h>=18?0:Math.sin(Math.PI*(h-6)/12);
  const season=seasonLighting?.(state.dayOfYear);lightProfile=daylightProfile(h,waterSurface.value-swimmer.y,season?.sunrise??6,season?.sunset??18);ecologyLight=lightProfile.sun;
- sun.intensity=baselineSun*lightProfile.sun;if(hemisphere)hemisphere.intensity=baselineHemi*lightProfile.ambient;
- waterColor.value.copy(baseWater).multiplyScalar(lightProfile.water);scene.background.copy(waterColor.value);renderer.toneMappingExposure=baseExposure*lightProfile.exposure;
+ sun.intensity=baselineSun*(phoneSafe?Math.max(.38,lightProfile.sun):lightProfile.sun);if(hemisphere)hemisphere.intensity=baselineHemi*(phoneSafe?Math.max(.68,lightProfile.ambient):lightProfile.ambient);
+ waterColor.value.copy(baseWater).multiplyScalar(phoneSafe?Math.max(.70,lightProfile.water):lightProfile.water);scene.background.copy(waterColor.value);renderer.toneMappingExposure=baseExposure*(phoneSafe?Math.max(.93,lightProfile.exposure):lightProfile.exposure);
  if(ecologyHud)ecologyHud.textContent='ECOSYSTEM · day '+state.dayOfYear+' · '+String(Math.floor(h)).padStart(2,'0')+':00 · '+state.environment.tempC.toFixed(1)+'°C · nest '+state.nest.state+' · strikes '+visualPredation.snapshot().captures+' · recruits '+[candidateSchool,shinerSchool].filter(Boolean).reduce((n,s)=>n+s.metrics().recruits,0)+' · model units ≠ fish counts';
 }
 updateEcologyHud();
@@ -776,7 +777,7 @@ if(mobileMode){
  metrics:()=>({position:swimmer.toArray(),yaw,pitch,dpr:renderDpr,width:canvas.clientWidth,height:canvas.clientHeight,bufferWidth:canvas.width,bufferHeight:canvas.height,joy:[joyX,joyY],depthHeld:depthHeld.size,shaderFailure,contextLost:renderer.getContext().isContextLost(),floor:surfaceHeight(swimmer.x,swimmer.z),ceiling:swimCeiling})});
  document.querySelectorAll('[data-phone-detail]').forEach(el=>phoneUI.details.append(el));
  window.getMobileExplorer=phoneUI.metrics;
- window.getLakeRuntime=()=>({simulation:simulationClock.snapshot(),lighting:{...lightProfile},fps:measuredFps,renderCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,bufferPixels:canvas.width*canvas.height,contextLost:renderer.getContext().isContextLost(),shaderFailure});
+ window.getLakeRuntime=()=>({phoneSafe,simulation:simulationClock.snapshot(),lighting:{...lightProfile},fps:measuredFps,renderCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,bufferPixels:canvas.width*canvas.height,contextLost:renderer.getContext().isContextLost(),shaderFailure});
  let resumeAfterJarvis=false;
  const pauseForJarvis=()=>{resumeAfterJarvis=!phoneUI.paused();phoneUI.setPaused(true)};
  document.addEventListener('knight-jarvis-open',pauseForJarvis);
@@ -867,8 +868,8 @@ if(expandedLake){
  window.getExpandedLake=()=>({livingReservoir,flashlight:!!waterTime.lamp.value,bounds:expansion.bounds,position:swimmer.toArray(),bottom:surfaceHeight(swimmer.x,swimmer.z),depth:8-swimmer.y,habitat:expandedHabitat.metrics(),terrainTiles:{total:terrainTiles.length,visible:terrainTiles.filter(t=>t.visible).length},environment:ecology?.environment().sample(swimmer.x,swimmer.y,swimmer.z)??environmentView.sample(swimmer.x,swimmer.y,swimmer.z),...map.metrics()});
 }
 function switchView(v){releaseFollow('view');clearInput();overheadActive=v;waterRoof.visible=!v;aerialWater.visible=v;camera.far=v?850:100;camera.updateProjectionMatrix();if(v){flight=flightAt(swimmer.x,swimmer.z,12);flightPitch=-1.35;flightYaw=yaw}if(viewButton)viewButton.textContent=v?'Underwater View':'Aerial View';document.body.classList.toggle('aerial-flight',v);aim();phoneDirty=true;}
-function renderLake(){if(!overheadActive){renderer.render(scene,camera);return}const exposure=renderer.toneMappingExposure,hemi=hemisphere?.intensity,sunlight=sun.intensity;try{renderer.toneMappingExposure=Math.max(.95,exposure);if(hemisphere)hemisphere.intensity=Math.max(.65,hemi);sun.intensity=Math.max(.7,sunlight);renderer.render(scene,camera)}finally{renderer.toneMappingExposure=exposure;if(hemisphere)hemisphere.intensity=hemi;sun.intensity=sunlight}}
-if(!review&&new URLSearchParams(location.search).get('classicControls')!=='1'){const {installCleanView}=await import('./clean-view.mjs');const cleanView=installCleanView({clearInput,mobileMode});window.getCleanView=cleanView.metrics;if(expandedLake){const menu=document.getElementById('cleanMenu');viewButton=document.createElement('button');viewButton.id='aerialToggle';viewButton.type='button';viewButton.textContent='Aerial View';viewButton.onclick=()=>{switchView(!overheadActive);document.getElementById('cleanToggle').click()};const dive=document.createElement('button');dive.type='button';dive.id='diveHere';dive.textContent='Dive here';dive.onclick=()=>{if(!overheadActive)return;const x=flight.x,z=flight.z,p=world?.safeDestination({x,z,depth:2},surfaceHeight,habitatCollision.blocked);if(p){swimmer.set(p.x,p.y,p.z);switchView(false);document.getElementById('cleanToggle').click()}else dive.textContent='No safe water here'};menu.prepend(viewButton,dive);const style=document.createElement('style');style.textContent='body:not(.aerial-flight) #diveHere{display:none!important}';document.head.append(style);if(new URLSearchParams(location.search).get('view')==='aerial')switchView(true);}}
+function renderLake(){if(phoneSafe)scene.fog=overheadActive?null:new T.Fog(waterColor.value,8,29);if(!overheadActive){renderer.render(scene,camera);return}const exposure=renderer.toneMappingExposure,hemi=hemisphere?.intensity,sunlight=sun.intensity;try{renderer.toneMappingExposure=Math.max(.95,exposure);if(hemisphere)hemisphere.intensity=Math.max(.65,hemi);sun.intensity=Math.max(.7,sunlight);renderer.render(scene,camera)}finally{renderer.toneMappingExposure=exposure;if(hemisphere)hemisphere.intensity=hemi;sun.intensity=sunlight}}
+if(!review&&new URLSearchParams(location.search).get('classicControls')!=='1'){const {installCleanView}=await import('./clean-view.mjs');const cleanView=installCleanView({clearInput,mobileMode});window.getCleanView=cleanView.metrics;if(expandedLake){const menu=document.getElementById('cleanMenu');const qualityLink=document.createElement('a');qualityLink.textContent=phoneSafe?'Full-detail graphics (experimental)':'Phone-safe graphics';const qualityUrl=new URL(location.href);qualityUrl.searchParams.set('detail3d',phoneSafe?'1':'0');qualityLink.href=qualityUrl.href;qualityLink.style.cssText='display:block;color:#e7ddb7;padding:8px 0';menu.append(qualityLink);viewButton=document.createElement('button');viewButton.id='aerialToggle';viewButton.type='button';viewButton.textContent='Aerial View';viewButton.onclick=()=>{switchView(!overheadActive);document.getElementById('cleanToggle').click()};const dive=document.createElement('button');dive.type='button';dive.id='diveHere';dive.textContent='Dive here';dive.onclick=()=>{if(!overheadActive)return;const x=flight.x,z=flight.z,p=world?.safeDestination({x,z,depth:2},surfaceHeight,habitatCollision.blocked);if(p){swimmer.set(p.x,p.y,p.z);switchView(false);document.getElementById('cleanToggle').click()}else dive.textContent='No safe water here'};menu.prepend(viewButton,dive);const style=document.createElement('style');style.textContent='body:not(.aerial-flight) #diveHere{display:none!important}';document.head.append(style);if(new URLSearchParams(location.search).get('view')==='aerial')switchView(true);}}
 window.getAerialScene=()=>({active:overheadActive,position:overheadActive?[flight.x,flight.y,flight.z]:swimmer.toArray(),altitude:flight.y-8,yaw:flightYaw,pitch:flightPitch,following:flightFollow,transparentSurface:aerialWater.visible});
 window.lakeInitializationStage='ready';
 window.lakeProgress('Rendering the first frame…');let firstFrame=false;
