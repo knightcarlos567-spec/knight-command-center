@@ -51,6 +51,7 @@ jobs:
             const jarvis=await page.locator('knight-jarvis').locator('#open').boundingBox();assert(jarvis.width<=44&&jarvis.y<55&&viewport.width-(jarvis.x+jarvis.width)<=48,'JARVIS corner icon');
             const dock=await page.locator('#cleanDock').boundingBox();assert(dock.x+dock.width<jarvis.x,'JARVIS does not overlap Controls');
             await page.locator('knight-jarvis').locator('#open').tap();assert(await page.locator('knight-jarvis').locator('dialog').isVisible(),'Corner icon opens JARVIS');await page.locator('knight-jarvis').locator('#close').tap();
+            await page.waitForFunction(()=>!getMobileExplorer().paused,{},{timeout:5000});
             assert(!(await state()).menuOpen&&!(await state()).movement,'HUD starts collapsed');
             assert(await page.locator('#cleanToggle').isVisible(),'Restore controls visible');
             assert(!(await page.locator('#swim').isVisible()),'Joystick tucked away');
