@@ -2,7 +2,7 @@ name: Big Bertha matched material stage II inspection
 on:
   push:
     branches: ['bass/bertha-material-stage-2']
-    paths: ['bass-lake/bertha-hero-asset.mjs','bass-lake/trophy-preview.mjs','.github/workflows/bertha-inspection.yml']
+    paths: ['bass-lake/bertha-hero-asset.mjs','bass-lake/bertha-skin-maps.mjs','bass-lake/trophy-preview.mjs','.github/workflows/bertha-inspection.yml']
 permissions:
   contents: read
 jobs:
