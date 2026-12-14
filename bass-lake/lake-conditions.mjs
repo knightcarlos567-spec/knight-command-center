@@ -11,7 +11,7 @@ export function windLabel(w={}){
 }
 export function conditionsReport({weather={},surface,bottom,local,hour,activity='normal',liveClock=true}){
  const score=finite(local?.tempC)&&finite(local?.oxygenMgL)&&finite(hour)?feedingWindow(local.tempC,local.oxygenMgL,hour).feeding:null;
- const level=score===null?'Unavailable':score<.27?'Low':score<.58?'Moderate':'High';
+ const level=score===null?'Unavailable':score<.38?'Low':score<.58?'Moderate':'High';
  const behavior=score===null?'Insufficient model data':level==='Low'?'Slow movement; favor cover and slower presentations.':level==='Moderate'?'Intermittent feeding; watch cover and transitions.':'More favorable feeding window; watch ambush edges.';
  const time=finite(hour)?String(Math.floor(hour)%24).padStart(2,'0')+':'+String(Math.floor((hour%1)*60+.00001)).padStart(2,'0'):'Unavailable';
  return {air:f(weather.airC),surface:f(surface?.tempC),local:f(local?.tempC),bottom:f(bottom?.tempC),wind:windLabel(weather),level,behavior,mode:activity==='normal'?'Natural behavior':'Demo override: '+activity,clock:(liveClock?'Local':'Simulation')+' '+time,source:weather.source??'Weather unavailable',asOf:weather.asOf??null,depth:finite(local?.depthM)?Math.round(local.depthM*3.28084)+' ft':'Unavailable'};
