@@ -1,7 +1,7 @@
 name: Safari-engine lake visibility
 on:
   push:
-    branches: ['bass/adaptive-realism']
+    branches: ['bass/realism-materials']
 permissions:
   contents: read
 jobs:
@@ -37,6 +37,6 @@ jobs:
               if(result.error||!result.pixels||result.pixels.distinct<3||result.pixels.bright<10)throw Error('WebKit 3D scene failed visibility check');
               await p.locator('#lakeStartup').waitFor({state:'hidden',timeout:5000});
             }
-            console.log('Both iPhone-profile WebKit views rendered visible nonuniform pixels');
+            await p.waitForFunction(()=>Object.values(getLakeRuntime().localMaterials??{}).length===3&&Object.values(getLakeRuntime().localMaterials).every(s=>s!=='pending'),{},{timeout:30000});console.log('WebKit material status',JSON.stringify(await p.evaluate(()=>getLakeRuntime().localMaterials)));const pixels=await p.evaluate(()=>checkVisibleLake());if(pixels.distinct<3||pixels.bright<10)throw Error('Photo material render not visible');console.log('Both iPhone-profile WebKit views rendered visible nonuniform pixels');
           }finally{await b.close()}
           JS
