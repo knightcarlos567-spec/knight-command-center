@@ -102,7 +102,9 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
   const fish=[],center=route[0],groupMeshes=[];
   const heading=natural&&route.length>1?Math.atan2(route[1].x-center.x,route[1].z-center.z):Math.PI/2;
   const schoolPhase=groups.length*1.618;
-  for(const [x,y,z] of offsets){
+  // Two larger pelagic aggregations; retain small schools elsewhere to bound CPU cost.
+  const schoolOffsets=world&&living&&large&&!shiner&&groups.length<2?Array.from({length:56},(_,i)=>{const a=i*2.39996,r=.14*Math.sqrt(i);return [r*Math.cos(a),.22*Math.sin(i*1.93),r*Math.sin(a)]}):offsets;
+  for(const [x,y,z] of schoolOffsets){
    const phase=schoolPhase+fish.length*2.39996;
    const pt={x:center.x+x+(natural?.025*Math.sin(phase):0),y:center.y+y+(natural?.028*Math.cos(phase):0),z:center.z+z+(natural?.025*Math.cos(phase):0)};
    if(!wet(pt.x,pt.y,pt.z))continue;
