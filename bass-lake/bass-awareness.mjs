@@ -1,3 +1,4 @@
+import {edible} from './weather-biology.mjs';
 import {activityProfiles} from './deepwater-realism.mjs';
 // Qualitative visual and short-range motion sensing. Authored parameters,
 // not measured largemouth-bass sensory thresholds. No omniscient pursuit.
@@ -9,7 +10,7 @@ export function sensePrey(fish,prey,{clear=()=>true,light=.6,clarity=.65,rangeFa
  const p=fish.position,range=rangeFactor*(.9+fish.length*3.6)*(.35+.65*Math.sqrt(clamp(light,0,1)))*(.5+.5*clamp(clarity,0,1));
  let best=null;
  for(const q of prey){
-  if(!q.id||!Number.isFinite(q.length)||q.length>=fish.length*.4||q.length<.012)continue;
+  if(!q.id||!Number.isFinite(q.length)||!edible(fish.length,q))continue;
   const d=dist(p,q);if(d>Math.max(range,.36)||d<.0001)continue;
   const yaw=Math.atan2(q.x-p.x,q.z-p.z),bearing=Math.abs(angle(fish.yaw,yaw));
   const motion=Math.hypot(q.velocity?.x??0,q.velocity?.y??0,q.velocity?.z??0);
