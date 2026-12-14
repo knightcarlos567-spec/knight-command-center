@@ -1,3 +1,4 @@
+import {weatherProfile} from './weather-biology.mjs';
 // Closed, illustrative nutrient-equivalent food web. NOT a calibrated lake,
 // literal fish count, carrying capacity, or prediction of real recruitment.
 // Fixed 1/24-day steps. Calendar, pools and transfers share one clock.
@@ -22,8 +23,9 @@ export function seasonalProfile(day,hour,options={}){
  if(!Number.isFinite(day)||!Number.isFinite(hour))throw RangeError('Invalid calendar');
  const d=((Math.floor(day)-1)%365+365)%365+1,h=((hour%24)+24)%24;
  const summer=.5+.5*Math.cos((d-210)*Math.PI*2/365);
- const surfaceTempC=options.surfaceTempC??(13+14*summer),bottomTempC=options.bottomTempC??(11+5*summer);
- return {dayOfYear:d,hour:h,season:summer,environment:createLakeEnvironment({surfaceY:8,surfaceTempC,bottomTempC,...options.waterProfile,surfaceOxygenMgL:options.surfaceOxygenMgL??8,bottomOxygenMgL:options.bottomOxygenMgL??options.waterProfile?.bottomOxygenMgL??(7-3*summer),hour:h,currentSpeedMps:options.currentSpeedMps??.06})};
+ const weather=options.weatherDriven?weatherProfile(d,Math.abs(d-(options.weatherDay??d))<8?options.airMeanC:null,options.windMph??10):null;
+ const surfaceTempC=options.surfaceTempC??weather?.surfaceTempC??(13+14*summer),bottomTempC=options.bottomTempC??weather?.bottomTempC??(11+5*summer);
+ return {dayOfYear:d,hour:h,season:summer,environment:createLakeEnvironment({surfaceY:8,surfaceTempC,bottomTempC,...options.waterProfile,...weather,surfaceTempC,bottomTempC,surfaceOxygenMgL:options.surfaceOxygenMgL??weather?.surfaceOxygenMgL??8,bottomOxygenMgL:options.bottomOxygenMgL??weather?.bottomOxygenMgL??options.waterProfile?.bottomOxygenMgL??(7-3*summer),hour:h,currentSpeedMps:options.currentSpeedMps??weather?.currentSpeedMps??.06})};
 }
 export function createLivingEcosystem(start={},options={}){
  const p={...initial,...start};
