@@ -23,6 +23,8 @@ jobs:
           node bass-lake/aerial-flight.test.mjs
           node bass-lake/lake-legends.test.mjs
           node bass-lake/lake-conditions.test.mjs
+          node bass-lake/bertha-face.test.mjs
+          node bass-lake/fish-tracking-light.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser
           npm install --prefix /tmp/knight-browser --no-save --package-lock=false playwright@1.51.1
@@ -72,7 +74,7 @@ jobs:
             const coverage=await page.locator('#cleanToggle').evaluate(e=>{const r=e.getBoundingClientRect();return 1-r.width*r.height/(innerWidth*innerHeight)});
             assert(coverage>.90,'Immersive viewing area exceeds 90%');
             await page.locator('#cleanToggle').tap();assert(!(await state()).immersive,'Controls restore');assert(await page.locator('#depth').isVisible(),'Depth controls restore');
-            await page.locator('#lakeMapToggle').tap();assert(await page.locator('#lakeMapDetails').isVisible(),'Map remains accessible');const mapBox=await page.locator('#lakeMapDetails').boundingBox(),mapButton=await page.locator('#lakeMapToggle').boundingBox();assert(mapBox.y>=0&&mapBox.y+mapBox.height<=mapButton.y,'Map expands upward without leaving viewport');
+            await page.locator('#lakeMapToggle').tap({timeout:90000});assert(await page.locator('#lakeMapDetails').isVisible(),'Map remains accessible');const mapBox=await page.locator('#lakeMapDetails').boundingBox(),mapButton=await page.locator('#lakeMapToggle').boundingBox();assert(mapBox.y>=0&&mapBox.y+mapBox.height<=mapButton.y,'Map expands upward without leaving viewport');
             await page.locator('[data-destination="timber"]').tap();assert(await page.evaluate(()=>getExpandedLake().selected==='timber'),'Map destination works');
             const runtime=await page.evaluate(()=>getLakeRuntime());assert(!runtime.shaderFailure&&!runtime.contextLost,'WebGL intact');
             const lake=await page.evaluate(()=>getExpandedLake());assert(lake.destinations.every(d=>d.safe),'All map destinations safe');

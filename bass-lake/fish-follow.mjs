@@ -7,14 +7,14 @@ export function clearTrackLine(a,b,wet,step=.12){
  for(let i=0;i<=n;i++){const q=mix(a,b,i/n);if(!wet(q.x,q.y,q.z))return false}return true;
 }
 export const followDistances=Object.freeze([.58,.78,1,1.35,1.8]);
-export function trackingView(target,previous,{wet,ground,ceiling,dt=.05,initial=false,pack=false,distanceScale=1}){
+export function trackingView(target,previous,{wet,ground,ceiling,dt=.05,initial=false,pack=false,distanceScale=1,face=false}){
  const scale=Number.isFinite(distanceScale)?Math.max(.58,Math.min(1.8,distanceScale)):1;
  const t={x:target.x,y:target.y,z:target.z},length=target.length;
  const standard=pack?Math.max(1.8,length*5.2):Math.max(.65,length*2.7);
  const base=Math.max(length*1.25,.36,standard*scale);
  const bearing=previous?Math.atan2(previous.x-t.x,previous.z-t.z):target.yaw+Math.PI/2;
  const rear=target.yaw+Math.PI-.28;
- const preferred=pack?(initial?rear:bearing+wrap(rear-bearing)*Math.min(1,dt*2.5)):initial?target.yaw+Math.PI/2:bearing;
+ const front=target.yaw+.72;const preferred=face?(initial?front:bearing+wrap(front-bearing)*Math.min(1,dt*2.5)):pack?(initial?rear:bearing+wrap(rear-bearing)*Math.min(1,dt*2.5)):initial?target.yaw+Math.PI/2:bearing;
  const candidates=[];
  for(const d of (pack?[base,base*1.35,Math.max(length*1.25,base*.72),Math.max(length*1.25,base*.48)]:[base,Math.max(base*1.35,.50),Math.max(.36,length*1.25,base*.72),Math.max(.36,length*1.25,base*.48)])){
   for(const offset of [0,.40,-.40,.80,-.80,1.35,-1.35,Math.PI]){
@@ -54,7 +54,7 @@ export function createFishFollow(){
   update(dt,lookup,position,context){
    if(!key)return null;
    const p=lookup(key);if(!p){this.stop('fish unavailable');return null}
-   const view=trackingView(p,position,{...context,dt,distanceScale:followDistances[settings[mode()]]});target={x:p.x,y:p.y,z:p.z};frames++;
+   const view=trackingView(p,position,{...context,dt,distanceScale:context.face?Math.min(.78,followDistances[settings[mode()]]):followDistances[settings[mode()]]});target={x:p.x,y:p.y,z:p.z};frames++;
    visible=!!view?.visible;obstructed=!!view?.obstructed;
    return view?{...view,target}:null;
   },
