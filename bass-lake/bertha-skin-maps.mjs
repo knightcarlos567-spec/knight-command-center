@@ -1,4 +1,4 @@
-import {facialLandmarks} from './bertha-face.mjs';
+import {facialLandmarks} from './bertha-face.mjs?v=bertha-head-4';
 // Original authored texture atlas, not a photograph. Independent albedo,
 // micro-relief and roughness maps, with deterministic scale-level variation.
 // A single 1024 x 512 atlas per channel keeps the mobile texture budget bounded.
