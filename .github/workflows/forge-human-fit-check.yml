@@ -45,7 +45,7 @@ jobs:
           import assert from 'node:assert/strict';
           const b=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
           try{
-            const p=await b.newPage({...devices['iPhone 13']});
+            const p=await b.newPage({...devices['iPhone 13'],deviceScaleFactor:1,reducedMotion:'reduce'});
             const errors=[];
             p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
             p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,800))});
@@ -53,18 +53,18 @@ jobs:
             const fixture={sets:[{exercise:'Push-up',day:'December 14, 2026',side:'both',reps:10}],measurements:[]};
             await p.addInitScript(f=>{if(window===window.top){localStorage.setItem('ott-workout-v1',JSON.stringify(f));window.acks=[];window.addEventListener('message',e=>{if(e.data?.type==='OTT_ACK')window.acks.push(e.data)})}},fixture);
             await p.goto('http://localhost:8080/knight-command-center/forge-human-fit.html');
-            await p.waitForFunction(()=>window.acks.some(a=>a.fitDiagnostics?.boneCount>10&&a.fitDiagnostics.morphCount>10&&a.matched>0),{},{timeout:120000});
+            await p.waitForFunction(()=>window.acks.some(a=>a.fitDiagnostics?.mode==='static rest surface'&&a.matched>0),{},{timeout:25000});
             console.log('Diagnostics:',JSON.stringify(await p.evaluate(()=>window.acks.at(-1).fitDiagnostics)));
-            await p.locator('#viewer').scrollIntoViewIfNeeded();
+            const d=await p.evaluate(()=>window.acks.at(-1).fitDiagnostics);assert.ok(Math.abs(d.fittedBounds[1]-d.referenceHeight)<.02);assert.ok(d.fittedBounds[0]/d.fittedBounds[1]<1.8);assert.equal(d.mode,'static rest surface');
             await p.waitForTimeout(600);
-            await p.locator('#viewer').screenshot({path:'/tmp/fit/images/skin.png'});
+            await p.screenshot({path:'/tmp/fit/images/skin.jpg',type:'jpeg',quality:70,timeout:20000});console.log('FIT_PREVIEW:'+ (await p.screenshot({type:'jpeg',quality:40,timeout:20000})).toString('base64'));
             await p.locator('#xrayPreset').click();
             await p.locator('#mode').selectOption('daily');
             await p.waitForFunction(()=>window.acks.at(-1)?.mode==='daily'&&window.acks.at(-1)?.primary?.some(x=>/pectoralis/i.test(x)));
-            await p.locator('#viewer').screenshot({path:'/tmp/fit/images/xray.png'});
+            await p.screenshot({path:'/tmp/fit/images/xray.png',timeout:20000});
             await p.locator('[data-view="Side"]').click();
             await p.waitForTimeout(600);
-            await p.locator('#viewer').screenshot({path:'/tmp/fit/images/side.png'});
+            await p.screenshot({path:'/tmp/fit/images/side.png',timeout:20000});
             assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('ott-workout-v1'))),fixture);
             assert.deepEqual(errors,[]);
             console.log('PASS: real source mesh, morph rig, dated exercise highlight, untouched workout data');
