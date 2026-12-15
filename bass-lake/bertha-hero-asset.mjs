@@ -1,5 +1,5 @@
-import {sculptFace} from './bertha-face.mjs';
-import {berthaSkinMaps} from './bertha-skin-maps.mjs';
+import {sculptFace} from './bertha-face.mjs?v=bertha-head-4';
+import {berthaSkinMaps} from './bertha-skin-maps.mjs?v=bertha-head-4';
 // Dedicated one-metre Big Bertha artist model; actual actor retains its scenario length.
 // The mesh follows a largemouth's compressed body, protruding lower jaw,
 // long maxilla, opercular plate, spiny/soft dorsal and swept paired fins.
