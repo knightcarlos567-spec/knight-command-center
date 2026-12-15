@@ -1,8 +1,8 @@
-name: Goal likeness V7 visual verification
+name: Goal likeness V8 visual verification
 on:
   push:
     branches: [main]
-    paths: ['forge-human-likeness.html','labs/muscle-explorer/human-likeness.html','.github/workflows/forge-likeness-check.yml']
+    paths: ['forge-human-likeness-v8.html','labs/muscle-explorer/human-likeness-v8.html','.github/workflows/forge-likeness-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,13 +37,13 @@ jobs:
             await p.route('https://raw.githubusercontent.com/kblood/CharacterCreator/**',r=>r.fulfill({path:'/tmp/likeness/human.glb',contentType:'model/gltf-binary',headers:{'Access-Control-Allow-Origin':'*'}}));
             const fixture={sets:[{exercise:'Push-up',day:'December 14, 2026',side:'both',reps:10}],measurements:[]};
             await p.addInitScript(f=>{if(window===window.top){localStorage.setItem('ott-workout-v1',JSON.stringify(f));window.acks=[];window.addEventListener('message',e=>{if(e.data?.type==='OTT_ACK')window.acks.push(e.data)})}},fixture);
-            await p.goto('http://localhost:8080/knight-command-center/forge-human-likeness.html');
+            await p.goto('http://localhost:8080/knight-command-center/forge-human-likeness-v8.html');
             await p.waitForFunction(()=>window.acks.some(a=>a.fitDiagnostics?.mode==='photo projected rest surface'&&a.matched>0),{},{timeout:28000});
             const d=await p.evaluate(()=>window.acks.at(-1).fitDiagnostics);
             console.log('DIAGNOSTICS:',JSON.stringify(d));
             assert.ok(d.bakedMorphs.includes('gender_male')&&d.bakedMorphs.includes('muscle_max'));
             assert.ok(d.projection.faceVertices>100&&d.projection.torsoVertices>100);
-            assert.ok(Math.abs(d.fittedBounds[1]-d.referenceHeight)<.02);
+            assert.ok(Math.abs(d.fittedBounds[1]-d.referenceHeight)<.02);assert.ok(d.sourceBounds[0]/d.sourceBounds[1]<1.05&&d.sourceBounds[2]/d.sourceBounds[1]<.45);assert.ok(d.geometryCheck.every(x=>x.accepted&&x.badEdges===0&&x.maxMove<.30));
             await p.waitForTimeout(600);
             const snap=async(name)=>{const j=await p.screenshot({path:'/tmp/likeness/images/'+name+'.jpg',type:'jpeg',quality:55,timeout:20000});console.log('PREVIEW_'+name.toUpperCase()+':'+j.toString('base64'));return j};
             await snap('upper');
@@ -69,5 +69,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: likeness-v7-visuals
+          name: likeness-v8-visuals
           path: /tmp/likeness/images
