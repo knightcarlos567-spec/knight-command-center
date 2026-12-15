@@ -23,6 +23,7 @@ jobs:
           node bass-lake/aerial-flight.test.mjs
           node bass-lake/lake-legends.test.mjs
           node bass-lake/lake-conditions.test.mjs
+          node bass-lake/bertha-face.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser
           npm install --prefix /tmp/knight-browser --no-save --package-lock=false playwright@1.51.1
