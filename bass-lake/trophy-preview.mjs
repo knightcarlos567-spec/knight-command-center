@@ -1,5 +1,5 @@
 import {legendFor} from './lake-legends.mjs';
-import {buildBertha} from './bertha-hero-asset.mjs';
+import {buildBertha} from './bertha-hero-asset.mjs?v=bertha-head-4';
 import {buildNaturalBass} from './natural-bass-asset.mjs';
 import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=adaptive-1';
 import {edible} from './weather-biology.mjs';
