@@ -14,7 +14,7 @@ export function buildLegendHero(T,species){
  const root=new T.Group();root.name='LegendHero:'+species;root.userData.heroSpecies=species;
  function section(z){const S=d.sections;let i=0;while(i<S.length-2&&z<S[i+1][0])i++;const a=S[i],b=S[i+1],t=clamp((a[0]-z)/(a[0]-b[0]));return [1,2,3].map(k=>mix(a[k],b[k],t));}
  const jawY=z=>mix(d.jaw[1],d.jaw[3],clamp((z-d.jaw[0])/(d.jaw[2]-d.jaw[0])));
- function point(z,a){const [w,top,bottom]=section(z),s=Math.sin(a),v=Math.cos(a),y=v*(v>=0?top:bottom),side=smooth(.18,.7,Math.abs(s)),head=smooth(.20,.30,z);
+ function point(z,a){const [w,top,bottom]=section(z),s=Math.sin(a),v=Math.cos(a),y=v*(v>=0?top:-bottom),side=smooth(.18,.7,Math.abs(s)),head=smooth(.20,.30,z);
  const gillZ=(cat?.23:blue?.275:crap?.24:.25)-.032*Math.sin(Math.acos(v)),gill=gauss((z-gillZ)/.008)*side;
  const lip=gauss((y-jawY(z))/.004)*smooth(d.jaw[0]-.01,d.jaw[0]+.01,z)*side;
  return [s*w+Math.sign(s)*(-.004*gill-.0025*lip+.003*head*gauss((z-.29)/.042)*side),y,z];}
@@ -35,8 +35,8 @@ export function buildLegendHero(T,species){
  for(const row of [0,R]){const k=p.length/3;p.push(0,row===0?jawY(.46):0,row===0?.46:-.40);c.push(...d.side);for(let j=0;j<S;j++)idx.push(k,row*(S+1)+j,row*(S+1)+j+1)}
  mesh(p,idx,c,'Sculpted skin',mat);
  const finMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,side:T.DoubleSide});
- function fan(name,z0,z1,baseY,height,rays,sign=1,x=0){const P=[],C=[],I=[];for(let i=0;i<=rays;i++){const t=i/rays,z=mix(z0,z1,t),h=height(t),b=baseY(z);for(let j=0;j<=5;j++){const u=j/5;P.push(x*(1+.45*u)+Math.sign(x)*.045*u*Math.sin(Math.PI*t),b+sign*h*u,z-.018*u*Math.sin(Math.PI*t));C.push(...d.fin.map(v=>clamp(v*(.65+.35*u+.12*Math.cos(i*Math.PI))*(blue&&name==='Dorsal'&&t>.77&&u<.4?.30:1))));if(i<rays&&j<5){const k=i*6+j;I.push(k,k+1,k+6,k+1,k+7,k+6)}}}return mesh(P,I,C,name,finMat);}
- const top=z=>section(z)[1]-.004,bot=z=>-section(z)[2]+.004;
+ function fan(name,z0,z1,baseY,height,rays,sign=1,x=0){const P=[],C=[],I=[];for(let i=0;i<=rays;i++){const t=i/rays,z=mix(z0,z1,t),h=height(t),b=baseY(z);for(let j=0;j<=5;j++){const u=j/5;P.push(x*(1+.45*u)+Math.sign(x)*.045*u*Math.sin(Math.PI*t),b+sign*h*u,z-.018*u*Math.sin(Math.PI*t));C.push(...d.fin.map(v=>clamp(v*(.65+.35*u+.12*Math.cos(i*Math.PI))*(blue&&name==='Soft dorsal'&&t>.77&&u<.4?.30:1))));if(i<rays&&j<5){const k=i*6+j;I.push(k,k+1,k+6,k+1,k+7,k+6)}}}return mesh(P,I,C,name,finMat);}
+ const top=z=>section(z)[1]-.004,bot=z=>section(z)[2]+.004;
  if(cat||trout){fan('Dorsal',cat?.22:.16,cat?.025:-.09,top,t=>.095*Math.sin(Math.PI*t)**.65,16);fan('Adipose',-.25,-.35,top,t=>.033*Math.sin(Math.PI*t),12);}
  else{const sp=crap?7:blue?10:carp?1:10;fan('Spiny dorsal',.24,crap?-.035:carp?.14:-.045,top,t=>.08*Math.sin(Math.PI*t)**.55,sp);fan('Soft dorsal',crap?-.035:carp?.14:-.045,carp?-.30:-.28,top,t=>.083*Math.sin(Math.PI*t)**.6,24);}
  fan('Anal',cat?.04:-.035,-.34,bot,t=>(cat?.071:crap?.095:.063)*Math.sin(Math.PI*t)**.7,22,-1);
@@ -45,7 +45,7 @@ export function buildLegendHero(T,species){
  const tailP=[],tailC=[],tailI=[],fork=cat?.075:carp?.060:trout?.045:.027,span=blue||crap?.145:.13;
  for(let i=0;i<=28;i++){const t=i/28,y=(t*2-1)*span,z=-.54+fork*(1-Math.abs(2*t-1));for(let j=0;j<=6;j++){const u=j/6;tailP.push(.006*Math.sin(Math.PI*u)*Math.sin(2*Math.PI*t),mix(y*.16,y,u),mix(-.397,z,u));tailC.push(...d.fin.map(v=>v*(.70+.25*u+.08*Math.cos(i*Math.PI))));if(i<28&&j<6){const k=i*7+j;tailI.push(k,k+1,k+7,k+1,k+8,k+7)}}}mesh(tailP,tailI,tailC,'Caudal rays',finMat);
  const eyeMat=new T.MeshStandardMaterial({color:0x302e20,roughness:.26}),irisMat=new T.MeshStandardMaterial({color:trout?0xb1a16b:0x817044,roughness:.22}),pupilMat=new T.MeshStandardMaterial({color:0x080c0b,roughness:.14});
- const [ez,ey,er]=d.eye;function sidePoint(z,y,s){const [w,t,b]=section(z);return point(z,s*Math.acos(Math.max(-.99,Math.min(.99,y/(y>=0?t:b)))));}
+ const [ez,ey,er]=d.eye;function sidePoint(z,y,s){const [w,t,b]=section(z);return point(z,s*Math.acos(Math.max(-.99,Math.min(.99,y/(y>=0?t:-b)))));}
  const mouthMat=new T.MeshStandardMaterial({color:carp?0x726046:0x38372c,roughness:.75});
  function tube(name,pts,r,material){const g=new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),18,r,6,false);const o=new T.Mesh(g,material);o.name=name;root.add(o);return o;}
  const lips=[];
