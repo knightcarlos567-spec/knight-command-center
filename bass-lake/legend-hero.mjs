@@ -29,11 +29,24 @@ export function buildLegendHero(T,species){
  return c.map((n,k)=>clamp((n+mott+scale+(trout?flank*[.19,.015,.055][k]:0)+(blue?gauss((z-.32)/.09)*x*[.02,.035,.09][k]:0))*(1-.68*patch-bar-ear-line)));}
  const moving=[];
  function mesh(p,idx,col,name,mat,animate=true){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));if(col)g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();const m=new T.Mesh(g,mat);m.name=name;root.add(m);if(animate){const base=Float32Array.from(p),morph=[];for(const mode of ['tail','gill','jaw']){const a=new Float32Array(base.length);for(let i=0;i<base.length;i+=3){const [x,y,z]=[base[i],base[i+1],base[i+2]];if(mode==='tail')a[i]=d.tail*smooth(.02,-.47,z)**2;else if(mode==='gill')a[i]=Math.sign(x)*.009*gauss((z-.25)/.045)*smooth(.018,.075,Math.abs(x));else{const lower=1-smooth(jawY(z)-.012,jawY(z)+.004,y),head=smooth(d.jaw[0],d.jaw[2],z);a[i+1]=-.014*lower*head;a[i+2]=(carp?.012:.002)*lower*head;}}morph.push(new T.Float32BufferAttribute(a,3));}g.morphAttributes.position=morph;g.morphTargetsRelative=true;m.updateMorphTargets();moving.push(m);}return m;}
- const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:cat?.63:.51,metalness:0,side:T.DoubleSide});
+ // Seamless procedural scale relief: larger overlapping scales on carp,
+ // finer on trout/panfish, and smooth pores rather than scales on catfish.
+ const W=512,H=256,data=new Uint8Array(W*H*4),bump=new Uint8Array(W*H*4);
+ const nx=carp?32:trout?78:blue||crap?48:65,ny=carp?22:trout?48:32;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const u=x/W,v=y/H,xx=u*nx+.5*(Math.floor(v*ny)%2),yy=v*ny,fx=xx-Math.floor(xx),fy=yy-Math.floor(yy),trunk=smooth(.17,.28,u);
+  const arc=gauss((Math.hypot((fx-.15)*1.1,(fy-.5)*1.4)-.62)/.075),grain=hash(x,y)-.5;
+  const shade=cat?1+grain*.035:1-trunk*.16*arc+trunk*.08*(hash(Math.floor(xx),Math.floor(yy))-.5);
+  const k=(y*W+x)*4,b=clamp(.5+(cat?.045*grain:trunk*(.14*(1-arc)+.025*grain)));
+  for(let j=0;j<3;j++){data[k+j]=Math.round(255*clamp(shade));bump[k+j]=Math.round(b*255)}data[k+3]=bump[k+3]=255;
+ }
+ const texture=bytes=>{const t=new T.DataTexture(bytes,W,H,T.RGBAFormat);t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;};
+ const colorMap=texture(data);colorMap.colorSpace=T.SRGBColorSpace;
+ const mat=new T.MeshStandardMaterial({vertexColors:true,map:colorMap,bumpMap:texture(bump),bumpScale:cat?.00045:carp?.0018:.0009,roughness:cat?.63:.51,metalness:0,side:T.DoubleSide});
  const R=76,S=48,p=[],c=[],idx=[];
  for(let i=0;i<=R;i++){const z=.46-.86*i/R;for(let j=0;j<=S;j++){const a=j/S*2*Math.PI;p.push(...point(z,a));c.push(...skin(z,a,i,j));if(i<R&&j<S){const k=i*(S+1)+j;idx.push(k,k+1,k+S+1,k+1,k+S+2,k+S+1)}}}
  for(const row of [0,R]){const k=p.length/3;p.push(0,row===0?jawY(.46):0,row===0?.46:-.40);c.push(...d.side);for(let j=0;j<S;j++)idx.push(k,row*(S+1)+j,row*(S+1)+j+1)}
- mesh(p,idx,c,'Sculpted skin',mat);
+ const skinMesh=mesh(p,idx,c,'Sculpted skin',mat),uv=[];for(let i=0;i<=R;i++)for(let j=0;j<=S;j++)uv.push(i/R,j/S);uv.push(0,.5,1,.5);skinMesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  const finMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,side:T.DoubleSide});
  function fan(name,z0,z1,baseY,height,rays,sign=1,x=0){const P=[],C=[],I=[];for(let i=0;i<=rays;i++){const t=i/rays,z=mix(z0,z1,t),h=height(t),b=baseY(z);for(let j=0;j<=5;j++){const u=j/5;P.push(x*(1+.45*u)+Math.sign(x)*.045*u*Math.sin(Math.PI*t),b+sign*h*u,z-.018*u*Math.sin(Math.PI*t));C.push(...d.fin.map(v=>clamp(v*(.65+.35*u+.12*Math.cos(i*Math.PI))*(blue&&name==='Soft dorsal'&&t>.77&&u<.4?.30:1))));if(i<rays&&j<5){const k=i*6+j;I.push(k,k+1,k+6,k+1,k+7,k+6)}}}return mesh(P,I,C,name,finMat);}
  const top=z=>section(z)[1]-.004,bot=z=>section(z)[2]+.004;
