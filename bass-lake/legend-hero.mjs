@@ -57,3 +57,21 @@ export function buildLegendHero(T,species){
  function update(dt,speed=0,feeding=false){clock+=Math.min(.1,Math.max(0,dt));const wave=Math.sin(clock*(2.8+Math.min(4,speed*5))*(blue?1.25:trout?1.15:1)),phase=clock*d.rate*2*Math.PI,intake=.5-.5*Math.cos(phase),gill=.5-.5*Math.cos(phase-1.1),jaw=intake*.42+(feeding?.48:0);for(const m of moving){m.morphTargetInfluences[0]=wave*(.22+Math.min(.78,speed*2));m.morphTargetInfluences[1]=gill;m.morphTargetInfluences[2]=jaw;}for(const lip of lips){lip.position.y=-.004*jaw;lip.position.z=carp?.007*jaw:0;}root.userData.motion={jaw,gill,tail:wave};}
  return {root,update};
 }
+
+ // Only five authored giants receive this higher-detail mesh. Compact originals
+ // remain available beyond inspection range and for explicit comparison.
+export function createLegendHeroManager(T,{legends,lookup,inspect,camera,enabled=true}){
+ const rigs=new Map();
+ function update(dt,aerial=false){
+  if(!enabled)return;
+  for(const legend of legends){if(!profiles[legend.species])continue;const actor=lookup(legend.key),target=inspect(legend.key);if(!actor||!target)continue;
+   let r=rigs.get(legend.key);const distance=Math.hypot(target.x-camera.position.x,target.y-camera.position.y,target.z-camera.position.z);
+   const near=!aerial&&actor.visible&&distance<(r?.active?7:5);
+   if(!r&&near){const rig=buildLegendHero(T,legend.species),old=actor.children.slice(),box=new T.Box3().setFromObject(rig.root),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),g=new T.Group(),scale=target.length/size.z;rig.root.position.sub(center);g.add(rig.root);g.scale.set(scale/actor.scale.x,scale/actor.scale.y,scale/actor.scale.z);actor.add(g);r={rig,g,old,active:false,position:{...target}};rigs.set(legend.key,r);}
+   if(!r)continue;
+   if(near!==r.active){for(const child of r.old)child.visible=!near;r.g.visible=near;r.active=near;}
+   const speed=dt>0?Math.hypot(target.x-r.position.x,target.y-r.position.y,target.z-r.position.z)/dt:0;r.position={...target};if(near)r.rig.update(dt,Math.min(2,speed),/feed|forag|brows/i.test(target.mode??''));
+  }
+ }
+ return {update,metrics:()=>Array.from(rigs,([key,r])=>({key,species:r.rig.root.userData.heroSpecies,active:r.active,motion:r.rig.root.userData.motion??null}))};
+}
