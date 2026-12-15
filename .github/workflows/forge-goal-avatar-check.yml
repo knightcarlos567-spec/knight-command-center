@@ -1,8 +1,8 @@
-name: Goal avatar browser verification
+name: Goal avatar realism verification
 on:
   push:
     branches: [main]
-    paths: ['forge-goal-avatar.html','labs/muscle-explorer/goal-avatar.html','.github/workflows/forge-goal-avatar-check.yml']
+    paths: ['forge-goal-avatar-v3.html','labs/muscle-explorer/goal-avatar-realism.html','.github/workflows/forge-goal-avatar-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,15 +29,18 @@ jobs:
           try{
             const page=await browser.newPage({...devices['iPhone 13']});
             const errors=[];
-            page.on('pageerror',e=>errors.push(e.message));
+            page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'){console.log('Browser console:',m.text().slice(0,1500));if(/shader error|VALIDATE_STATUS|program not valid/i.test(m.text()))errors.push(m.text().slice(0,1500))}});
             const fixture={sets:[{exercise:'Seated concentration curl',day:'December 14, 2026',side:'both',time:1797282000000,reps:12},{exercise:'Push-up',day:'December 13, 2026',side:'both',time:1797195600000,reps:8}],measurements:[{time:1797195600000,values:{chest:42}}]};
             await page.addInitScript(f=>{if(window===window.top){localStorage.setItem('ott-workout-v1',JSON.stringify(f));window.acks=[];window.addEventListener('message',e=>{if(e.data?.type==='OTT_ACK')window.acks.push(e.data)})}},fixture);
-            await page.goto('http://localhost:8080/knight-command-center/forge-goal-avatar.html');
-            await page.waitForFunction(()=>window.acks.some(a=>a.exercise==='concentration'&&a.matched>0),{},{timeout:90000});
+            await page.goto('http://localhost:8080/knight-command-center/forge-goal-avatar-v3.html');
+            await page.waitForFunction(()=>window.acks.some(a=>a.exercise==='concentration'&&a.matched>0&&a.avatarParts>=6),{},{timeout:90000});
             const view=page.frameLocator('#viewer');
             await view.locator('canvas').waitFor({state:'visible'});
+            await page.locator('#xrayPreset').click();
+            await page.waitForFunction(()=>window.acks.at(-1)?.skin===.34);
             await page.screenshot({path:'/tmp/avatar-images/01-xray.png',animations:'disabled'});
             await page.locator('#skinPreset').click();
+            await page.waitForFunction(()=>window.acks.at(-1)?.skin===1);
             await page.waitForTimeout(600);
             await page.screenshot({path:'/tmp/avatar-images/02-skin.png',animations:'disabled'});
             await page.locator('#xrayPreset').click();
@@ -47,7 +50,7 @@ jobs:
             await page.locator('#date').selectOption('December 13, 2026');
             await page.waitForFunction(()=>window.acks.at(-1)?.mode==='daily'&&window.acks.at(-1)?.primary?.some(x=>/pectoralis/i.test(x)));
             await page.locator('#full').click();
-            await view.getByRole('button',{name:'Back',exact:true}).click();
+            await page.locator('[data-view="Back"]').click();
             await page.waitForTimeout(700);
             await page.screenshot({path:'/tmp/avatar-images/03-back.png',animations:'disabled'});
             assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('ott-workout-v1'))),fixture);
