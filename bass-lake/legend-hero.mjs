@@ -12,7 +12,7 @@ export function buildLegendHero(T,species){
  const d=profiles[species];if(!d)throw Error('Unknown hero '+species);
  const cat=species==='channel-catfish',blue=species==='bluegill',crap=species==='black-crappie-preview',carp=species==='common-carp',trout=species==='rainbow-trout';
  const root=new T.Group();root.name='LegendHero:'+species;root.userData.heroSpecies=species;
- function section(z){const S=d.sections;let i=0;while(i<S.length-2&&z<S[i+1][0])i++;const a=S[i],b=S[i+1],t=clamp((a[0]-z)/(a[0]-b[0]));return [1,2,3].map(k=>mix(a[k],b[k],t));}
+ function section(z){const S=d.sections;let i=0;while(i<S.length-2&&z<S[i+1][0])i++;const a=S[i],b=S[i+1],t=clamp((a[0]-z)/(a[0]-b[0]));return [1,2,3].map(k=>{const h=a[0]-b[0],slope=j=>{if(j===0)return (S[1][k]-S[0][k])/(S[0][0]-S[1][0]);if(j===S.length-1)return (S[j][k]-S[j-1][k])/(S[j-1][0]-S[j][0]);const l=(S[j][k]-S[j-1][k])/(S[j-1][0]-S[j][0]),r=(S[j+1][k]-S[j][k])/(S[j][0]-S[j+1][0]);return l*r<=0?0:2*l*r/(l+r);};return (2*t*t*t-3*t*t+1)*a[k]+(t*t*t-2*t*t+t)*h*slope(i)+(-2*t*t*t+3*t*t)*b[k]+(t*t*t-t*t)*h*slope(i+1);});}
  const jawY=z=>mix(d.jaw[1],d.jaw[3],clamp((z-d.jaw[0])/(d.jaw[2]-d.jaw[0])));
  function point(z,a){const [w,top,bottom]=section(z),s=Math.sin(a),v=Math.cos(a),y=v*(v>=0?top:-bottom),side=smooth(.18,.7,Math.abs(s)),head=smooth(.20,.30,z);
  const gillZ=(cat?.23:blue?.275:crap?.24:.25)-.032*Math.sin(Math.acos(v)),gill=gauss((z-gillZ)/.008)*side;
@@ -25,10 +25,10 @@ export function buildLegendHero(T,species){
  const bar=blue?(.5+.5*Math.cos((z+.05)*48))**5*.25*trunk:0;
  const ear=blue?.91*gauss((z-.274)/.026)*gauss((v-.22)/.25)*x:0;
  const scale=cat?0:trunk*.06*Math.sin((i+(j%2)*.5)*(carp?1.75:2.9))*Math.sin(j*2.3);
- const line=trunk*gauss((v-.03)/.035)*.085;
- return c.map((n,k)=>clamp((n+mott+scale+(trout?flank*[.19,.015,.055][k]:0)+(blue?gauss((z-.32)/.09)*x*[.02,.035,.09][k]:0))*(1-.68*patch-bar-ear-line)));}
+ const line=trunk*gauss((v-.03)/.035)*.085;const gill=.26*gauss((z-((cat?.23:blue?.275:crap?.24:.25)-.032*Math.sin(Math.acos(v))))/.008)*x;const mouth=.18*gauss((point(z,a)[1]-jawY(z))/.004)*smooth(d.jaw[0]-.01,d.jaw[0]+.01,z)*x;
+ return c.map((n,k)=>clamp((n+mott+scale+(trout?flank*[.19,.015,.055][k]:0)+(blue?gauss((z-.32)/.09)*x*[.02,.035,.09][k]:0))*(1-.68*patch-bar-ear-line-gill-mouth)));}
  const moving=[];
- function mesh(p,idx,col,name,mat,animate=true){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));if(col)g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();const m=new T.Mesh(g,mat);m.name=name;root.add(m);if(animate){const base=Float32Array.from(p),morph=[];for(const mode of ['tail','gill','jaw']){const a=new Float32Array(base.length);for(let i=0;i<base.length;i+=3){const [x,y,z]=[base[i],base[i+1],base[i+2]];if(mode==='tail')a[i]=d.tail*smooth(.02,-.47,z)**2;else if(mode==='gill')a[i]=Math.sign(x)*.009*gauss((z-.25)/.045)*smooth(.018,.075,Math.abs(x));else{const lower=1-smooth(jawY(z)-.012,jawY(z)+.004,y),head=smooth(d.jaw[0],d.jaw[2],z);a[i+1]=-.014*lower*head;a[i+2]=(carp?.012:.002)*lower*head;}}morph.push(new T.Float32BufferAttribute(a,3));}g.morphAttributes.position=morph;g.morphTargetsRelative=true;m.updateMorphTargets();moving.push(m);}return m;}
+ function mesh(p,idx,col,name,mat,animate=true){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));if(col)g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();const m=new T.Mesh(g,mat);m.name=name;root.add(m);if(animate){const base=Float32Array.from(p),morph=[];for(const mode of ['tail','gill','jaw','fin']){const a=new Float32Array(base.length);for(let i=0;i<base.length;i+=3){const [x,y,z]=[base[i],base[i+1],base[i+2]];if(mode==='tail')a[i]=d.tail*smooth(.02,-.47,z)**2;else if(mode==='gill')a[i]=Math.sign(x)*.009*gauss((z-.25)/.045)*smooth(.018,.075,Math.abs(x));else if(mode==='fin'){if(/^Pectoral|^Pelvic/.test(name)){const tip=smooth(.055,.10,Math.abs(x));a[i]=Math.sign(x)*.018*tip;a[i+1]=.012*tip;a[i+2]=.012*tip;}}else{const lower=1-smooth(jawY(z)-.012,jawY(z)+.004,y),head=smooth(d.jaw[0],d.jaw[2],z);a[i+1]=-.014*lower*head;a[i+2]=(carp?.012:.002)*lower*head;}}morph.push(new T.Float32BufferAttribute(a,3));}g.morphAttributes.position=morph;g.morphTargetsRelative=true;m.updateMorphTargets();moving.push(m);}return m;}
  // Seamless procedural scale relief: larger overlapping scales on carp,
  // finer on trout/panfish, and smooth pores rather than scales on catfish.
  const W=512,H=256,data=new Uint8Array(W*H*4),bump=new Uint8Array(W*H*4);
@@ -67,7 +67,7 @@ export function buildLegendHero(T,species){
  if(cat||carp){const bars=cat?[[.41,-.015,.17],[.43,.016,.055],[.42,-.048,.085],[.37,-.055,.065]]:[[.44,-.029,.045],[.40,-.037,.058]];for(const [z,y,len] of bars){const v=sidePoint(z,y,s);tube('Sensory barbel',[v,[v[0]+s*len*.45,y-.015,z+.015],[v[0]+s*len*.83,y-.040,z-len*.45]],cat?.0027:.0022,mouthMat);}}
  }
  let clock=0;
- function update(dt,speed=0,feeding=false){clock+=Math.min(.1,Math.max(0,dt));const wave=Math.sin(clock*(2.8+Math.min(4,speed*5))*(blue?1.25:trout?1.15:1)),phase=clock*d.rate*2*Math.PI,intake=.5-.5*Math.cos(phase),gill=.5-.5*Math.cos(phase-1.1),jaw=intake*.42+(feeding?.48:0);for(const m of moving){m.morphTargetInfluences[0]=wave*(.22+Math.min(.78,speed*2));m.morphTargetInfluences[1]=gill;m.morphTargetInfluences[2]=jaw;}for(const lip of lips){lip.position.y=-.004*jaw;lip.position.z=carp?.007*jaw:0;}root.userData.motion={jaw,gill,tail:wave};}
+ function update(dt,speed=0,feeding=false){clock+=Math.min(.1,Math.max(0,dt));const wave=Math.sin(clock*(2.8+Math.min(4,speed*5))*(blue?1.25:trout?1.15:1)),phase=clock*d.rate*2*Math.PI,intake=.5-.5*Math.cos(phase),gill=.5-.5*Math.cos(phase-1.1),jaw=intake*.42+(feeding?.48:0);for(const m of moving){m.morphTargetInfluences[0]=wave*(.22+Math.min(.78,speed*2));m.morphTargetInfluences[1]=gill;m.morphTargetInfluences[2]=jaw;m.morphTargetInfluences[3]=Math.sin(clock*(blue?7:trout?5:3.5)+(m.name.endsWith('-1')?1.2:0));}for(const lip of lips){lip.position.y=-.004*jaw;lip.position.z=carp?.007*jaw:0;}root.userData.motion={jaw,gill,tail:wave};}
  return {root,update};
 }
 
