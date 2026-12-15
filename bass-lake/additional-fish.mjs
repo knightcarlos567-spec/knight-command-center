@@ -1,3 +1,4 @@
+import {buildLegendFish} from './legend-fish-assets.mjs?v=legend-fish-1';
 import {legendFor,legendLength} from './lake-legends.mjs';
 // Original provisional 3D species previews; no external models or unverified asset licenses.
 export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodField=null,predators=()=>[],camera=null,phoneSafe=false}){
@@ -40,7 +41,7 @@ export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodFi
  const id=species+'-'+serial++;const f={id,species,length:legendFor(id)?legendLength(id):length,alive:true,velocity:{x:0,y:0,z:0},phase:i*2.39996,age:0,goal:null,mode:'cruise',hunger:.55,meals:0};
  const sites=world.destinations.filter(s=>species==='common-carp'?['shallows','ledge','timber','home'].includes(s.id):['channel','basin','ledge','home'].includes(s.id));
  for(let k=0;k<48&&!f.p;k++){const s=sites[(i+k)%sites.length],a=f.phase+k*2.4,r=1.5+(k%6)*1.1,x=s.x+Math.cos(a)*r,z=s.z+Math.sin(a)*r,y=species==='common-carp'?ground(x,z)+Math.max(.45,f.length*.26):Math.max(ground(x,z)+Math.max(.6,f.length*.35),8-(3+(i%5)*2));const p={x,y,z};if(safe(f,p))f.p=p}
- if(!f.p)continue;f.home={...f.p};Object.assign(f,make(species,f.length));f.body.name=legendFor(f.id)?.name??f.id;const size=new T.Box3().setFromObject(f.body).getSize(new T.Vector3());f.body.scale.setScalar(f.length/size.z);f.body.position.set(f.p.x,f.p.y,f.p.z);scene.add(f.body);fish.push(f);
+ if(!f.p)continue;f.home={...f.p};if(legendFor(id)&&new URLSearchParams(location.search).get('legacyLegends')!=='1'){const hero=buildLegendFish(T,species);const box=new T.Box3().setFromObject(hero.scene),center=box.getCenter(new T.Vector3());hero.scene.position.sub(center);const body=new T.Group();body.add(hero.scene);body.userData.legendSpecies=species;Object.assign(f,{body,tail:hero.tail});}else Object.assign(f,make(species,f.length));f.body.name=legendFor(f.id)?.name??f.id;const size=new T.Box3().setFromObject(f.body).getSize(new T.Vector3());f.body.scale.setScalar(f.length/size.z);f.body.position.set(f.p.x,f.p.y,f.p.z);scene.add(f.body);fish.push(f);
  }
  function update(dt){clock+=dt;const threats=predators();for(const f of fish){if(!f.alive)continue;const p=f.p,e=sample(p.x,p.y,p.z),carp=f.species==='common-carp',thermal=clamp(Math.pow(2,(e.tempC-(carp?24:15))/10),.14,1.1);
  const legend=!!legendFor(f.id),territory=carp?12:22;const threat=threats.find(q=>q.length>f.length*1.8&&dist(p,q)<1.7);if(phoneSafe&&camera)f.body.visible=Math.hypot(p.x-camera.position.x,p.z-camera.position.z)<(camera.position.y>8?85:25);f.hunger=clamp(f.hunger+dt*.005*thermal,0,1);
