@@ -1,0 +1,73 @@
+name: Goal likeness V7 visual verification
+on:
+  push:
+    branches: [main]
+    paths: ['forge-human-likeness.html','labs/muscle-explorer/human-likeness.html','.github/workflows/forge-likeness-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  likeness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/likeness/images /tmp/site
+          curl -fL --retry 2 --max-time 120 'https://raw.githubusercontent.com/kblood/CharacterCreator/e41b9b4368fe923ea2d83e4e635b898ce233d815/output/base_body.glb' -o /tmp/likeness/human.glb
+          ln -s "$PWD" /tmp/site/knight-command-center
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/likeness --no-save --package-lock=false playwright@1.51.1
+          /tmp/likeness/node_modules/.bin/playwright install --with-deps chromium
+      - name: Render and inspect mobile layout
+        run: |
+          python -m http.server 8080 --directory /tmp/site &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/likeness/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          const b=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            const p=await b.newPage({...devices['iPhone 13'],deviceScaleFactor:1,reducedMotion:'reduce'});
+            const errors=[];
+            p.on('pageerror',e=>{console.log('PAGE ERROR:',e.message);errors.push(e.message)});
+            p.on('console',m=>{if(m.type()==='error'){console.log(m.text().slice(0,1200));if(/shader error|VALIDATE_STATUS|program not valid/i.test(m.text()))errors.push(m.text().slice(0,1200))}});
+            await p.route('https://raw.githubusercontent.com/kblood/CharacterCreator/**',r=>r.fulfill({path:'/tmp/likeness/human.glb',contentType:'model/gltf-binary',headers:{'Access-Control-Allow-Origin':'*'}}));
+            const fixture={sets:[{exercise:'Push-up',day:'December 14, 2026',side:'both',reps:10}],measurements:[]};
+            await p.addInitScript(f=>{if(window===window.top){localStorage.setItem('ott-workout-v1',JSON.stringify(f));window.acks=[];window.addEventListener('message',e=>{if(e.data?.type==='OTT_ACK')window.acks.push(e.data)})}},fixture);
+            await p.goto('http://localhost:8080/knight-command-center/forge-human-likeness.html');
+            await p.waitForFunction(()=>window.acks.some(a=>a.fitDiagnostics?.mode==='photo projected rest surface'&&a.matched>0),{},{timeout:28000});
+            const d=await p.evaluate(()=>window.acks.at(-1).fitDiagnostics);
+            console.log('DIAGNOSTICS:',JSON.stringify(d));
+            assert.ok(d.bakedMorphs.includes('gender_male')&&d.bakedMorphs.includes('muscle_max'));
+            assert.ok(d.projection.faceVertices>100&&d.projection.torsoVertices>100);
+            assert.ok(Math.abs(d.fittedBounds[1]-d.referenceHeight)<.02);
+            await p.waitForTimeout(600);
+            const snap=async(name)=>{const j=await p.screenshot({path:'/tmp/likeness/images/'+name+'.jpg',type:'jpeg',quality:55,timeout:20000});console.log('PREVIEW_'+name.toUpperCase()+':'+j.toString('base64'));return j};
+            await snap('upper');
+            await p.locator('#faceView').click();
+            await p.evaluate(()=>window.scrollTo(0,0));
+            await p.waitForTimeout(500);
+            await snap('face');
+            await p.locator('#photoBlend').evaluate(e=>{e.value=0;e.dispatchEvent(new Event('input',{bubbles:true}))});
+            await p.waitForTimeout(300);
+            await snap('untextured');
+            await p.locator('#photoBlend').evaluate(e=>{e.value=100;e.dispatchEvent(new Event('input',{bubbles:true}))});
+            await p.locator('#upper').click();
+            await p.locator('#xrayPreset').click();
+            await p.locator('#mode').selectOption('daily');
+            await p.waitForFunction(()=>window.acks.at(-1)?.mode==='daily'&&window.acks.at(-1)?.primary?.some(x=>/pectoralis/i.test(x)));
+            await p.evaluate(()=>window.scrollTo(0,0));await p.waitForTimeout(400);
+            await snap('xray');
+            assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('ott-workout-v1'))),fixture);
+            assert.deepEqual(errors,[]);
+            console.log('PASS: CPU morphs, face and torso projection, visible muscle mapping, untouched logs');
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: likeness-v7-visuals
+          path: /tmp/likeness/images
