@@ -734,6 +734,7 @@ if(reservoirProfile){
 if(weatherDriven&&ecology){const {createAdditionalFish}=await import('./additional-fish.mjs?v=legend-fish-1');additionalFish=createAdditionalFish(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,world,foodField,camera,phoneSafe,sample:(x,y,z)=>ecology.environment().sample(x,y,z),predators:()=>trophyPopulation?.predators()??[]});window.getAdditionalFish=()=>additionalFish.prey();}
 const inspectFish=key=>trophyPopulation?.inspectionTarget(key)??speciesDiversity?.inspectionTarget(key)??additionalFish?.inspectionTarget(key)??null;
 window.getLakeLegends=()=>legends.map(l=>({...l,target:inspectFish(l.key),available:!!inspectFish(l.key)}));
+window.getLegendModel=key=>{const a=trophyPopulation?.inspectionActor(key)??speciesDiversity?.inspectionActor(key)??additionalFish?.inspectionActor(key);let species=null,triangles=0;a?.traverse(o=>{if(o.userData?.legendSpecies)species=o.userData.legendSpecies;if(o.isMesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3});return {species,triangles};};
 const {createSimulationClock,daylightProfile}=await import('./lake-runtime.mjs');
 const simulationClock=createSimulationClock(.05,2);
 let ecologyClock=0,ecologyRunning=false,ecologyLight=1,ecologyHud=null,visualTick=0,weatherHud=null,realClockAnchor=Date.now();
