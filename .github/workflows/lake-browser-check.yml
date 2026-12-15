@@ -25,6 +25,7 @@ jobs:
           node bass-lake/lake-conditions.test.mjs
           node bass-lake/bertha-face.test.mjs
           node bass-lake/fish-tracking-light.test.mjs
+          node bass-lake/legend-hero.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser
           npm install --prefix /tmp/knight-browser --no-save --package-lock=false playwright@1.51.1
