@@ -852,6 +852,7 @@ if(trophyPopulation&&ecosystemMode){
  function selectLegend(l){if(fishFollow.key()===l.key||flightFollow===l.key){releaseFollow('button');closeFishMenu();return true}if(observe(l.key)){if(!overheadActive)fishFollow.start(l.key);refreshFollowDistance();closeObservationMenu();notice.textContent=l.name+' · '+l.inches+' in / '+l.weightLb+' lb scenario · tracking locked';return true}notice.textContent=l.name+' · no safe viewing angle; try again.';return false;}
  window.trackLakeLegend=key=>{const l=legendFor(key);if(!l||!inspectFish(key))return false;if((fishFollow.key()??flightFollow)===key)return true;return selectLegend(l)};
  for(const l of legends.slice(2)){const b=make('findLegend-'+l.key,l.name+' · '+l.inches+'″');b.title=l.label+' · '+l.weightLb+' lb scenario · '+l.home;b.setAttribute('aria-label','Track '+l.name+', '+l.label);b.hidden=!inspectFish(l.key);b.onclick=()=>selectLegend(l);legendButtons.push({l,b})}
+ const faceToggle=make('legendFaceToggle','Tracked fish: face view');faceToggle.style.gridColumn='1 / -1';faceToggle.onclick=()=>{const key=fishFollow.key()??flightFollow;if(!key||!legendFor(key))return;const want=!berthaFaceMode;if(overheadActive&&!switchView(false))return;if(observe(key,false,want)){fishFollow.start(key);refreshFollowDistance();closeObservationMenu();}};
  const cycle=make('nextLegend','Next legend →');cycle.style.gridColumn='1 / -1';cycle.onclick=()=>{const available=legends.filter(l=>inspectFish(l.key));const current=available.findIndex(l=>l.key===(fishFollow.key()??flightFollow));if(available.length)selectLegend(available[(current+1)%available.length]);};
  const zoomRow=document.createElement('div');zoomRow.id='followDistanceControls';zoomRow.style.cssText='display:flex;align-items:center;gap:5px;justify-content:flex-end;margin-top:4px';
  const farther=make('followFarther','−'),closer=make('followCloser','+');
@@ -861,11 +862,11 @@ if(trophyPopulation&&ecosystemMode){
  refreshFollowDistance=()=>{const active=!!fishFollow.key(),i=fishFollow.distanceIndex();
   bertha.setAttribute('aria-pressed',String(fishFollow.key()==='trophy-0'));henry.setAttribute('aria-pressed',String(fishFollow.key()==='large-0'));
   wolf.setAttribute('aria-pressed',String(!!fishFollow.key()?.startsWith('wolf-')));for(const {l,b} of legendButtons)b.setAttribute('aria-pressed',String((fishFollow.key()??flightFollow)===l.key));
-  toggle.style.borderColor=active?'#ffad59':'#9aaa85';
+  faceToggle.disabled=!legendFor(fishFollow.key()??flightFollow);faceToggle.textContent=berthaFaceMode?'Tracked fish: side view':'Tracked fish: face view';faceToggle.setAttribute('aria-pressed',String(berthaFaceMode));toggle.style.borderColor=active?'#ffad59':'#9aaa85';
   farther.disabled=!active||i===4;closer.disabled=!active||i===0;farther.style.opacity=farther.disabled?'.45':'1';closer.style.opacity=closer.disabled?'.45':'1';distanceLabel.textContent=active?['Close-up','Near','Normal view','Wide','Widest'][i]:'Select fish';zoomRow.hidden=!active;zoomRow.style.display=active?'flex':'none';};
  farther.id='followFarther';closer.id='followCloser';farther.onclick=()=>{fishFollow.adjustDistance(1);refreshFollowDistance();};closer.onclick=()=>{fishFollow.adjustDistance(-1);refreshFollowDistance();};
  zoomRow.append(farther,distanceLabel,closer);select.style.gridColumn='1 / -1';select.style.maxWidth='100%';
- row.append(legendHeader,bertha,henry,berthaFace,...legendButtons.map(x=>x.b),cycle,wolf,hunt,select);
+ row.append(legendHeader,bertha,henry,berthaFace,...legendButtons.map(x=>x.b),faceToggle,cycle,wolf,hunt,select);
  drawer.append(row,zoomRow,notice);panel.append(toggle,drawer);document.body.append(panel);refreshFollowDistance();
  window.getPredatorActivity=()=>({activity:bassActivity,captures:visualPredation?.captureCount()??0,attempts:visualPredation?.snapshot().attempts??0});
 }
@@ -873,10 +874,10 @@ function updateFishFollow(dt){
  if(overheadActive){if(flightFollow){const p=inspectFish(flightFollow);if(p){flight={...flight,x:p.x,z:p.z};aim()}else flightFollow=null}return}if(!fishFollow.key()||!trophyPopulation)return;
  const wet=(x,y,z)=>(expandedLake?expansion.wetColumn(x,z,surfaceHeight,.30,swimCeiling):Math.abs(x)<19&&z>-37&&z<13)&&y>surfaceHeight(x,z)+.22&&y<swimCeiling&&!habitatCollision.blocked(x,y,z);
  const key=fishFollow.key(),pack=key.startsWith('wolf-');
- const v=fishFollow.update(dt,inspectFish,swimmer,{wet,ground:surfaceHeight,ceiling:swimCeiling,pack,face:berthaFaceMode&&key==='trophy-0'});
+ const v=fishFollow.update(dt,inspectFish,swimmer,{wet,ground:surfaceHeight,ceiling:swimCeiling,pack,face:berthaFaceMode&&!!legendFor(key)});
  if(!v){releaseFollow('fish unavailable');refreshFollowDistance();return}const eye=v.position;
  const anchor=pack?trophyPopulation.inspectionTarget(key):null;
- const face=berthaFaceMode&&key==='trophy-0'?inspectFish(key):null;const p=face?{x:face.x+Math.sin(face.yaw)*face.length*.20,y:face.y,z:face.z+Math.cos(face.yaw)*face.length*.20}:anchor?packLookTarget({...anchor,key},trophyPopulation.predators().filter(p=>p.key.startsWith('wolf-')),eye):v.target;
+ const face=berthaFaceMode&&!!legendFor(key)?inspectFish(key):null;const p=face?{x:face.x+Math.sin(face.yaw)*face.length*.20,y:face.y,z:face.z+Math.cos(face.yaw)*face.length*.20}:anchor?packLookTarget({...anchor,key},trophyPopulation.predators().filter(p=>p.key.startsWith('wolf-')),eye):v.target;
  swimmer.set(eye.x,eye.y,eye.z);yaw=Math.atan2(eye.x-p.x,eye.z-p.z);pitch=Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z));aim();
  const legend=legendFor(key),name=pack?'Wolf Pack':legend?legend.name+' · '+legend.inches+' in · '+legend.weightLb+' lb scenario':key;const msg=v.obstructed?name+' · tracking · cover obstructs view':name+' · tracking locked · move to release';if(followNotice&&followNotice.textContent!==msg)followNotice.textContent=msg;
 }
