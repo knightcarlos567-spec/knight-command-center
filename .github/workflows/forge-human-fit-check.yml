@@ -1,0 +1,77 @@
+name: Human mesh fitting validation
+on:
+  push:
+    branches: [main]
+    paths: ['forge-human-fit.html','labs/muscle-explorer/human-fit.html','.github/workflows/forge-human-fit-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect licensed source asset
+        run: |
+          mkdir -p /tmp/fit
+          curl --fail --location --retry 2 --max-time 120 'https://raw.githubusercontent.com/kblood/CharacterCreator/e41b9b4368fe923ea2d83e4e635b898ce233d815/output/base_body.glb' -o /tmp/fit/human.glb
+          python - <<'PY'
+          import struct,json,os
+          p='/tmp/fit/human.glb'
+          with open(p,'rb') as f:
+              magic,version,size=struct.unpack('<4sII',f.read(12))
+              assert magic==b'glTF' and version==2 and size==os.path.getsize(p), 'Invalid source GLB'
+              length,tag=struct.unpack('<I4s',f.read(8))
+              assert tag==b'JSON'
+              d=json.loads(f.read(length))
+          assert d.get('skins') and d.get('meshes') and d.get('images'), 'Missing genuine rigged/textured human mesh'
+          print('Source GLB:',size,'bytes',len(d['meshes']),'meshes',len(d['skins']),'skins',len(d['images']),'images')
+          print('Arm joints:', [n.get('name') for n in d.get('nodes',[]) if 'arm' in n.get('name','').lower()])
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/fit --no-save --package-lock=false playwright@1.51.1
+          /tmp/fit/node_modules/.bin/playwright install --with-deps chromium
+      - name: Test fitted human and unchanged log
+        run: |
+          mkdir -p /tmp/site /tmp/fit/images
+          ln -s "$PWD" /tmp/site/knight-command-center
+          python -m http.server 8080 --directory /tmp/site &
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/fit/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          const b=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            const p=await b.newPage({...devices['iPhone 13']});
+            const errors=[];
+            p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
+            p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,800))});
+            await p.route('https://raw.githubusercontent.com/kblood/CharacterCreator/**',r=>r.fulfill({path:'/tmp/fit/human.glb',contentType:'model/gltf-binary',headers:{'Access-Control-Allow-Origin':'*'}}));
+            const fixture={sets:[{exercise:'Push-up',day:'December 14, 2026',side:'both',reps:10}],measurements:[]};
+            await p.addInitScript(f=>{if(window===window.top){localStorage.setItem('ott-workout-v1',JSON.stringify(f));window.acks=[];window.addEventListener('message',e=>{if(e.data?.type==='OTT_ACK')window.acks.push(e.data)})}},fixture);
+            await p.goto('http://localhost:8080/knight-command-center/forge-human-fit.html');
+            await p.waitForFunction(()=>window.acks.some(a=>a.fitDiagnostics?.boneCount>10&&a.fitDiagnostics.morphCount>10&&a.matched>0),{},{timeout:120000});
+            console.log('Diagnostics:',JSON.stringify(await p.evaluate(()=>window.acks.at(-1).fitDiagnostics)));
+            await p.locator('#viewer').scrollIntoViewIfNeeded();
+            await p.waitForTimeout(600);
+            await p.locator('#viewer').screenshot({path:'/tmp/fit/images/skin.png'});
+            await p.locator('#xrayPreset').click();
+            await p.locator('#mode').selectOption('daily');
+            await p.waitForFunction(()=>window.acks.at(-1)?.mode==='daily'&&window.acks.at(-1)?.primary?.some(x=>/pectoralis/i.test(x)));
+            await p.locator('#viewer').screenshot({path:'/tmp/fit/images/xray.png'});
+            await p.locator('[data-view="Side"]').click();
+            await p.waitForTimeout(600);
+            await p.locator('#viewer').screenshot({path:'/tmp/fit/images/side.png'});
+            assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('ott-workout-v1'))),fixture);
+            assert.deepEqual(errors,[]);
+            console.log('PASS: real source mesh, morph rig, dated exercise highlight, untouched workout data');
+          } finally {await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: human-fit-visual-inspection
+          path: /tmp/fit/images
