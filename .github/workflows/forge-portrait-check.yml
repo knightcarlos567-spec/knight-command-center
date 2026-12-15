@@ -1,0 +1,59 @@
+name: Portrait automatic load verification
+on:
+  push:
+    branches: [main]
+    paths: ['forge-portrait-anatomy.html','assets/mission55-goal-portrait*','.github/workflows/forge-portrait-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/portrait --no-save --package-lock=false playwright@1.51.1
+          /tmp/portrait/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8080 &
+          mkdir -p /tmp/portrait/visuals
+          node --input-type=module <<'JS'
+          import {chromium,devices} from '/tmp/portrait/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch();
+          try{
+            const page=await browser.newPage({...devices['iPhone 13'],deviceScaleFactor:1});
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.addInitScript(()=>{const d={sets:[{day:new Date().toDateString(),exercise:'Seated concentration curl',side:'left'},{day:'Mon Dec 14 2026',exercise:'Push-up',side:'both'}],measurements:[{chest:42}]};localStorage.setItem('ott-workout-v1',JSON.stringify(d));window.before=JSON.stringify(d)});
+            await page.goto('http://localhost:8080/forge-portrait-anatomy.html');
+            await page.locator('#lab').waitFor({state:'visible',timeout:20000});
+            assert.equal(await page.locator('#setup').isVisible(),false);
+            assert.equal(await page.locator('#photo').evaluate(i=>i.complete&&i.naturalWidth===992),true);
+            assert.equal(await page.locator('#hit path').count(),32);
+            await page.locator('#preview').click();
+            await page.locator('#exercise').selectOption('concentration');
+            await page.locator('#side').selectOption('left');
+            const alpha=await page.locator('#canvas').evaluate(c=>{const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let j=3;j<p.length;j+=4)if(p[j]>0)n++;return n});
+            assert.ok(alpha>1000,'Visible overlay pixels required');
+            await page.locator('.stage').last().screenshot({path:'/tmp/portrait/visuals/curl.png'});
+            await page.locator('#exercise').selectOption('pushup');
+            await page.locator('#side').selectOption('both');
+            await page.locator('.stage').last().screenshot({path:'/tmp/portrait/visuals/pushup.png'});
+            await page.locator('#today').click();
+            assert.match(await page.locator('#summary').innerText(),/saved sets/);
+            assert.equal(await page.evaluate(()=>localStorage.getItem('ott-workout-v1')===window.before),true);
+            await page.reload();await page.locator('#lab').waitFor({state:'visible',timeout:20000});
+            assert.equal(await page.locator('#setup').isVisible(),false);
+            assert.deepEqual(errors,[]);
+            console.log('PASS: automatic portrait loading, actual overlay pixels, exercise and date controls, unchanged workout data, reload without import');
+          }finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portrait-mobile-visuals
+          path: /tmp/portrait/visuals
