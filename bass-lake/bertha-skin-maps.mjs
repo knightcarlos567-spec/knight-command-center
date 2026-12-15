@@ -1,7 +1,8 @@
+import {facialLandmarks} from './bertha-face.mjs';
 // Original authored texture atlas, not a photograph. Independent albedo,
 // micro-relief and roughness maps, with deterministic scale-level variation.
 // A single 1024 x 512 atlas per channel keeps the mobile texture budget bounded.
-export function berthaSkinMaps(T,section){
+export function berthaSkinMaps(T,section,{stage4=false}={}){
  const W=1024,H=512,albedo=new Uint8Array(W*H*4),height=new Uint8Array(W*H*4),rough=new Uint8Array(W*H*4);
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
  const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7+31.73)*43758.5453123;return n-Math.floor(n)};
@@ -36,7 +37,8 @@ export function berthaSkinMaps(T,section){
   c=c.map((a,i)=>mix(a,[153,158,112][i],cheek*.23));
   // Head markings follow the actual sculpt, eliminating intersecting dotted tubes.
   let facialRelief=0;
-  if(section&&z>.195){const [,upper,lower]=section(z),yy=top*(top>=0?upper:-lower),a=Math.acos(clamp(top,-1,1));
+  if(stage4&&section&&z>.18){const [,upper,lower]=section(z),yy=top*(top>=0?upper:-lower),m=facialLandmarks(z,yy,theta);const headScale=(1-trunk)*flank*smooth(.19,.24,z)*(1-smooth(.40,.48,z));const fleck=noise(u*150,v*115),spot=smooth(.69,.91,fleck)*headScale;const mott=(noise(u*48,v*63)-.5)*headScale;const scar=Math.exp(-Math.pow((z-(.306+.020*Math.sin(theta*2.3)))/.0025,2))*Math.exp(-Math.pow((top+.16)/.20,2))*flank*(Math.sin(theta)>0?.58:.18);c=c.map((p,i)=>mix(p,[38,43,27][i],clamp(m.seam*.83+m.gill*.55+m.socket*.23+m.preop*.12+spot*.27)));c=c.map((p,i)=>mix(p,[176,171,134][i],clamp(m.lip*.29+m.upperLip*.12+m.maxilla*.18+m.gillEdge*.15+m.plate*.09+scar*.25)));c=c.map(p=>clamp(p*(1+.16*mott),0,255));facialRelief=.05*m.lip+.035*m.maxilla+.025*m.gillEdge-.12*m.seam-.055*m.gill-.025*scar+headScale*(plate*.045-rim*.035);}
+  else if(section&&z>.195){const [,upper,lower]=section(z),yy=top*(top>=0?upper:-lower),a=Math.acos(clamp(top,-1,1));
    const jawPts=[[.284,-.065],[.316,-.061],[.365,-.048],[.410,-.036],[.450,-.026],[.478,-.017],[.498,-.009]];let jawY=-.065;
    for(let j=0;j<jawPts.length-1;j++)if(z>=jawPts[j][0]&&z<=jawPts[j+1][0]){const p=jawPts[j],q=jawPts[j+1];jawY=mix(p[1],q[1],(z-p[0])/(q[0]-p[0]));break;}
    const jawMask=smooth(.278,.294,z)*(1-smooth(.497,.503,z))*smooth(.23,.58,flank),seam=jawMask*(1-smooth(.0016,.0040,Math.abs(yy-jawY)));
