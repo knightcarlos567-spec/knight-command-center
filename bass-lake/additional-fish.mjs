@@ -54,5 +54,5 @@ export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodFi
  function prey(){return fish.filter(f=>f.alive).map(f=>({id:f.id,key:f.id,species:f.species,length:f.length,...f.p,velocity:f.velocity,yaw:f.body.rotation.y,mode:f.mode,hunger:f.hunger,meals:f.meals}))}
  function capture(id){const f=fish.find(f=>f.id===id&&f.alive);if(!f||legendFor(id))return false;f.alive=false;f.body.visible=false;return true}
  function drawToward(id,target,d){const f=fish.find(f=>f.id===id&&f.alive);if(!f||legendFor(id))return false;const p=f.p,l=dist(p,target),k=l?Math.min(1,d/l):0,q={x:p.x+(target.x-p.x)*k,y:p.y+(target.y-p.y)*k,z:p.z+(target.z-p.z)*k};if(!safe(f,q))return false;f.p=q;f.body.position.set(q.x,q.y,q.z);return true}
- return {update,prey,capture,drawToward,inspectionTarget:key=>{const f=fish.find(f=>f.id===key&&f.alive);return f?{...f.p,yaw:f.body.rotation.y,length:f.length,mode:f.mode}:null}};
+ return {update,prey,capture,drawToward,inspectionActor:key=>fish.find(f=>f.id===key&&f.alive)?.body??null,inspectionTarget:key=>{const f=fish.find(f=>f.id===key&&f.alive);return f?{...f.p,yaw:f.body.rotation.y,length:f.length,mode:f.mode}:null}};
 }
