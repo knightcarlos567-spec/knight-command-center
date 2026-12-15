@@ -1,0 +1,50 @@
+name: Bertha Stage IV anatomy verification
+on:
+  push:
+    branches: ['bass/bertha-facial-anatomy']
+    paths:
+      - 'bass-lake/bertha-*.mjs'
+      - '.github/workflows/bertha-head-check.yml'
+permissions:
+  contents: read
+jobs:
+  head:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/bertha-test --no-save --package-lock=false playwright@1.51.1
+          /tmp/bertha-test/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8080 &
+          node --input-type=module <<'JS'
+          import {chromium} from '/tmp/bertha-test/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            const p=await browser.newPage({viewport:{width:900,height:550}});
+            const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+            await p.goto('http://localhost:8080/bass-lake/mobile.html');
+            const metrics=await p.evaluate(async()=>{
+              const T=await import('/bass-lake/vendor/three.module.js');
+              const {buildBertha}=await import('/bass-lake/bertha-hero-asset.mjs');
+              document.body.replaceChildren();document.body.style.cssText='margin:0;background:#172c2b';
+              const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(900,550);document.body.append(renderer.domElement);
+              const scene=new T.Scene();scene.background=new T.Color(0x172c2b);
+              const camera=new T.PerspectiveCamera(33,900/550,.01,10);
+              const light=new T.HemisphereLight(0xe6efd9,0x647e62,2.2);scene.add(light);
+              const sun=new T.DirectionalLight(0xfff1d1,2.5);sun.position.set(2,3,3);scene.add(sun);
+              const v3=buildBertha(T,{stage2:true,stage3:true}),v4=buildBertha(T,{stage2:true,stage3:true,stage4:true});
+              const bodyStats=model=>{const mesh=model.scene.children[0].children[0],g=mesh.geometry,p=g.attributes.position;let head=0,belly=0;for(let i=0;i<p.count;i++){const z=p.getZ(i);if(z>.32&&z<.43)head=Math.max(head,Math.abs(p.getX(i)));if(z>.04&&z<.17)belly=Math.max(belly,Math.abs(p.getX(i)));if(!Number.isFinite(p.getX(i)+p.getY(i)+z))throw Error('invalid vertex');}return {head,belly,triangles:g.index.count/3,texture:mesh.material.map.image.width}};
+              window.renderHead=(stage,angle)=>{scene.remove(v3.scene,v4.scene);scene.add(stage===3?v3.scene:v4.scene);camera.position.set(.78*Math.cos(angle),.12,.32+.78*Math.sin(angle));camera.lookAt(0,-.01,.32);renderer.render(scene,camera);const gl=renderer.getContext(),pixels=new Uint8Array(4*64);gl.readPixels(420,245,8,8,gl.RGBA,gl.UNSIGNED_BYTE,pixels);return {glError:gl.getError(),colors:new Set(pixels).size};};
+              return {v3:bodyStats(v3),v4:bodyStats(v4)};
+            });
+            assert(metrics.v4.head>metrics.v3.head,'Broader adult head');assert(Math.abs(metrics.v4.belly-metrics.v3.belly)<.002,'Preserved body proportions');assert(metrics.v4.triangles<30000,'Bounded body geometry');assert.equal(metrics.v4.texture,1024);console.log('Head metrics',JSON.stringify(metrics));
+            for(const [stage,angle,label] of [[3,0,'stage3-side'],[4,0,'stage4-side'],[4,.65,'stage4-three-quarter']]){const r=await p.evaluate(([s,a])=>renderHead(s,a),[stage,angle]);assert.equal(r.glError,0);assert(r.colors>3,'nonuniform head render');console.log('BerthaHead_'+label+':'+(await p.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));}
+            assert.deepEqual(errors,[]);
+          }finally{await browser.close()}
+          JS
