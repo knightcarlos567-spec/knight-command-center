@@ -17,6 +17,7 @@ jobs:
           node-version: '22'
       - run: |
           for f in bass-lake/*.mjs; do node --check "$f"; done
+          node bass-lake/bass-cadence.test.mjs
           node bass-lake/habitat-clearance.test.mjs
           node bass-lake/weather-biology.test.mjs
           node bass-lake/live-lake-weather.test.mjs
