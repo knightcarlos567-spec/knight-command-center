@@ -13,7 +13,7 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
   origin=(modelMatrix*instanceMatrix[3]).xyz;
   #endif
   transformed.x+=swimTail*swimTail*.075*sin(waterTime*8.-position.z*8.+dot(origin.xz,vec2(2.1,1.7)));`);
-  if(habitat==='ribbon')shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\n float tip=clamp(position.y,0.,1.);transformed.x+=tip*tip*.55*sin(waterTime*.75+position.y*2.);`);
+  if(habitat==='ribbon')shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\n vec3 rootOrigin=modelMatrix[3].xyz;\n #ifdef USE_INSTANCING\n rootOrigin=(modelMatrix*instanceMatrix[3]).xyz;\n #endif\n float tip=clamp(position.y,0.,1.);float phase=dot(rootOrigin.xz,vec2(.8,.5));transformed.x+=tip*tip*(.38*sin(waterTime*.75+phase+position.y*2.)+.12*sin(waterTime*1.17+phase*.7));`);
   shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec4 observerP=vec4(transformed,1.0);
     #ifdef USE_INSTANCING
@@ -69,6 +69,6 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     outgoingLight+=observerLamp*obsUnder*smoothstep(.84,.97,dot(obsDir,obsForward))*exp(-obsRange*.16)*vec3(.28,.31,.24);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'observer-optics-v8-'+habitat+'-'+!!(contact&&regionalContact);
+ material.customProgramCacheKey=()=> 'observer-optics-v9-'+habitat+'-'+!!(contact&&regionalContact);
  material.needsUpdate=true;
 }
