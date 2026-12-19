@@ -1,3 +1,4 @@
+import {buildLegendFish} from './legend-fish-assets.mjs?v=legend-fish-1';
 import {legendFor,legendLength} from './lake-legends.mjs';
 import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=adaptive-1';
 // Opt-in integration of the pinned, zero-cost forage candidates.
@@ -59,9 +60,9 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
   let mixer=null,model,length;
   if(species==='bluegill'){
    length=i===0?legendLength('bluegill-0'):.0762+.0045*Math.sin(i*2.39996+1);
-   model=blue.scene.clone(true);model.position.sub(center);shade(model);
-   const body=new T.Group();body.scale.setScalar(length/size.z);body.add(model);actor.add(body);
-   mixer=new T.AnimationMixer(model);const action=mixer.clipAction(swim);action.play();action.time=swim.duration*(i*.271%1);action.timeScale=.83+.13*Math.sin(i*1.7+1);
+   const hero=i===0&&new URLSearchParams(location.search).get('legacyLegends')!=='1'?buildLegendFish(T,'bluegill'):null,box=hero?new T.Box3().setFromObject(hero.scene):null,heroSize=box?box.getSize(new T.Vector3()):size,heroCenter=box?box.getCenter(new T.Vector3()):center,clip=hero?hero.animations[0]:swim;model=(hero??blue).scene.clone(true);model.position.sub(heroCenter);shade(model);
+   const body=new T.Group();body.scale.setScalar(length/heroSize.z);body.add(model);actor.add(body);
+   mixer=new T.AnimationMixer(model);const action=mixer.clipAction(clip);action.play();action.time=clip.duration*(i*.271%1);action.timeScale=.83+.13*Math.sin(i*1.7+1);
   }else{
    length=abundant&&i>=4?.045+.085*(.5+.5*Math.cos(i*2.39996)):.105+.025*(.5+.5*Math.cos(i*2.39996));model=new T.Mesh(cg,cm);model.scale.setScalar(length);actor.add(model);
   }

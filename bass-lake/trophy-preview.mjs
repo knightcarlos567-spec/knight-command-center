@@ -1,3 +1,4 @@
+import {buildLegendFish} from './legend-fish-assets.mjs?v=legend-fish-1';
 import {legendFor} from './lake-legends.mjs';
 import {buildBertha} from './bertha-hero-asset.mjs?v=bertha-breath-5';
 import {buildNaturalBass} from './natural-bass-asset.mjs';
@@ -205,12 +206,12 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
  const pack=wolfPack?planWolfPack(ground,(r,p)=>clearFish(r,p,ground,blocked,waterSurface.value-.6)):null;
  let packIndex=pack?(pack.start+1)%pack.route.length:0;
  for(const r of [...planPopulation(ground,blocked,expandedLake,world),...(pack?.members??[])].filter(r=>bassOnly?r.species==='largemouth-bass':catfishPhase&&!finalPhases?r.species!=='black-crappie-preview':true)){
-  const crappie=r.species==='black-crappie-preview',source=sources.get(crappie&&phoneSafe?'black-crappie-preview':crappie?'bluegill':r.species),model=source.gltf.scene.clone(true);
+  const crappie=r.species==='black-crappie-preview',legendHero=!!legendFor(r.key)&&['channel-catfish','black-crappie-preview'].includes(r.species)&&new URLSearchParams(location.search).get('legacyLegends')!=='1';let source=sources.get(crappie&&phoneSafe?'black-crappie-preview':crappie?'bluegill':r.species);if(legendHero){const gltf=buildLegendFish(T,r.species),box=new T.Box3().setFromObject(gltf.scene);source={gltf,size:box.getSize(new T.Vector3()),center:box.getCenter(new T.Vector3()),swim:gltf.animations[0],idle:gltf.animations[1]};}const model=source.gltf.scene.clone(true);
   model.position.sub(source.center);
   const bass=finalPhases&&r.species==='largemouth-bass'?{key:r.key,modelLength:source.size.z,shape:{value:new T.Vector2()},pose:{value:new T.Vector3()},finPose:{value:new T.Vector3()},feedPose:{value:new T.Vector2()},wave:{value:new T.Vector4()},resp:{value:new T.Vector3()}}:null;
-  model.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(m=>shade(m,crappie,r.id==='trophy'&&finalPhases,bass)):shade(o.material,crappie,r.id==='trophy'&&finalPhases,bass)});
+  model.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(m=>shade(m,crappie&&!legendHero,r.id==='trophy'&&finalPhases,bass)):shade(o.material,crappie&&!legendHero,r.id==='trophy'&&finalPhases,bass)});
   const body=new T.Group(),actor=new T.Group(),scale=r.length/source.size.z;
-  body.scale.set(scale*(crappie?(legendFor(r.key)?.key==='crappie-0-0'?.96:.82):r.body),scale*(crappie?1.08:r.body),scale);
+  body.scale.set(scale*(legendHero?1:crappie?(legendFor(r.key)?.key==='crappie-0-0'?.96:.82):r.body),scale*(legendHero?1:crappie?1.08:r.body),scale);
   body.add(model);actor.add(body);actor.name=r.key;scene.add(actor);
   const mixer=new T.AnimationMixer(model),swim=mixer.clipAction(source.swim),idle=mixer.clipAction(source.idle);
   swim.play();idle.play();swim.setEffectiveWeight(.72);idle.setEffectiveWeight(.28);
