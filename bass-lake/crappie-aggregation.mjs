@@ -12,6 +12,8 @@ export function stepCrappieGroup(fish,dt,{time=0,wet=()=>true}={}){
   for(const g of fish){
    if(g===f)continue;
    const d=dist(p,g.position),minimum=(f.length+g.length)*.60;
+   // Loose aggregation: weak local alignment outside the personal-space zone.
+   if(d>=minimum&&d<.65){const w=.12*(1-d/.65);a.x+=(g.velocity.x-f.velocity.x)*w;a.y+=(g.velocity.y-f.velocity.y)*w;a.z+=(g.velocity.z-f.velocity.z)*w;}
    if(d<minimum){const q=Math.max(.01,d),w=.55*(1-d/minimum);a.x+=(p.x-g.position.x)/q*w;a.y+=(p.y-g.position.y)/q*w;a.z+=(p.z-g.position.z)/q*w;}
   }
   const desired=limit(a,.18),v=limit({x:f.velocity.x+(desired.x-f.velocity.x)*dt*2.5,y:f.velocity.y+(desired.y-f.velocity.y)*dt*2.5,z:f.velocity.z+(desired.z-f.velocity.z)*dt*2.5},.18);

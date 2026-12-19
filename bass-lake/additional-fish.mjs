@@ -50,7 +50,12 @@ export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodFi
  let q=f.goal;f.mode=carp?'bottom browsing':'cool-water cruising';if(legend&&Math.hypot(p.x-f.home.x,p.z-f.home.z)>territory){q=f.home;f.foodTarget=null;f.mode='returning to territory';}if(f.foodTarget&&!threat){f.mode='foraging';if(foodField?.eat(f.species,f.id,p,f.foodTarget.id)){f.meals++;f.hunger=clamp(f.hunger-.22,0,1);f.foodTarget=null;f.age=0;}}if(threat){q={x:p.x+(p.x-threat.x),y:p.y+.1,z:p.z+(p.z-threat.z)};f.mode='escape'}
  const d=dist(p,q),speed=threat?.65:carp?(legend?.18:.14)*thermal:(legend?.34:.24)*thermal;const k=d>1e-5?Math.min(1,speed*dt/d):0,n={x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k,z:p.z+(q.z-p.z)*k};
  if(safe(f,n)&&safe(f,{x:(n.x+p.x)/2,y:(n.y+p.y)/2,z:(n.z+p.z)/2})){f.velocity={x:(n.x-p.x)/Math.max(dt,.001),y:(n.y-p.y)/Math.max(dt,.001),z:(n.z-p.z)/Math.max(dt,.001)};f.p=n;f.body.position.set(n.x,n.y,n.z);if(d>.03){const yaw=Math.atan2(q.x-p.x,q.z-p.z),turn=Math.atan2(Math.sin(yaw-f.body.rotation.y),Math.cos(yaw-f.body.rotation.y));f.body.rotation.y+=turn*Math.min(1,dt*(legend?1.7:4));}}else{f.age=0;f.velocity={x:0,y:0,z:0}}
- if(f.body.visible)f.tail.rotation.y=Math.sin(clock*(threat?12:legend?2+thermal*2.5:3+thermal*4)+f.phase)*(.13+thermal*.18);
+ const bodyLengths=Math.hypot(f.velocity.x,f.velocity.y,f.velocity.z)/f.length;
+ const cadence=clamp((carp?.65:.95)+bodyLengths*(carp?1.15:1.55),.4,4.2)*(1+.06*Math.sin(f.phase));
+ f.tailPhase=((f.tailPhase??f.phase)+Math.max(0,dt)*cadence*Math.PI*2)%(Math.PI*2);
+ const amplitude=clamp(.035+bodyLengths*.15,.035,threat?.48:.30);
+ f.tailAmplitude=(f.tailAmplitude??.035)+(amplitude-(f.tailAmplitude??.035))*(1-Math.exp(-Math.max(0,dt)*5));
+ if(f.body.visible)f.tail.rotation.y=Math.sin(f.tailPhase)*f.tailAmplitude;
  }}
  function prey(){return fish.filter(f=>f.alive).map(f=>({id:f.id,key:f.id,species:f.species,length:f.length,...f.p,velocity:f.velocity,yaw:f.body.rotation.y,mode:f.mode,hunger:f.hunger,meals:f.meals}))}
  function capture(id){const f=fish.find(f=>f.id===id&&f.alive);if(!f||legendFor(id))return false;f.alive=false;f.body.visible=false;return true}
