@@ -30,11 +30,13 @@ export function stepBassMotion(s,dt,{velocity,mode='patrol',feeding='idle',lookY
  let drive=stage==='burst'?clamp(.60+bl*.13,.65,1):stage==='cruise'?clamp(.28+bl*.31,.25,.80):stage==='glide'?.17:stage==='brake'?.28:stage==='feeding'?.26:.045;
  drive=lerp(s.drive,drive,smoothing(dt,.18));
  const sizeFactor=clamp((.40/s.length)**.30,.72,1.6);
- const tailHz=lerp(s.tailHz,clamp((.40+2.0*drive+Math.min(bl,4)*.20)*sizeFactor,.28,4.7),smoothing(dt,.18));
- const finHz=lerp(s.finHz,(stage==='hover'?1.65:stage==='brake'?2.1:stage==='glide'?.7:1.1)*sizeFactor,smoothing(dt,.22));
+ const individualCadence=1+.07*Math.sin(s.phase*1.73);
+ const tailHz=lerp(s.tailHz,clamp((.40+2.0*drive+Math.min(bl,4)*.20)*sizeFactor*individualCadence,.28,4.7),smoothing(dt,.18));
+ const finHz=lerp(s.finHz,(stage==='hover'?1.65:stage==='brake'?2.1:stage==='glide'?.7:1.1)*sizeFactor*individualCadence,smoothing(dt,.22));
  const tailPhase=(s.tailPhase+dt*tailHz*Math.PI*2)%(Math.PI*2),finPhase=(s.finPhase+dt*finHz*Math.PI*2)%(Math.PI*2);
  const finSpread=lerp(s.finSpread,stage==='brake'?.96:stage==='hover'?.72:stage==='glide'?.46:stage==='burst'?.19:stage==='feeding'?.80:.40,smoothing(dt,.16));
- const finSweep=Math.sin(finPhase)*(.10+.28*finSpread);
+ // Small individual cadence differences avoid identical fin cycles at equal speeds.
+ const finSweep=(Math.sin(finPhase)+.12*Math.sin(finPhase*2+s.phase))*(.10+.28*finSpread);
  const swimWeight=clamp(.05+drive*.92,.06,.96);
  return {...s,clock,yaw,pitch,roll,speed,previousSpeed:s.speed,acceleration,turnRate,drive,tailHz,finHz,tailPhase,finPhase,finSpread,finSweep,swimWeight,clipRate:clamp(tailHz/1.4,.22,3.3),stage};
 }
