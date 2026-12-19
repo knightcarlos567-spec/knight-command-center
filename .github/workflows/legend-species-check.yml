@@ -1,0 +1,63 @@
+name: Lake Legends species realism
+on:
+  push:
+    branches: ['integration/interim-2026-12-19']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node bass-lake/legend-fish-assets.test.mjs
+      - run: |
+          npm install --prefix /tmp/legend-test --no-save --package-lock=false playwright@1.51.1
+          /tmp/legend-test/node_modules/.bin/playwright install --with-deps "$ENGINE"
+      - run: |
+          mkdir -p /tmp/legend-web /tmp/legend-images
+          ln -s "$PWD" /tmp/legend-web/knight-command-center
+          python -m http.server 8080 --directory /tmp/legend-web &
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium,webkit,devices} from '/tmp/legend-test/node_modules/playwright/index.mjs';
+          const engine=process.env.ENGINE,b=await (engine==='webkit'?webkit:chromium).launch(engine==='webkit'?{}:{args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            const p=await b.newPage({...devices['iPhone 13']});
+            const errors=[];p.on('pageerror',e=>errors.push(e.message));
+            await p.clock.setFixedTime(new Date('2026-12-14T20:00:00Z'));
+            await p.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+            await p.locator('#enterLivingReservoir').click();
+            await p.locator('#lakeStartup').waitFor({state:'hidden',timeout:90000});
+            const legends=await p.evaluate(()=>getLakeLegends().slice(2).map(l=>({...l,model:getLegendModel(l.key)})));
+            assert.equal(legends.length,5);
+            for(const l of legends){
+              assert.ok(l.available&&l.model.species===l.species&&l.model.triangles>9000,l.name+' '+JSON.stringify(l));
+              assert.ok(Math.abs(l.target.length-l.inches*.0254)<.00001);
+              assert.ok(await p.evaluate(key=>trackLakeLegend(key),l.key),l.name+' tracking');
+              await p.waitForFunction(key=>getFishFollow().key===key&&getFishFollow().visible,l.key,{timeout:30000});
+              await p.waitForTimeout(600);
+              const runtime=await p.evaluate(()=>({pixels:checkVisibleLake(),error:getLakeRuntime().shaderFailure}));
+              assert.ok(!runtime.error&&runtime.pixels.distinct>=3&&runtime.pixels.bright>=10,l.name+' render');
+              const shot=await p.screenshot({path:'/tmp/legend-images/'+l.key+'.jpg',type:'jpeg',quality:75,scale:'css'});
+              console.log('Legend_'+l.key+':'+shot.toString('base64'));
+              console.log('Legend passed '+l.name+' '+JSON.stringify(l.model));
+            }
+            assert.equal(errors.length,0,errors.join('\n'));
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legends-${{ matrix.engine }}
+          path: /tmp/legend-images
