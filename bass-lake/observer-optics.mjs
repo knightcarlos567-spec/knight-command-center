@@ -44,6 +44,11 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     }
    `);
   }
+  if(habitat==='ribbon')shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float bladeTip=smoothstep(0.,1.,observerLocal.y);
+    float bladeVariation=.5+.5*sin(dot(observerWorld.xz,vec2(1.71,2.13)));
+    diffuseColor.rgb*=mix(vec3(.48,.57,.42),vec3(.83,.91,.70),bladeTip)*mix(.82,1.04,bladeVariation);
+  `);
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     float obsDepth=max(0.0,waterSurface-observerWorld.y);
     vec3 obsRay=observerWorld-cameraPosition;
@@ -69,6 +74,6 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     outgoingLight+=observerLamp*obsUnder*smoothstep(.84,.97,dot(obsDir,obsForward))*exp(-obsRange*.16)*vec3(.28,.31,.24);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'observer-optics-v9-'+habitat+'-'+!!(contact&&regionalContact);
+ material.customProgramCacheKey=()=> 'observer-optics-v10-'+habitat+'-'+!!(contact&&regionalContact);
  material.needsUpdate=true;
 }
