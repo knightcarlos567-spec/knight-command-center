@@ -34,8 +34,9 @@ export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail})
  float horizonFade=smoothstep(.025,.20,abs(ray.y));
  col=mix(waterColor,col,horizonFade);
  col=mix(vec3(.012,.027,.038)+col*.055,col,daylight);
- vec3 ambient=mix(vec3(.012,.027,.038)+waterColor*.055,waterColor,daylight);
- col=mix(ambient,col,1.-smoothstep(16.,32.,d));gl_FragColor=vec4(clamp(col,0.,.82),1.);
+ 
+ // The background uniform already contains the current day/night color.
+ col=mix(waterColor,col,1.-smoothstep(10.,24.,d));gl_FragColor=vec4(clamp(col,0.,.82),1.);
  #include <colorspace_fragment>
  }`});
 }
