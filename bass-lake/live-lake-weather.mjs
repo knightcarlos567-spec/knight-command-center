@@ -16,6 +16,8 @@ export function readForecast(data,now=new Date()){
 }
 export async function fetchLakeWeather(now=new Date(),fetcher=fetch){try{const r=await fetcher(forecastURL,{signal:AbortSignal.timeout(3500)});if(!r.ok)throw Error('weather unavailable');return readForecast(await r.json(),now)}catch{return readForecast(null,now)}}
 export function visualDaylight(hour,sunrise,sunset,cloud=0){
+ hour=((hour%24)+24)%24;
+ cloud=finite(cloud)?Math.max(0,Math.min(100,cloud)):0;
  const sun=hour>sunrise&&hour<sunset?Math.sin(Math.PI*(hour-sunrise)/(sunset-sunrise)):0;
  const twilight=Math.max(0,1-Math.min(Math.abs(hour-sunrise),Math.abs(hour-sunset))/.7);
  return {daylight:Math.max(0,Math.min(1,sun*1.4+.22*twilight))*(1-.35*(cloud??0)/100),night:hour<sunrise||hour>=sunset,twilight};
