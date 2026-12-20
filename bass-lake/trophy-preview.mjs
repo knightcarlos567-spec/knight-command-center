@@ -248,7 +248,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
   const schools=new Map();
   if(finalPhases)for(const school of [0,1]){
    const group=animals.filter(a=>a.r.school===school),byKey=new Map(group.map(a=>[a.r.key,a]));
-   for(const f of stepCrappieGroup(group.map(a=>({key:a.r.key,length:a.r.length,phase:a.r.phase,position:a.position,home:a.homePosition,velocity:a.velocity})),delta,{time:elapsedTime,wet:(key,x,y,z)=>clearFish(byKey.get(key).r,{x,y,z},ground,blocked,waterSurface.value-.6)}))schools.set(f.key,f);
+   for(const f of stepCrappieGroup(group.map(a=>({key:a.r.key,length:a.r.length,phase:a.r.phase,position:a.position,home:a.homePosition,velocity:a.velocity})),delta,{time:elapsedTime,predators:threats,wet:(key,x,y,z)=>clearFish(byKey.get(key).r,{x,y,z},ground,blocked,waterSurface.value-.6)}))schools.set(f.key,f);
   }
   const sensed=new Map();
   const visible=(a,b)=>{const d=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),n=Math.max(1,Math.ceil(d/.10));for(let i=1;i<=n;i++){const k=i/n,x=a.x+(b.x-a.x)*k,y=a.y+(b.y-a.y)*k,z=a.z+(b.z-a.z)*k;if(y<=ground(x,z)+.08||blocked(x,y,z))return false}return true};
