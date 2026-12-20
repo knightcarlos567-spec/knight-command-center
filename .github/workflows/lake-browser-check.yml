@@ -1,4 +1,5 @@
 name: Living lake mobile verification
+# Verify research window on the final release head.
 on:
   push:
     paths:
