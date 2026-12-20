@@ -487,6 +487,8 @@ gl_FragColor=vec4(col,1.0);
 }`});
 const {buildUnderwaterSurface}=await import('./underwater-surface.mjs?v=legend-fish-1');
 const mobileRoof=buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail:observerDetail});
+// Match the distant interface to the actual rendered background, including night lighting.
+mobileRoof.uniforms.waterColor={value:scene.background};
 const waterRoof=new T.Mesh(surfaceGeo,phoneSafe?(safeOpticsBoot?new T.MeshBasicMaterial({color:0x527e72,side:T.DoubleSide}):mobileRoof):surfaceMat);waterRoof.position.y=waterSurface.value;scene.add(waterRoof);
 // A separate thin translucent surface for aerial viewing, bounded by the shoreline.
 const aerialShape=new T.Shape();if(world){for(let i=0;i<=144;i++){const p=world.contourPoint(i*Math.PI*2/144,0);if(i===0)aerialShape.moveTo(p.x,-p.z);else aerialShape.lineTo(p.x,-p.z)}}else{aerialShape.moveTo(-19,-13);aerialShape.lineTo(19,-13);aerialShape.lineTo(19,37);aerialShape.lineTo(-19,37);aerialShape.lineTo(-19,-13)}
