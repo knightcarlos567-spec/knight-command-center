@@ -1,7 +1,7 @@
 // Analytic water interface, with a distorted Snell window and total internal
 // reflection. Reflected underwater colors are an approximation, not a second scene render.
 export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail}){
- return new T.ShaderMaterial({side:T.DoubleSide,toneMapped:false,uniforms:{waterTime,waterColor,waterSun,detail,daylight:waterTime.daylight??{value:1}},vertexShader:`varying vec3 w;
+ return new T.ShaderMaterial({side:T.DoubleSide,toneMapped:false,transparent:true,depthWrite:false,uniforms:{waterTime,waterColor,waterSun,detail,daylight:waterTime.daylight??{value:1}},vertexShader:`varying vec3 w;
  void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
  uniform float waterTime,detail,daylight;uniform vec3 waterColor,waterSun;varying vec3 w;
  void main(){
@@ -36,7 +36,9 @@ export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail})
  col=mix(vec3(.012,.027,.038)+col*.055,col,daylight);
  
  // The background uniform already contains the current day/night color.
- col=mix(waterColor,col,1.-smoothstep(10.,24.,d));gl_FragColor=vec4(clamp(col,0.,.82),1.);
+ col=mix(waterColor,col,1.-smoothstep(10.,24.,d));// Blend the distant roof into the actual framebuffer rather than assuming identical background color conversion.
+ float opacity=(1.-smoothstep(10.,24.,d))*smoothstep(.025,.16,abs(ray.y));
+ gl_FragColor=vec4(clamp(col,0.,.82),opacity);
  #include <colorspace_fragment>
  }`});
 }
