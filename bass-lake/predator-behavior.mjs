@@ -18,6 +18,7 @@ export function createPredator(species,home,length=.45){
 export function stepPredator(state,dt,{wet=()=>true,ground=()=>0,prey=[],patrol=[],strikeFraction=.7,drive=1,feeding=false}={}){
  if(!Number.isFinite(dt)||dt<0||dt>.1||!vec(state.position)||!vec(state.velocity)||!vec(state.home)||!['largemouth-bass','channel-catfish'].includes(state.species))throw RangeError('Invalid predator step');
  if(!dt)return {...state,position:{...state.position},velocity:{...state.velocity}};
+ drive=Number.isFinite(drive)?Math.max(0,Math.min(1.4,drive)):1;
  const p=state.position,cat=state.species==='channel-catfish',clock=state.clock+dt;
  let mode=state.mode,elapsed=state.elapsed+dt,visits=state.visits,target=state.home;
  const nearest=prey.filter(q=>vec(q)&&Number.isFinite(q.length)&&edible(state.length,q)&&dist(p,q)<2.4*Math.min(1.4,drive)&&(!cat||q.y-ground(q.x,q.z)<.55)&&safe(p,q,wet)).sort((a,b)=>dist(p,a)-dist(p,b))[0];
@@ -30,7 +31,7 @@ export function stepPredator(state,dt,{wet=()=>true,ground=()=>0,prey=[],patrol=
  if(mode==='patrol'){
   target=patrol.length?patrol[visits%patrol.length]:state.home;
   if(dist(p,target)<.24&&patrol.length){visits++;target=patrol[visits%patrol.length];}
- }else if(mode==='approach'&&nearest){const d=dist(p,nearest);const lead=.12;const ahead={x:nearest.x+(nearest.velocity?.x??0)*lead,y:nearest.y+(nearest.velocity?.y??0)*lead,z:nearest.z+(nearest.velocity?.z??0)*lead};const gap=dist(p,ahead),k=gap>1e-6?Math.max(0,gap-state.length*.46)/gap:0;target=blend(p,ahead,k);if(!safe(p,target,wet))target=blend(p,nearest,d>0?Math.max(0,d-state.length*.46)/d:0);}
+ }else if(mode==='approach'&&nearest){const d=dist(p,nearest);const lead=.12;const ahead={x:nearest.x+(Number.isFinite(nearest.velocity?.x)?nearest.velocity.x:0)*lead,y:nearest.y+(Number.isFinite(nearest.velocity?.y)?nearest.velocity.y:0)*lead,z:nearest.z+(Number.isFinite(nearest.velocity?.z)?nearest.velocity.z:0)*lead};const gap=dist(p,ahead),k=gap>1e-6?Math.max(0,gap-state.length*.46)/gap:0;target=blend(p,ahead,k);if(!safe(p,target,wet))target=blend(p,nearest,d>0?Math.max(0,d-state.length*.46)/d:0);}
  if(feeding&&!cat){mode='approach';target=p;}
  if(cat)target={...target,y:ground(target.x,target.z)+Math.max(.28,state.length*.46)};
  let delta={x:target.x-p.x,y:target.y-p.y,z:target.z-p.z};
