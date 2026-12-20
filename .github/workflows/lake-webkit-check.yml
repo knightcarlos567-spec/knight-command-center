@@ -1,7 +1,7 @@
 name: Safari-engine lake visibility
 on:
   push:
-    branches: ['bass/lake-legends','bass/conditions-menu','bass/bertha-head-4','integration/natural-habitat','integration/fish-motion-reconciled']
+    branches: ['bass/lake-legends','bass/conditions-menu','bass/bertha-head-4','integration/natural-habitat','integration/fish-motion-reconciled','integration/water-optics']
 permissions:
   contents: read
 jobs:
