@@ -1,7 +1,7 @@
 name: Safari-engine lake visibility
 on:
   push:
-    branches: ['bass/lake-legends','bass/conditions-menu','bass/bertha-head-4','integration/natural-habitat','integration/fish-motion-reconciled','integration/water-optics','integration/ecosystem-refinement','integration/feeding-escape','integration/invisible-swim']
+    branches: ['bass/lake-legends','bass/conditions-menu','bass/bertha-head-4','integration/natural-habitat','integration/fish-motion-reconciled','integration/water-optics','integration/ecosystem-refinement','integration/feeding-escape','integration/invisible-swim','integration/observation-return']
 permissions:
   contents: read
 jobs:
@@ -30,6 +30,7 @@ jobs:
             p.on('pageerror',e=>console.log('WebKit page error',e.message));await p.clock.setFixedTime(new Date('2026-12-14T20:00:00Z'));
             for(const id of ['enterLivingReservoir','enterAerialReservoir']){
               await p.goto('http://localhost:8080/knight-command-center/bass-lake/mobile.html');
+              if(id==='enterLivingReservoir'){await p.locator('#enterObservationLab').tap();await p.locator('#aquarium').waitFor({state:'visible'});await p.waitForFunction(()=>document.getElementById('renderHealth').textContent==='Animation frame received');await p.locator('nav a').first().tap();await p.locator('#enterLivingReservoir').waitFor({state:'visible'});}
               await p.locator('#'+id).click();
               await p.waitForFunction(()=>window.lakeInitializationError||window.lakeFirstFramePixels,{},{timeout:90000});
               const result=await p.evaluate(()=>({error:window.lakeInitializationError,pixels:window.lakeFirstFramePixels,runtime:window.getLakeRuntime?.()}));
