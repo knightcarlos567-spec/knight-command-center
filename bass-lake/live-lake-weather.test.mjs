@@ -7,3 +7,9 @@ const w=readForecast(data,now);assert.equal(w.hour,20.5);assert.equal(w.sunrise,
 const e=createLivingEcosystem({}, {...w,weatherDriven:true,weatherDay:w.dayOfYear});
 assert.equal(e.snapshot().environment.relativeLight,0);const total=e.snapshot().total;e.setLiveCalendar({...w,hour:12});assert(e.snapshot().environment.relativeLight>0);e.setWeather({...w,airMeanC:5,weatherDay:w.dayOfYear});assert.equal(e.snapshot().total,total);e.setLiveCalendar(w);assert.equal(e.snapshot().environment.relativeLight,0);
 const fallback=readForecast(null,now);assert.equal(fallback.airC,null);assert(fallback.sunrise<fallback.sunset);console.log('Live local date, astronomical times, night/day, model temperature refresh and mass conservation passed');
+
+assert.equal(visualDaylight(36,6,18,20).daylight,visualDaylight(12,6,18,20).daylight);
+assert.equal(visualDaylight(12,6,18,-20).daylight,visualDaylight(12,6,18,0).daylight);
+assert.equal(visualDaylight(12,6,18,150).daylight,visualDaylight(12,6,18,100).daylight);
+assert.equal(visualDaylight(12,6,18,NaN).daylight,visualDaylight(12,6,18,0).daylight);
+assert(visualDaylight(12,6,18,100).daylight<visualDaylight(12,6,18,0).daylight);
