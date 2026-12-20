@@ -13,9 +13,9 @@ export function makeWaterParticles(T,scene,ground,blocked,waterTime,waterColor,w
  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  geo.setAttribute('particleInfo',new T.Float32BufferAttribute(properties,3));
  geo.computeBoundingSphere();geo.boundingSphere.radius+=.18;
- const material=new T.ShaderMaterial({uniforms:{waterTime,waterColor,waterSun,waterSurface},transparent:true,depthTest:true,depthWrite:false,blending:T.NormalBlending,
+ const material=new T.ShaderMaterial({uniforms:{waterTime,waterColor,waterSun,waterSurface,daylight:waterTime.daylight??{value:1},lamp:waterTime.lamp??{value:0}},transparent:true,depthTest:true,depthWrite:false,blending:T.NormalBlending,
  vertexShader:`
- uniform float waterTime;uniform float waterSurface;uniform vec3 waterSun;
+ uniform float waterTime;uniform float waterSurface;uniform float daylight,lamp;uniform vec3 waterSun;
  attribute vec3 particleInfo;varying float opacity;varying float glow;
  void main(){
   vec3 q=position;float phase=particleInfo.y,t=waterTime*.21;
@@ -23,8 +23,9 @@ export function makeWaterParticles(T,scene,ground,blocked,waterTime,waterColor,w
   vec4 mv=modelViewMatrix*vec4(q,1.0);float dist=max(.01,-mv.z);
   vec2 uv=q.xz+waterSun.xz*max(0.0,waterSurface-q.y)/max(.2,waterSun.y);
   float beam=pow(max(0.0,.5+.5*sin(uv.x*1.16+uv.y*.24+.42*sin(uv.y*.45))),3.0);
-  glow=.23+.77*beam;
-  opacity=particleInfo.x*smoothstep(.22,.55,dist)*(1.0-smoothstep(9.0,23.0,dist))*(.13+.32*glow);
+  glow=(.23+.77*beam)*daylight;
+  glow=max(glow,clamp(lamp,0.,1.)*exp(-dist*.25));
+  opacity=particleInfo.x*smoothstep(.22,.55,dist)*(1.0-smoothstep(9.0,23.0,dist))*(.025+.425*glow);
   gl_Position=projectionMatrix*mv;
   gl_PointSize=clamp(particleInfo.z*8.0/max(.75,dist),1.0,4.5);
  }`,

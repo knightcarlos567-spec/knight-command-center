@@ -1,7 +1,7 @@
 // Analytic water interface, with a distorted Snell window and total internal
 // reflection. Reflected underwater colors are an approximation, not a second scene render.
 export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail}){
- return new T.ShaderMaterial({side:T.DoubleSide,toneMapped:false,uniforms:{waterTime,waterColor,waterSun,detail,daylight:waterTime.daylight??{value:1}},vertexShader:`varying vec3 w;
+ return new T.ShaderMaterial({side:T.DoubleSide,toneMapped:false,transparent:true,depthWrite:false,uniforms:{waterTime,waterColor,waterSun,detail,daylight:waterTime.daylight??{value:1}},vertexShader:`varying vec3 w;
  void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
  uniform float waterTime,detail,daylight;uniform vec3 waterColor,waterSun;varying vec3 w;
  void main(){
@@ -10,7 +10,7 @@ export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail})
  float e=dot(p,vec2(4.3,-3.1))-waterTime*1.27;float f=dot(p,vec2(-7.2,2.6))+waterTime*1.62;
  vec3 N=normalize(vec3(-.041*cos(a)+.027*cos(b)-.011*cos(c)+detail*(.016*cos(e)-.008*cos(f)),1.,-.048*cos(a)-.017*cos(b)-.033*cos(c)+detail*(-.012*cos(e)+.005*cos(f))));
  float cosI=clamp(dot(ray,N),0.,1.),sinT2=1.333*1.333*(1.-cosI*cosI);
- float windowMask=1.-smoothstep(.93,1.02,sinT2);
+ float windowMask=1.-smoothstep(.90,1.04,sinT2);
  vec3 skyRay=refract(ray,-N,1.333);
  float skyHeight=max(0.,skyRay.y);
  vec2 skyUV=skyRay.xz/max(.18,skyHeight);
@@ -30,8 +30,15 @@ export function buildUnderwaterSurface(T,{waterTime,waterColor,waterSun,detail})
  col*=.91+.13*ripples*detail+.10*fine*fade*detail;
  float d=length(w-cameraPosition);
  vec3 transmission=exp(-d*vec3(.060,.028,.038));
- col=mix(waterColor,col,transmission);col=mix(col,waterColor,smoothstep(18.,46.,d));
- col=mix(vec3(.012,.027,.038)+col*.055,col,daylight);gl_FragColor=vec4(clamp(col,0.,.82),1.);
+ col=mix(waterColor,col,transmission);col=mix(col,waterColor,1.-exp(-d*.085));
+ float horizonFade=smoothstep(.025,.20,abs(ray.y));
+ col=mix(waterColor,col,horizonFade);
+ col=mix(vec3(.012,.027,.038)+col*.055,col,daylight);
+ 
+ // The background uniform already contains the current day/night color.
+ col=mix(waterColor,col,1.-smoothstep(10.,24.,d));// Blend the distant roof into the actual framebuffer rather than assuming identical background color conversion.
+ float opacity=(1.-smoothstep(10.,24.,d))*smoothstep(.025,.16,abs(ray.y));
+ gl_FragColor=vec4(clamp(col,0.,.82),opacity);
  #include <colorspace_fragment>
  }`});
 }

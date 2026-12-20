@@ -53,7 +53,7 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     float obsDepth=max(0.0,waterSurface-observerWorld.y);
     vec3 obsRay=observerWorld-cameraPosition;
     float obsRange=length(obsRay);
-    float obsUnder=1.0-step(waterSurface+.3,cameraPosition.y);
+    float obsUnder=1.0-smoothstep(waterSurface-.15,waterSurface+.35,cameraPosition.y);
     vec2 obsUV=observerWorld.xz+waterSun.xz*obsDepth/max(.35,waterSun.y);
     float obsA=sin(dot(obsUV,vec2(2.2,1.3))+sin(obsUV.y*.72+waterTime*.7));
     float obsB=sin(dot(obsUV,vec2(-1.9,2.7))-waterTime*.46);
@@ -68,12 +68,12 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     float aerialScatter=(1.-exp(-obsDepth*.105))*(1.-obsUnder)*observerDetail;
     outgoingLight=mix(outgoingLight,mix(vec3(.012,.030,.040),vec3(.035,.19,.19),observerDaylight),aerialScatter*.88);
     float underwaterScatter=(1.-exp(-max(0.,obsRange-2.)*.047))*obsUnder*observerDetail;
-    outgoingLight=mix(outgoingLight,mix(vec3(.010,.028,.035),vec3(.055,.17,.145),observerDaylight),underwaterScatter*.63);
+    outgoingLight=mix(outgoingLight,mix(vec3(.010,.028,.035),waterColor,observerDaylight),underwaterScatter*.63);
     vec3 obsDir=obsRay/max(.001,obsRange);
     vec3 obsForward=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
     outgoingLight+=observerLamp*obsUnder*smoothstep(.84,.97,dot(obsDir,obsForward))*exp(-obsRange*.16)*vec3(.28,.31,.24);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'observer-optics-v10-'+habitat+'-'+!!(contact&&regionalContact);
+ material.customProgramCacheKey=()=> 'observer-optics-v11-'+habitat+'-'+!!(contact&&regionalContact);
  material.needsUpdate=true;
 }
