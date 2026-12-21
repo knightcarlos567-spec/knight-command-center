@@ -3,6 +3,7 @@ import * as T from './vendor/three.module.js';
 import {buildBertha} from './bertha-hero-asset.mjs';
 import {buildNaturalBass} from './natural-bass-asset.mjs';
 import {buildLegendFish,heroSpecies} from './legend-fish-assets.mjs';
+import {scaleField} from './fish-scale-field.mjs';
 import {skinNormalTexture} from './fish-skin-relief.mjs';
 import {createAdditionalFish} from './additional-fish.mjs';
 import {compactFishAsset,compactFishGeometry,compactCrayfishAsset} from './compact-fish-model.mjs';
@@ -29,6 +30,13 @@ const audit=(name,asset)=>{
  console.log(name,count+' vertices',triangles+' triangles');
  return size;
 };
+// Overlapping scale arcs have no anterior ring, and smooth cycloid
+// scales omit ctenoid micro-teeth; catfish have no scale relief.
+const fixedHash=()=>.5;
+assert.equal(scaleField(.03,.5,fixedHash).edge,0);
+assert.ok(scaleField(.79,.5,fixedHash).edge>.9);
+assert.equal(scaleField(.79,.5,fixedHash,{ctenoid:false}).teeth,0);
+assert.equal(scaleField(.45,0,fixedHash).edge,0,'No straight row-boundary seam');
 const bertha=buildBertha(T,{stage2:true,stage3:true,stage4:true,stage5:true});
 const adult=buildNaturalBass(T);const bigSize=audit('Bertha',bertha),bassSize=audit('Adult bass',adult);
 assert.equal(adult.scene.userData.anatomyVariant,'adult');
@@ -37,6 +45,15 @@ assert.ok(bigSize.x>bassSize.x*1.12,'Trophy model has genuinely greater normaliz
 const body=bertha.scene.getObjectByName('BassBody');
 const skin=body.children.find(o=>o.material?.name==='Skin_Bass');
 const jaw=skin.geometry.attributes.berthaJaw;
+for(const [asset,rows,half] of [[bertha,160,40],[adult,112,32]]){
+ const g=asset.scene.getObjectByName('BassBody').children.find(o=>o.material?.name==='Skin_Bass').geometry,p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv;
+ const offset=Array.from(g.attributes.berthaJaw.array).findIndex(x=>x===1),h=half+1;
+ for(let i=0;i<=rows;i++)for(const [a,b] of [[i*h,offset+i*h+h-1],[i*h+h-1,offset+i*h]]){
+  assert.ok(new T.Vector3().fromBufferAttribute(p,a).distanceTo(new T.Vector3().fromBufferAttribute(p,b))<1e-6,'Closed jaw split coincident');
+  assert.ok(new T.Vector3().fromBufferAttribute(n,a).distanceTo(new T.Vector3().fromBufferAttribute(n,b))<1e-6,'Closed jaw normals aligned');
+  assert.ok(Math.abs(u.getX(a)-u.getX(b))<1e-6&&Math.abs(u.getY(a)-u.getY(b)-Math.round(u.getY(a)-u.getY(b)))<1e-6,'Closed jaw UV seam continuous');
+ }
+}
 assert.ok(jaw.array.includes(0)&&jaw.array.includes(1)&&jaw.array.every(x=>x===0||x===1),'Independent upper/lower jaw skin preserved');
 assert.equal(skin.material.map.image.width,1024);
 assert.equal(skin.material.map.image.height,512);
@@ -63,6 +80,14 @@ for(const species of heroSpecies){
  assert.ok(sk.morphTargetInfluences[1]>.90,'Detailed '+species+' trunk flex is applied to cloned actor');
  assert.ok(sk.morphTargetInfluences[2]>.45&&sk.morphTargetInfluences[2]<.55,'Independent gill respiration');for(const side of [-1,1])assert.equal(clone.getObjectByName('GillCover'+side).morphTargetInfluences[0],sk.morphTargetInfluences[2],'Gill seams move with respiration');
  assert.ok(sk.geometry.morphAttributes.position[2].array.every(x=>Math.abs(x)<.004),'Subtle bounded opercular expansion');
+ const normals=sk.geometry.attributes.normal;
+ for(let i=0;i<=93;i++){
+ const a=i*49,b=a+48;
+ assert.ok(new T.Vector3().fromBufferAttribute(normals,a).distanceTo(new T.Vector3().fromBufferAttribute(normals,b))<1e-6,'Dorsal UV seam normals coincide');
+ const breath=sk.geometry.morphAttributes.normal[2];
+ assert.ok(new T.Vector3().fromBufferAttribute(breath,a).distanceTo(new T.Vector3().fromBufferAttribute(breath,b))<1e-6,'Respiration preserves seam shading');
+ }
+ assert.ok(sk.geometry.morphAttributes.normal[2].array.some(x=>Math.abs(x)>.0001),'Breathing changes the surface normal as well as geometry');
  const p=sk.geometry.attributes.position;assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>p.getZ(i)>.49&&Math.abs(p.getX(i))<1e-6&&Math.abs(p.getY(i))<1e-6),'Rounded snout apex, not a flat cap');assert.ok(body.getObjectByName('FrontJawSeam'),'Jaw line continues across muzzle');let rear=-1;for(let i=0;i<p.count;i++)if(Math.abs(p.getZ(i)+.38)<1e-5){rear=i;break}
  assert.ok(rear>=0);const v=sk.getVertexPosition(rear,new T.Vector3());assert.ok(Math.abs((v.x-p.getX(rear))-tail.position.x)<1e-5,'Caudal root follows trunk wave');
  assert.ok(asset.animations[1].duration>swim.duration,'Detailed idle cadence distinct');
@@ -76,6 +101,14 @@ for(const species of heroSpecies){
  if(species==='common-carp')assert.equal(body.children.filter(o=>o.name==='Barbel').length,4,'Four carp barbels');
  if(species==='rainbow-trout'||species==='channel-catfish')assert.ok(body.getObjectByName('Adipose'),'Adipose fin preserved');
 }
+const tailFork=species=>{
+ const p=compactFishGeometry(T,species).attributes.position;
+ let tip=Infinity,center=Infinity;
+ for(let i=0;i<p.count;i++){const z=p.getZ(i),y=p.getY(i);if(z<-.44){tip=Math.min(tip,z);if(Math.abs(y)<1e-6)center=Math.min(center,z);}}
+ return center-tip;
+};
+assert.ok(tailFork('channel-catfish')>tailFork('largemouth-bass')+.05,'Catfish deeper fork than bass');
+assert.ok(tailFork('common-carp')>tailFork('bluegill')+.03,'Carp deeper fork than bluegill');
 const compact=['largemouth-bass','bluegill','black-crappie-preview','channel-catfish','rainbow-trout','common-carp','shad','shiner'];
 for(const species of compact){
  const asset=compactFishAsset(T,species);

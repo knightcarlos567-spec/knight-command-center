@@ -1,4 +1,4 @@
-import {compactFishGeometry} from './compact-fish-model.mjs?v=school-batch-1';
+import {compactFishGeometry} from './compact-fish-model.mjs?v=realism-6a';
 import {bounds as lakeBounds} from './expanded-terrain.mjs';
 import {nextSchoolTarget} from './deepwater-realism.mjs';
 // Candidate-only integration. Herring source remains intact; not approved as threadfin shad.

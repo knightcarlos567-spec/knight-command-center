@@ -13,8 +13,10 @@ export function biologyProfile(species,length,env,hour){
  const cat=species==='channel-catfish',bass=species==='largemouth-bass',juvenile=bass&&length<.18;
  const preferred=speciesProfiles[species]?.preferredC??[20,30],comfort=(preferred[0]+preferred[1])/2,thermal=clamp(Math.min(1,Math.pow(2,(env.tempC-comfort)/10))*clamp(1-Math.max(0,env.tempC-comfort)/13));
  hour=((hour%24)+24)%24;
- const oxygen=clamp((env.oxygenMgL-1.5)/4.5),night=hour<6||hour>=18,twilight=(hour>=5&&hour<9)||(hour>=16&&hour<20);
- return {thermal,oxygen,stress:Math.max(1-thermal,1-oxygen),activity:thermal*oxygen*(cat?(night?1:.55):bass?(env.tempC<17?(hour>=10&&hour<16?1:.55):twilight?1:night?.42:.68):species==='rainbow-trout'?(night?.48:.9):species==='black-crappie-preview'?(twilight?1:night?.8:.58):species==='common-carp'?(night?.72:.85):night?.48:.78),coverWeight:juvenile?1.25:bass?.85:.65,juvenile};
+ const validSolar=Number.isFinite(env.sunrise)&&Number.isFinite(env.sunset)&&env.sunrise>=0&&env.sunrise<env.sunset&&env.sunset<=24;
+ const rise=validSolar?env.sunrise:6,set=validSolar?env.sunset:18,noon=(rise+set)/2;
+ const oxygen=clamp((env.oxygenMgL-1.5)/4.5),night=hour<rise||hour>=set,twilight=(hour>=rise-1&&hour<rise+3)||(hour>=set-2&&hour<set+2);
+ return {thermal,oxygen,stress:Math.max(1-thermal,1-oxygen),activity:thermal*oxygen*(cat?(night?1:.55):bass?(env.tempC<17?(hour>=noon-2&&hour<noon+4?1:.55):twilight?1:night?.42:.68):species==='rainbow-trout'?(night?.48:.9):species==='black-crappie-preview'?(twilight?1:night?.8:.58):species==='common-carp'?(night?.72:.85):night?.48:.78),coverWeight:juvenile?1.25:bass?.85:.65,juvenile};
 }
 export function chooseHabitat(state,candidates,{sample,wet,cover=()=>0,prey=[],threats=[],hour=12,territory=4,roaming=false}){
  const p=state.position,home=state.home;let best=null,score=-Infinity,reasons=null;
@@ -50,3 +52,4 @@ export function nearestThreat(position,length,predators,range=2.5){
  for(const p of predators){if(p.length<=length*2.5)continue;const x=dist(position,p);if(x<d){best=p;d=x;}}
  return best;
 }
+
