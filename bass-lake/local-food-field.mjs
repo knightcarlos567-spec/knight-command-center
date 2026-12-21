@@ -2,7 +2,7 @@
 // population model. Finite renewable visual food units, not literal biomass.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
-const diets={shad:['plankton'],shiner:['plankton','insect'],bluegill:['insect'],crayfish:['detritus','insect','worm'],'common-carp':['worm','detritus','insect'],'rainbow-trout':['insect','plankton','worm']};
+const diets={shad:['plankton'],shiner:['plankton','insect'],bluegill:['insect','plankton'],crayfish:['detritus','insect','worm'],'common-carp':['worm','detritus','insect'],'rainbow-trout':['insect','plankton','worm']};
 export function createFoodField({ground,wet,cover=[],seed=37,world=null}){
  let serial=seed,clock=0,consumed=0,renewed=0;const patches=[],meals={shad:0,shiner:0,bluegill:0,crayfish:0,'common-carp':0,'rainbow-trout':0},lastMeal=new Map();
  const rand=()=>{serial=(Math.imul(serial,1664525)+1013904223)>>>0;return serial/4294967296};
@@ -16,7 +16,7 @@ export function createFoodField({ground,wet,cover=[],seed=37,world=null}){
  // Do not put them inside solid geometry; try nearby exposed leaf edges.
  for(const c of cover.filter((_,i)=>i%7===0).slice(0,68)){
   for(let i=0;i<8;i++){const a=i*Math.PI/4,x=c.x+.18*Math.cos(a),z=c.z+.18*Math.sin(a),y=ground(x,z)+.55;
-   if(wet(x,y,z)){add('insect',{x,y,z},2);break}}
+   if(wet(x,y,z)){add('insect',{x,y,z},2);add('plankton',{x,y:y+.35,z},2);add('detritus',{x,y:ground(x,z)+.42,z},1.5);break}}
  }
  // Bottom food patches represent detritus and attached organic material.
  for(let z=3;z>=-31;z-=3.5)for(const x of [-6,-2,2,6]){
@@ -30,12 +30,12 @@ export function createFoodField({ground,wet,cover=[],seed=37,world=null}){
  function nearby(p,max){if(!Number.isFinite(max)||max>40)return patches;const found=[];for(let x=Math.floor((p.x-max)/cell);x<=Math.floor((p.x+max)/cell);x++)for(let z=Math.floor((p.z-max)/cell);z<=Math.floor((p.z+max)/cell);z++)found.push(...(buckets.get(x+','+z)??[]));return found.sort((a,b)=>a.i-b.i).map(q=>q.p)}
  function target(species,p,max=2.8,clear=()=>true){
   let best=null,score=-Infinity;
-  for(const q of nearby(p,max)){if(!diets[species]?.includes(q.kind)||q.stock<.12)continue;const d=species==='crayfish'&&q.kind==='detritus'?Math.hypot(p.x-q.x,p.z-q.z):dist(p,q);if(d>max)continue;const s=q.stock/q.capacity-.25*d+(species==='shiner'&&q.kind==='insect'?.15:0);if(s>score&&clear(p,q)){best=q;score=s}}
+  for(const q of nearby(p,max)){if(!diets[species]?.includes(q.kind)||q.stock<.12)continue;const d=species==='crayfish'?Math.hypot(p.x-q.x,p.z-q.z):dist(p,q);if(d>max)continue;const s=q.stock/q.capacity-.25*d+(species==='shiner'&&q.kind==='insect'?.15:0);if(s>score&&clear(p,q)){best=q;score=s}}
   return best?{id:best.id,kind:best.kind,x:best.x,y:best.y,z:best.z}:null;
  }
  function eat(species,id,p,patchId){
   if(!diets[species]||!id||clock-(lastMeal.get(id)??-100)<1.4)return false;
-  const q=byId.get(patchId);if(!q||!diets[species].includes(q.kind)||q.stock<.08||(species==='crayfish'&&q.kind==='detritus'?Math.hypot(p.x-q.x,p.z-q.z):dist(p,q))>(q.kind==='plankton'?.24:.16))return false;
+  const q=byId.get(patchId);if(!q||!diets[species].includes(q.kind)||q.stock<.08||(species==='crayfish'?Math.hypot(p.x-q.x,p.z-q.z):dist(p,q))>(q.kind==='plankton'?.24:.16))return false;
   q.stock-=.08;consumed+=.08;meals[species]++;lastMeal.set(id,clock);return true;
  }
  function update(dt,{light=.6,oxygen=6,sample=null}={}){
