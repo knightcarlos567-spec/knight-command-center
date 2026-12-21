@@ -5,6 +5,7 @@ on:
     paths:
       - 'bass-lake/**'
       - '.github/workflows/lake-browser-check.yml'
+      - '.github/workflows/lake-webkit-check.yml'
 permissions:
   contents: read
 jobs:
