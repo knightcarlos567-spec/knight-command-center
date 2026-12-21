@@ -738,10 +738,10 @@ const inspectFish=key=>trophyPopulation?.inspectionTarget(key)??speciesDiversity
 const intelligence=document.createElement('aside');
 intelligence.id='fishIntelligence';intelligence.hidden=true;intelligence.style.cssText='position:fixed;right:8px;top:28%;max-width:min(210px,40vw);z-index:6;background:#10241ee8;color:#e5f2e9;padding:9px;border:1px solid #698477;border-radius:7px;font:12px system-ui;white-space:pre-line;pointer-events:none';
 document.body.append(intelligence);
-let intelligenceStamp=0;
+let intelligenceStamp=0,intelligenceKey=null;
 function refreshIntelligence(now,key){
- if(!key){intelligence.hidden=true;return}
- if(now-intelligenceStamp<500)return;intelligenceStamp=now;
+ if(!key){intelligence.hidden=true;intelligenceKey=null;return}
+ if(key===intelligenceKey&&now-intelligenceStamp<500)return;intelligenceStamp=now;intelligenceKey=key;
  const b=trophyPopulation?.biology(key),p=inspectFish(key),l=legends.find(l=>l.key===key);
  if(!p){intelligence.hidden=true;return}
  const e=b?.environment??ecology?.environment().sample(p.x,p.y,p.z);
