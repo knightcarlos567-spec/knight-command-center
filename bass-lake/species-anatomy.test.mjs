@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import * as T from './vendor/three.module.js';
+import {buildBertha} from './bertha-hero-asset.mjs';
+import {buildNaturalBass} from './natural-bass-asset.mjs';
+import {buildLegendFish,heroSpecies} from './legend-fish-assets.mjs';
+import {compactFishAsset,compactFishGeometry} from './compact-fish-model.mjs';
+
+const audit=(name,asset)=>{
+ let count=0,triangles=0;
+ asset.scene.updateMatrixWorld(true);
+ asset.scene.traverse(o=>{
+  if(!o.isMesh)return;
+  const g=o.geometry,p=g.attributes.position;
+  assert.ok(p.count>0,name+' has vertices');
+  for(const [key,a] of Object.entries(g.attributes)){
+   assert.equal(a.count,p.count,name+' '+key+' attribute length');
+   assert.ok(a.array.every(Number.isFinite),name+' '+key+' finite');
+  }
+  if(g.index){assert.equal(g.index.count%3,0);assert.ok(g.index.array.every(i=>i>=0&&i<p.count),name+' valid indices');}
+  count+=p.count;triangles+=(g.index?.count??p.count)/3;
+ });
+ assert.ok(count>0&&triangles>0);
+ assert.ok(triangles<37000,name+' triangle budget');
+ const size=new T.Box3().setFromObject(asset.scene).getSize(new T.Vector3());
+ assert.ok(size.z>.8&&size.z<1.2,name+' normalized length');
+ for(const clip of asset.animations??[])assert.ok(clip.validate(),name+' valid clip '+clip.name);
+ console.log(name,count+' vertices',triangles+' triangles');
+ return size;
+};
+const bertha=buildBertha(T,{stage2:true,stage3:true,stage4:true,stage5:true});
+const bigSize=audit('Bertha',bertha),bassSize=audit('Adult bass',buildNaturalBass(T));
+assert.ok(bigSize.x>bassSize.x*1.12,'Trophy model has genuinely greater normalized girth');
+const body=bertha.scene.getObjectByName('BassBody');
+const skin=body.children.find(o=>o.material?.name==='Skin_Bass');
+const jaw=skin.geometry.attributes.berthaJaw;
+assert.ok(jaw.array.includes(0)&&jaw.array.includes(1)&&jaw.array.every(x=>x===0||x===1),'Independent upper/lower jaw skin preserved');
+assert.equal(skin.material.map.image.width,1024);
+assert.equal(skin.material.map.image.height,512);
+assert.ok(skin.material.bumpMap&&skin.material.roughnessMap,'Independent texture channels');
+const fin=body.children.find(o=>o.material?.name==='Fin_Bass_pectoral');
+assert.ok(fin&&fin.geometry.attributes.color,'Paired curved fin membrane');
+fin.geometry.computeBoundingBox();
+assert.ok(fin.geometry.boundingBox.max.x>bigSize.x*.43||fin.geometry.boundingBox.min.x<-bigSize.x*.43,'Fin extends out from torso');
+assert.ok(body.children.some(o=>o.material?.name==='BerthaMouthInterior'),'Mouth lining preserved');
+for(const stage of [{stage2:false},{stage2:true,stage3:true,stage4:false},{stage2:true,stage3:true,stage4:true,stage5:false}])audit('Bertha compatibility '+JSON.stringify(stage),buildBertha(T,stage));
+for(const species of heroSpecies)audit(species,buildLegendFish(T,species));
+const compact=['largemouth-bass','bluegill','black-crappie-preview','channel-catfish','rainbow-trout','common-carp','shad','shiner'];
+for(const species of compact){
+ const asset=compactFishAsset(T,species);
+ audit('Compact '+species,asset);
+ const g=asset.scene.getObjectByName('CompactBody').geometry;
+ // The first body ring begins at +.47; the new cap center closes it.
+ const p=g.attributes.position;
+ assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>Math.abs(p.getZ(i)-.47)<1e-5&&Math.abs(p.getX(i))<1e-6&&Math.abs(p.getY(i))<1e-6),species+' snout capped');
+ for(const eye of asset.scene.children.filter(o=>o.name.startsWith('Eye'))){
+  const radius=eye.geometry.parameters.radius;
+  let closest=Infinity;
+  for(let i=0;i<p.count;i++)closest=Math.min(closest,eye.position.distanceTo(new T.Vector3().fromBufferAttribute(p,i)));
+  assert.ok(closest<radius*2.5,species+' eye remains anchored to body');
+ }
+}
+const shad=compactFishGeometry(T,'shad'),shiner=compactFishGeometry(T,'shiner');
+assert.ok(shad.boundingBox.max.y>shiner.boundingBox.max.y,'Forage species have distinct body/dorsal shapes');
+console.log('Species anatomy: mesh integrity, trophy girth, mouth, fin, texture, compact eye anchoring and forage profiles passed');

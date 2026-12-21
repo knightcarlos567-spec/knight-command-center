@@ -13,15 +13,15 @@ export function berthaSkinMaps(T,section,{stage4=false}={}){
   const mottle=noise(u*27,v*31);
   const head=1-smooth(.22,.32,z),tail=smooth(-.405,-.32,z),trunk=head*tail;
   // Dark irregular lateral pigment, not a smooth uniform stripe.
-  const bandCenter=.16+.08*Math.sin(z*15)+.19*(noise(u*20,v*9)-.5);
-  const bandWidth=.16+.12*noise(u*21,v*12);const band=(1-smooth(bandWidth*.42,bandWidth,Math.abs(top-bandCenter)))*flank*trunk*smooth(.15,.72,.63*noise(u*21,v*13)+.27*noise(u*52,v*31)+.10*noise(u*111,v*79));
+  const bandCenter=.13+.10*Math.sin(z*15)+.24*(noise(u*20,v*9)-.5);
+  const bandWidth=.21+.15*noise(u*21,v*12);const band=(1-smooth(bandWidth*.30,bandWidth,Math.abs(top-bandCenter)))*flank*trunk*smooth(.14,.66,.66*noise(u*25,v*11)+.24*noise(u*55,v*31)+.10*noise(u*111,v*79));
   const dorsalSpeck=smooth(.50,.85,mottle)*back;
-  let c=[mix(143,58,back),mix(152,75,back),mix(99,41,back)];
+  let c=[mix(151,53,back),mix(155,68,back),mix(111,39,back)];
   c=c.map((a,i)=>mix(a,[207,205,178][i],belly*.91));
-  c=c.map((a,i)=>mix(a,[47,64,35][i],band*.70+dorsalSpeck*.16));
+  c=c.map((a,i)=>mix(a,[47,64,35][i],band*.88+dorsalSpeck*.19));
   // Staggered overlapping scales. Relief is a broad ramp and a fine rim,
   // not bright isolated points. Natural irregularity is baked per scale.
-  const row=v*44,iy=Math.floor(row),col=u*79+(iy%2)*.5;
+  const row=v*52+.20*noise(u*23,v*38),iy=Math.floor(row),col=u*91+(iy%2)*.5+.18*noise(u*39,v*27);
   const ix=Math.floor(col),sx=col-ix,sy=row-iy;
   const seed=hash(ix,iy),r=Math.hypot((sx-.24)*.86,(sy-.5)*1.08);
   const rim=(1-smooth(.018,.095,Math.abs(r-.46)))*smooth(.05,.42,sx);
@@ -29,8 +29,10 @@ export function berthaSkinMaps(T,section,{stage4=false}={}){
   const fine=noise(u*470,v*420)-.5;
   const lateralTop=.20+.055*Math.sin(z*9)+.013*(noise(u*54,v*7)-.5);
   const poreCell=u*70+.3;const poreSeed=hash(Math.floor(poreCell),7);const pore=(1-smooth(.009,.024,Math.abs(top-lateralTop)))*(1-smooth(.035,.16,Math.abs(poreCell%1-(.5+.14*(poreSeed-.5)))))*flank*trunk*(.55+.45*poreSeed);
-  const scaleTone=trunk*((seed-.5)*.115-rim*.19+plate*.095);
-  const micro=(n-.5)*.24+fine*.045+scaleTone;
+  const scaleTone=trunk*((seed-.5)*.09-rim*.125+plate*.07);
+  const fleck=trunk*flank*(1-back)*(1-belly)*smooth(.69,.86,noise(u*126,v*151));
+  const cheekGrain=(1-head)*flank*(noise(u*122,v*145)-.5);
+  const micro=(n-.5)*.35+fine*.055+scaleTone-fleck*.13+cheekGrain*.17;
   c=c.map(a=>clamp(a*(1+micro)*(1-pore*.18),0,255));
   // Head mottling and subtle opercular shading.
   const cheek=(1-trunk)*flank*Math.exp(-Math.pow((z-.34)/.08,2))*Math.exp(-Math.pow((top+.10)/.65,2));
