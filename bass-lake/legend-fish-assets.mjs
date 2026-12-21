@@ -1,4 +1,4 @@
-import {skinNormalTexture} from './fish-skin-relief.mjs?v=realism-5b';
+import {skinNormalTexture} from './fish-skin-relief.mjs?v=realism-5c';
 import {membraneMaterial} from './fish-surface-detail.mjs';
 // Original trophy-only meshes. +Z snout, -Z tail. Profile sections are
 // normalized artist targets based on the species references, not measured scans.

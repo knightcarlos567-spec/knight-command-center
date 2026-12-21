@@ -660,7 +660,7 @@ if(livingForage||reviewMode==='anatomy'||new URLSearchParams(location.search).ge
 }
 let speciesDiversity=null;
 if(new URLSearchParams(location.search).get('speciesDiversity')==='1'){
- const {createSpeciesDiversity}=await import('./species-diversity.mjs?v=realism-5b');
+ const {createSpeciesDiversity}=await import('./species-diversity.mjs?v=realism-5c');
  speciesDiversity=await createSpeciesDiversity(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish:cinematic||phoneSafe,phoneSafe,advancedBiology,environmentSample:ecology?(x,y,z)=>ecology.environment().sample(x,y,z):null,foodField,camera,world,ecosystem:ecosystemMode,cover:fishCover,abundant:new URLSearchParams(location.search).get('forageAbundance')==='1'});
  window.getSpeciesDiversity=()=>speciesDiversity.metrics();
  const credit=document.createElement('div');credit.dataset.phoneDetail='true';credit.style.cssText='position:absolute;top:42px;left:10px;max-width:85%;font:10px system-ui;color:#e6eee3;background:#162b24b3;padding:4px 6px;border-radius:4px;z-index:3';
@@ -675,7 +675,7 @@ if(new URLSearchParams(location.search).get('forageAbundance')==='1'){
 }
 let trophyPopulation=null,fishInspection=null;
 if(new URLSearchParams(location.search).get('trophyPopulation')==='1'){
- const {createTrophyPopulation}=await import('./trophy-preview.mjs?v=realism-5b');
+ const {createTrophyPopulation}=await import('./trophy-preview.mjs?v=realism-5c');
  window.lakeProgress('Loading fish population…');status.textContent='Loading fish population…';window.lakeInitializationStage='fish population';
  trophyPopulation=await createTrophyPopulation(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,phoneSafe,observerDetail:safeOpticsBoot?null:observerDetail,bassOnly:new URLSearchParams(location.search).get('bassOnly')==='1',catfishPhase:new URLSearchParams(location.search).get('catfishPhase')==='1',finalPhases:new URLSearchParams(location.search).get('finalPhases')==='1',environmentSample:ecology?(x,y,z)=>ecology.environment().sample(x,y,z):null,advancedBiology,expandedLake,world,camera,getActivity:()=>bassActivity,getBiologyClock:()=>ecology?.clock()??{hour:12,nest:{state:'idle'}},wolfPack:new URLSearchParams(location.search).get('wolfPack')==='1',huntingCover:[...fishCover.map(p=>({...p,kind:'weed-bed'})),...timberShadowSegments.filter(s=>s.r>.10).filter((s,i)=>i%9===0).map(s=>({x:(s.a.x+s.b.x)/2,z:(s.a.z+s.b.z)/2,height:.75,kind:'submerged-timber'}))],getFeedingPose:key=>visualPredation?.pose(key)??{gape:0,flare:0,stage:'idle'},getCaptureCounts:()=>visualPredation?.counts()??{},getMealEnergy:()=>visualPredation?.mealEnergy()??{},getBottomCues:()=>speciesDiversity?.prey().filter(a=>a.species==='crayfish')??[],getPrey:()=>[...[candidateSchool,shinerSchool].filter(Boolean).flatMap(s=>s.prey()),...(speciesDiversity?.prey()??[]),...(additionalFish?.prey()??[])]});
  window.getTrophyPopulation=()=>trophyPopulation.metrics();window.lakeInitializationStage='fish population ready';
@@ -733,7 +733,7 @@ if(reservoirProfile){
  }catch{const unavailable=document.createElement('div');unavailable.textContent='Mapped outline unavailable; no synthetic outline substituted.';outline.append(unavailable);}
 
 }
-if(weatherDriven&&ecology){const {createAdditionalFish}=await import('./additional-fish.mjs?v=realism-5b');additionalFish=createAdditionalFish(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,world,foodField,camera,phoneSafe,sample:(x,y,z)=>ecology.environment().sample(x,y,z),predators:()=>trophyPopulation?.predators()??[]});window.getAdditionalFish=()=>additionalFish.prey();}
+if(weatherDriven&&ecology){const {createAdditionalFish}=await import('./additional-fish.mjs?v=realism-5c');additionalFish=createAdditionalFish(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,world,foodField,camera,phoneSafe,sample:(x,y,z)=>ecology.environment().sample(x,y,z),predators:()=>trophyPopulation?.predators()??[]});window.getAdditionalFish=()=>additionalFish.prey();}
 const inspectFish=key=>trophyPopulation?.inspectionTarget(key)??speciesDiversity?.inspectionTarget(key)??additionalFish?.inspectionTarget(key)??null;
 const intelligence=document.createElement('aside');
 intelligence.id='fishIntelligence';intelligence.hidden=true;intelligence.style.cssText='position:fixed;right:8px;top:28%;max-width:min(210px,40vw);z-index:6;background:#10241ee8;color:#e5f2e9;padding:9px;border:1px solid #698477;border-radius:7px;font:12px system-ui;white-space:pre-line;pointer-events:none';

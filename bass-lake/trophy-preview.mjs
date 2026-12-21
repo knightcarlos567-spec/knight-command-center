@@ -1,8 +1,8 @@
-import {buildLegendFish} from './legend-fish-assets.mjs?v=realism-5b';
+import {buildLegendFish} from './legend-fish-assets.mjs?v=realism-5c';
 import {legendFor} from './lake-legends.mjs';
-import {buildBertha} from './bertha-hero-asset.mjs?v=realism-5b';
-import {buildNaturalBass} from './natural-bass-asset.mjs?v=realism-5b';
-import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=realism-5b';
+import {buildBertha} from './bertha-hero-asset.mjs?v=realism-5c';
+import {buildNaturalBass} from './natural-bass-asset.mjs?v=realism-5c';
+import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=realism-5c';
 import {edible} from './weather-biology.mjs';
 import {bassCondition,shapeCondition,huntingDrive} from './deepwater-realism.mjs';
 // Private, opt-in population preview. Crappie uses an explicitly provisional

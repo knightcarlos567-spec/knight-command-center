@@ -53,7 +53,7 @@ membrane(fin);
 fin.geometry.computeBoundingBox();
 assert.ok(fin.geometry.boundingBox.max.x>bigSize.x*.43||fin.geometry.boundingBox.min.x<-bigSize.x*.43,'Fin extends out from torso');
 assert.ok(body.children.some(o=>o.material?.name==='BerthaMouthInterior'),'Mouth lining preserved');
-for(const stage of [{stage2:false},{stage2:true,stage3:true,stage4:false},{stage2:true,stage3:true,stage4:true,stage5:false}]){const a=buildBertha(T,stage);audit('Bertha compatibility '+JSON.stringify(stage),a);if(stage.stage4)auditRelief(a.scene.getObjectByName('BassBody').children.find(o=>o.material?.name==='Skin_Bass').material);}
+for(const stage of [{stage2:false},{stage2:true,stage3:true,stage4:false},{stage2:true,stage3:true,stage4:true,stage5:false}]){const a=buildBertha(T,stage);audit('Bertha compatibility '+JSON.stringify(stage),a);if(stage.stage4){const m=a.scene.getObjectByName('BassBody').children.find(o=>o.material?.name==='Skin_Bass').material;assert.ok(m.bumpMap&&!m.normalMap,'Retain the previously inspected bass atlas across all stage variants');}}
 for(const species of heroSpecies){
  const asset=buildLegendFish(T,species);audit(species,asset);
  const scene=asset.scene,body=scene.getObjectByName('LegendBody');auditRelief(body.getObjectByName('LegendSkinMesh').material,species!=='channel-catfish');

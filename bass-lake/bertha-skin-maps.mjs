@@ -1,9 +1,8 @@
-import {skinNormalTexture} from './fish-skin-relief.mjs?v=realism-5b';
 import {faceField} from './bertha-face.mjs?v=species-anatomy-2';
 // Original authored texture atlas, not a photograph. Independent albedo,
 // micro-relief and roughness maps, with deterministic scale-level variation.
 // A single 1024 x 512 atlas per channel keeps the mobile texture budget bounded.
-export function berthaSkinMaps(T,section,{stage4=false,stage5=false,variant='trophy'}={}){
+export function berthaSkinMaps(T,section,{stage4=false,variant='trophy'}={}){
  const adult=variant==='adult',W=1024,H=512,albedo=new Uint8Array(W*H*4),height=new Uint8Array(W*H*4),rough=new Uint8Array(W*H*4);
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
  const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7+31.73)*43758.5453123;return n-Math.floor(n)};
@@ -15,11 +14,11 @@ export function berthaSkinMaps(T,section,{stage4=false,stage5=false,variant='tro
   const head=1-smooth(.22,.32,z),tail=smooth(-.405,-.32,z),trunk=head*tail;
   // Dark irregular lateral pigment, not a smooth uniform stripe.
   const bandCenter=.15+.075*Math.sin(z*15+(adult?2.3:.1))+.22*(noise(u*20,v*9)-.5);
-  const bandWidth=.15+.22*noise(u*21,v*12);const blot=.69*noise(u*23+(adult?4:0),v*13)+.22*noise(u*55,v*31)+.09*noise(u*111,v*79);const band=(1-smooth(bandWidth*.52,bandWidth,Math.abs(top-bandCenter)))*flank*trunk*smooth(.22,.62,blot);
+  const bandWidth=.17+.19*noise(u*21,v*12);const blot=.69*noise(u*23+(adult?4:0),v*13)+.22*noise(u*55,v*31)+.09*noise(u*111,v*79);const band=(1-smooth(bandWidth*.52,bandWidth,Math.abs(top-bandCenter)))*flank*trunk*smooth(.22,.62,blot);
   const dorsalSpeck=smooth(.50,.85,mottle)*back;
   let c=[mix(adult?150:159,47,back),mix(adult?158:162,65,back),mix(adult?123:116,39,back)];
   c=c.map((a,i)=>mix(a,[207,205,178][i],belly*.91));
-  c=c.map((a,i)=>mix(a,[47,64,35][i],band*.83+dorsalSpeck*.33));
+  c=c.map((a,i)=>mix(a,[47,64,35][i],band*.92+dorsalSpeck*.20));
   // Staggered overlapping scales. Relief is a broad ramp and a fine rim,
   // not bright isolated points. Natural irregularity is baked per scale.
   const row=v*(adult?48:52)+.27*noise(u*23,v*38),iy=Math.floor(row),col=u*(adult?88:91)+(iy%2)*.5+.25*noise(u*39,v*27);
@@ -30,11 +29,11 @@ export function berthaSkinMaps(T,section,{stage4=false,stage5=false,variant='tro
   const fine=noise(u*470,v*420)-.5;
   const lateralTop=.20+.055*Math.sin(z*9)+.013*(noise(u*54,v*7)-.5);
   const poreCell=u*70+.3;const poreSeed=hash(Math.floor(poreCell),7);const pore=(1-smooth(.009,.024,Math.abs(top-lateralTop)))*(1-smooth(.035,.16,Math.abs(poreCell%1-(.5+.14*(poreSeed-.5)))))*flank*trunk*(.55+.45*poreSeed);
-  const scaleTone=trunk*((seed-.5)*.24-rim*.23+plate*.16);
+  const scaleTone=trunk*((seed-.5)*.12-rim*.17+plate*.095);
   const fleck=trunk*flank*(1-back)*(1-belly)*smooth(.65,.86,noise(u*125,v*151));
   const lowerSpecks=trunk*flank*smooth(-.82,-.36,top)*(1-smooth(-.18,.06,top))*smooth(.74,.88,noise(u*173,v*188));
   const cheekGrain=(1-head)*flank*(noise(u*122,v*145)-.5);
-  const micro=(n-.5)*.32+fine*.070+scaleTone-fleck*.21-lowerSpecks*.25+cheekGrain*.31;
+  const micro=(n-.5)*.35+fine*.055+scaleTone-fleck*.17-lowerSpecks*.25+cheekGrain*.25;
   c=c.map(a=>clamp(a*(1+micro)*(1-pore*.18),0,255));
   // Head mottling and subtle opercular shading.
   const cheek=(1-trunk)*flank*Math.exp(-Math.pow((z-.34)/.08,2))*Math.exp(-Math.pow((top+.10)/.65,2));
@@ -51,15 +50,12 @@ export function berthaSkinMaps(T,section,{stage4=false,stage5=false,variant='tro
    c=c.map((p,i)=>mix(p,[47,50,35][i],seam*.85+gill*.47));c=c.map((p,i)=>mix(p,[168,164,130][i],lip*.23+maxilla*.13+gillLip*.12));facialRelief=.045*lip+.03*maxilla-.11*seam-.045*gill;
   }
   const h=clamp(.49+trunk*(plate*.19-rim*.16+(seed-.5)*.035)+fine*.014-pore*.12+facialRelief);
-  const rgh=clamp(.42+trunk*(.19*rim-.14*plate)+.13*(n-.5)-belly*.06,.23,.74);
+  const rgh=clamp(.47+trunk*(.12*rim-.11*plate)+.105*(n-.5)-belly*.055,.29,.74);
   const k=(y*W+x)*4;albedo.set([Math.round(c[0]),Math.round(c[1]),Math.round(c[2]),255],k);
   const hb=Math.round(h*255),rb=Math.round(rgh*255);height.set([hb,hb,hb,255],k);rough.set([rb,rb,rb,255],k);
  }
  // Blend the longitudinal dorsal seam on all maps without a visible hard join.
  for(const data of [albedo,height,rough])for(let y=0;y<4;y++){const w=(4-y)/8;for(let x=0;x<W;x++)for(let k=0;k<3;k++){const a=(y*W+x)*4+k,b=((H-1-y)*W+x)*4+k,lo=data[a],hi=data[b];data[a]=Math.round(mix(lo,hi,w));data[b]=Math.round(mix(hi,lo,w));}}
  function texture(data,srgb=false){const t=new T.DataTexture(data,W,H,T.RGBAFormat);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;}
- // A split-jaw surface has duplicate tangent frames along the animated seam.
- // Its derivative bump field is continuous across those frames in WebKit;
- // a tangent-space normal map produced a false specular band at that seam.
- return {map:texture(albedo,true),...(stage4&&!stage5?{normalMap:skinNormalTexture(T,height,W,H,{strength:adult?.90:1.05}),normalScale:new T.Vector2(.92,.92)}:{bumpMap:texture(height)}),roughnessMap:texture(rough)};
+ return {map:texture(albedo,true),bumpMap:texture(height),roughnessMap:texture(rough)};
 }
