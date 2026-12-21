@@ -43,7 +43,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
   if(skin){m.color.setRGB(.55,.60,.49);m.roughness=.49;m.metalness=.13;}
   if(fin)m.color.setRGB(.25,.29,.22);
   const bassSkin=finalPhases&&source.name==='Skin_Bass',crappieSkin=finalPhases&&skin,finDetail=finalPhases&&/^Fin_/.test(source.name),detail=bassSkin||crappieSkin||finDetail||!!bass;
-  if(bassSkin){m.roughness=bass?.stage2?1:bass?.hero?.49:.38;m.metalness=bass?.hero?0:.025;}
+  if(bassSkin){m.roughness=bass?.stage2?1:bass?.hero?.49:.38;m.metalness=bass?.hero?0:.025;\n   // Stage V splits the jaw skin into two animated UV islands. Screen-space\n   // derivative bump can produce a false bright band across the split in\n   // WebKit at low projected resolution. Keep the original scale albedo and\n   // independent roughness, but use continuous geometric normals here.\n   if(bass?.stage5){m.bumpMap=null;m.normalMap=null;m.bumpScale=0;}\n  }
   if(bass&&source.name==='Iris_Red'){m.color.setRGB(.36,.27,.14);m.roughness=bass?.stage2?.17:.28;}
   if(bass&&source.name==='Eye'){m.roughness=.12;m.metalness=0;}
   if(bass&&finDetail){m.roughness=bass?.stage2?.67:.56;m.metalness=0;if(bass.stage3){m.transparent=true;m.depthWrite=false;m.forceSinglePass=true;}}
@@ -204,7 +204,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     outgoingLight=lakeTransport(outgoingLight/(vec3(1.0)+outgoingLight*.25),predatorWorld);
     #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=> 'trophy-optics-v20-'+!!bass?.stage5+'-'+!!bass?.stage3+'-'+(source.userData?.rays??0)+'-'+!!bass?.stage2+'-'+!!bass?.hero+'-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
+  m.customProgramCacheKey=()=> 'trophy-optics-v21-'+!!bass?.stage5+'-'+!!bass?.stage3+'-'+(source.userData?.rays??0)+'-'+!!bass?.stage2+'-'+!!bass?.hero+'-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
  }
  const animals=[];
  const pack=wolfPack?planWolfPack(ground,(r,p)=>clearFish(r,p,ground,blocked,waterSurface.value-.6)):null;
