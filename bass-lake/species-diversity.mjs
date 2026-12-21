@@ -1,6 +1,6 @@
-import {buildLegendFish} from './legend-fish-assets.mjs?v=legend-fish-1';
+import {buildLegendFish} from './legend-fish-assets.mjs?v=species-anatomy-2';
 import {legendFor,legendLength} from './lake-legends.mjs';
-import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=adaptive-1';
+import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=species-anatomy-2';
 // Opt-in integration of the pinned, zero-cost forage candidates.
 // Bluegill: vinish.dev CC BY 4.0. Crayfish: Mint CC0 generic adaptation.
 // Movement coefficients and placement are illustrative, not calibrated ecology.
