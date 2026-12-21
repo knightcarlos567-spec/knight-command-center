@@ -11,7 +11,7 @@ export function nearestForageThreat(p,length,predators,range,clear=()=>true){
  for(const q of predators){if(q.length<length*2.5)continue;const x=dist(p,q);if(x<d&&clear(p,q)){best=q;d=x}}
  return best;
 }
-export function stepCoverFish(p,dt,{home,routeTarget,predators=[],wet,cover=[],length=.0762,ground=()=>0}){
+export function stepCoverFish(p,dt,{home,routeTarget,predators=[],wet,cover=[],length=.0762,ground=()=>0,neighbors=[]}){
  const profile=forageProfiles.bluegill;
  const safe=(a,b)=>[.25,.5,.75,1].every(t=>wet(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t));
  const threat=nearestForageThreat(p,length,predators,profile.alarmRange);
@@ -27,6 +27,8 @@ export function stepCoverFish(p,dt,{home,routeTarget,predators=[],wet,cover=[],l
    if(safe(p,q))target=q;
   }
  }
+ const near=neighbors.filter(q=>q!==p&&dist(p,q)<.65&&dist(p,q)>.001);
+ if(mode==='browse'&&near.length){const shift={x:0,y:0,z:0};for(const q of near){const d=dist(p,q),w=d<profile.spacing?-.6:.15;for(const k of ['x','y','z'])shift[k]+=(q[k]-p[k])*w/near.length;}const q={x:target.x+shift.x,y:target.y+shift.y,z:target.z+shift.z};if(safe(p,q))target=q;}
  const gap={x:target.x-p.x,y:target.y-p.y,z:target.z-p.z},d=Math.hypot(gap.x,gap.y,gap.z),max=mode==='escape'?profile.escape:mode==='shelter'?.28:profile.cruise;
  const k=d?Math.min(1.9,max/d):0,old=p.velocity??{x:0,y:0,z:0},blend=Math.min(1,dt*(mode==='escape'?7:3));
  let velocity={x:old.x+(gap.x*k-old.x)*blend,y:old.y+(gap.y*k-old.y)*blend,z:old.z+(gap.z*k-old.z)*blend};
