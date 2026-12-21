@@ -62,6 +62,20 @@ for(const species of compact){
  const g=asset.scene.getObjectByName('CompactBody').geometry;
  // The first body ring begins at +.47; the new cap center closes it.
  const p=g.attributes.position;
+ assert.equal(g.morphAttributes.position.length,2,species+' two continuous tail-wave modes');
+ const mode=g.morphAttributes.position[0],mode2=g.morphAttributes.position[1];
+ let headMovement=0,tailMovement=0;
+ for(let i=0;i<p.count;i++){
+  const z=p.getZ(i),amplitude=Math.hypot(mode.getX(i),mode2.getX(i));
+  if(z>.20)headMovement=Math.max(headMovement,amplitude);
+  if(z<-.45)tailMovement=Math.max(tailMovement,amplitude);
+ }
+ assert.equal(headMovement,0,species+' fixed eyes/jaw during tail wave');
+ assert.ok(tailMovement>.025&&tailMovement<.10,species+' bounded visible tail propulsion');
+ const instance=asset.scene.clone(true),mixer=new T.AnimationMixer(instance),swim=asset.animations[0],body=instance.getObjectByName('CompactBody');
+ mixer.clipAction(swim).play();mixer.update(swim.duration*.25);assert.ok(body.morphTargetInfluences[1]>.95,species+' live mixer binds clone tail wave');
+ assert.equal(asset.scene.getObjectByName('CompactBody').morphTargetInfluences[1],0,species+' independently animated instance');
+ assert.ok(asset.animations[1].duration>swim.duration,species+' idle tail cadence slower than swim');
  assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>Math.abs(p.getZ(i)-.47)<1e-5&&Math.abs(p.getX(i))<1e-6&&Math.abs(p.getY(i))<1e-6),species+' snout capped');
  for(const eye of asset.scene.children.filter(o=>o.name.startsWith('Eye'))){
   const radius=eye.geometry.parameters.radius;

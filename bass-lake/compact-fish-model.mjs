@@ -38,8 +38,21 @@ export function compactFishAsset(T,species){
  const scene=new T.Group(),mesh=new T.Mesh(compactFishGeometry(T,species),new T.MeshStandardMaterial({vertexColors:true,roughness:.55,side:T.DoubleSide}));mesh.material.name='Compact_'+species;mesh.material.userData.habitat='fish';mesh.name='CompactBody';scene.add(mesh);
  const profile=fishProfile(species),eyeMat=new T.MeshBasicMaterial({color:0x17221a});for(const s of [-1,1]){const r=profile.forage?.009:profile.cat?.009:.011,eye=new T.Mesh(new T.SphereGeometry(r,12,8),eyeMat);eye.name='Eye'+s;const e=profile.point(profile.cat?.13:.155,s*1.10);eye.position.set(e[0]+s*r*.32,e[1],e[2]);scene.add(eye)}
  if(species==='channel-catfish'){const whisker=new T.MeshStandardMaterial({color:0x776e59,roughness:.78});for(const s of [-1,1])for(const [y,len,r] of [[-.022,.15,.004],[-.047,.082,.0026]]){const curve=new T.CatmullRomCurve3([new T.Vector3(s*.039,y,.423),new T.Vector3(s*.085,y-.015,.415+len*.24),new T.Vector3(s*(.085+len*.38),y-.037,.415-len*.50)]);const w=new T.Mesh(new T.TubeGeometry(curve,8,r,5,false),whisker);scene.add(w);}}
- const track=new T.NumberKeyframeTrack('CompactBody.rotation[y]',[0,.25,.5,.75,1],[0,.035,0,-.035,0]);const idle=new T.NumberKeyframeTrack('CompactBody.rotation[y]',[0,.5,1],[0,.025,0]);
- return {scene,animations:[new T.AnimationClip('Swim',1,[track]),new T.AnimationClip('Idle',1,[idle])]};
+ // Two relative morph modes create a continuous traveling tail wave.
+ // The head stays stationary relative to eyes/barbels and the actor heading;
+ // existing behavior mixers provide pace, escape speed and idle blending.
+ const gait=profile.cat?{amplitude:.080,waves:4.8,rate:.72}:profile.carp?{amplitude:.074,waves:4.2,rate:.78}:profile.crappie?{amplitude:.050,waves:3.9,rate:1.02}:profile.blue?{amplitude:.045,waves:3.5,rate:1.15}:profile.shad?{amplitude:.052,waves:5.7,rate:1.5}:profile.shiner?{amplitude:.048,waves:5.4,rate:1.38}:profile.trout?{amplitude:.070,waves:5.0,rate:1.2}:{amplitude:.064,waves:4.4,rate:1};
+ const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal;
+ const bend=(z,phase)=>{const k=profile.smooth(0,1,(.10-z)/.65);return gait.amplitude*k*k*Math.sin(phase-gait.waves*k)};
+ g.morphTargetsRelative=true;g.morphAttributes.position=[];g.morphAttributes.normal=[];
+ for(const phase of [0,Math.PI/2]){
+  const pp=[],nn=[];
+  for(let i=0;i<p.count;i++){const z=p.getZ(i),dx=bend(z,phase),slope=(bend(z+.001,phase)-bend(z-.001,phase))/.002;pp.push(dx,0,0);const normal=new T.Vector3(n.getX(i),n.getY(i),n.getZ(i)-slope*n.getX(i)).normalize();nn.push(normal.x-n.getX(i),normal.y-n.getY(i),normal.z-n.getZ(i));}
+  g.morphAttributes.position.push(new T.Float32BufferAttribute(pp,3));g.morphAttributes.normal.push(new T.Float32BufferAttribute(nn,3));
+ }
+ mesh.updateMorphTargets();g.computeBoundingSphere();
+ const clip=(name,strength,pace)=>{const duration=1/(gait.rate*pace),times=Array.from({length:17},(_,i)=>i/16*duration),values=offset=>times.map((_,i)=>strength*Math.cos(i/16*2*Math.PI+offset));return new T.AnimationClip(name,duration,[new T.NumberKeyframeTrack('CompactBody.morphTargetInfluences[0]',times,values(0)),new T.NumberKeyframeTrack('CompactBody.morphTargetInfluences[1]',times,values(-Math.PI/2))])};
+ return {scene,animations:[clip('Swim',1,1),clip('Idle',.16,.48)]};
 }
 export function compactCrayfishAsset(T){
  // One batched, vertex-colored mesh so the existing instanced bottom-forage
