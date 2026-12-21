@@ -1,8 +1,8 @@
-import {buildLegendFish} from './legend-fish-assets.mjs?v=realism-5c';
+import {buildLegendFish} from './legend-fish-assets.mjs?v=realism-6a';
 import {legendFor} from './lake-legends.mjs';
-import {buildBertha} from './bertha-hero-asset.mjs?v=realism-5c';
-import {buildNaturalBass} from './natural-bass-asset.mjs?v=realism-5c';
-import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=realism-5c';
+import {buildBertha} from './bertha-hero-asset.mjs?v=realism-6a';
+import {buildNaturalBass} from './natural-bass-asset.mjs?v=realism-6a';
+import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=realism-6a';
 import {edible} from './weather-biology.mjs';
 import {bassCondition,shapeCondition,huntingDrive} from './deepwater-realism.mjs';
 // Private, opt-in population preview. Crappie uses an explicitly provisional
@@ -44,7 +44,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
   if(fin)m.color.setRGB(.25,.29,.22);
   const bassSkin=finalPhases&&source.name==='Skin_Bass',crappieSkin=finalPhases&&skin,finDetail=finalPhases&&/^Fin_/.test(source.name),detail=bassSkin||crappieSkin||finDetail||!!bass;
   if(bassSkin){m.roughness=bass?.stage2?1:bass?.hero?.49:.38;m.metalness=bass?.hero?0:.025;}
-  if(bass&&source.name==='Iris_Red'){m.color.setRGB(.44,.27,.10);m.roughness=bass?.stage2?.17:.28;}
+  if(bass&&source.name==='Iris_Red'){m.color.setRGB(.36,.27,.14);m.roughness=bass?.stage2?.17:.28;}
   if(bass&&source.name==='Eye'){m.roughness=.12;m.metalness=0;}
   if(bass&&finDetail){m.roughness=bass?.stage2?.67:.56;m.metalness=0;if(bass.stage3){m.transparent=true;m.depthWrite=false;m.forceSinglePass=true;}}
   m.onBeforeCompile=shader=>{
@@ -54,7 +54,12 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
    if(bass&&(bassSkin||finDetail||source.name==='Mouth'||source.name==='Gill'||source.name==='BerthaMouthInterior')){
     shader.vertexShader='uniform vec2 bassShape; uniform vec3 bassPose; uniform vec3 bassFinPose; uniform vec2 bassFeedPose; uniform float bassLength;\n'+shader.vertexShader;
     if(bass.stage3){shader.vertexShader='uniform vec4 bassWave;\nfloat berthaWave(float z){float k=clamp((.13-z)/.64,0.,1.);float amp=k*k*(.65+.35*k);return .12*bassWave.y*amp*sin(bassWave.x-4.4*k)+clamp(bassWave.w,-2.,2.)*.017*k*k;}\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>\nfloat bend=(berthaWave(fishBind.z+.002)-berthaWave(fishBind.z-.002))/.004;objectNormal=normalize(vec3(objectNormal.x,objectNormal.y,objectNormal.z-bend*objectNormal.x));`);}
-    if(bass.stage5&&(bassSkin||source.name==='BerthaMouthInterior'))shader.vertexShader='attribute float berthaJaw; uniform vec3 berthaResp;\n'+shader.vertexShader;
+    if(bass.stage5&&(bassSkin||source.name==='BerthaMouthInterior')){
+      shader.vertexShader='attribute float berthaJaw; uniform vec3 berthaResp;\n'+shader.vertexShader;
+      shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+       float jawNormalAngle=berthaResp.x*berthaJaw*smoothstep(.245,.29,position.z);
+       objectNormal.yz=mat2(cos(jawNormalAngle),sin(jawNormalAngle),-sin(jawNormalAngle),cos(jawNormalAngle))*objectNormal.yz;`);
+    }
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
      vec3 bq=fishBind;
      ${bass?.stage3?`transformed.x+=bassLength*berthaWave(bq.z);float recoil=smoothstep(.02,.48,-bq.z);transformed.z+=bassLength*.008*recoil*recoil*abs(sin(bassWave.x))*bassWave.y;`:bass?.natural?`float tailMask=smoothstep(.04,.48,-bq.z);transformed.x+=bassLength*${bass?.stage2?'.090':bass?.hero?'.100':'.065'}*tailMask*tailMask*bassPose.z;${bass?.stage2?'transformed.z+=bassLength*.012*tailMask*tailMask*abs(bassPose.z);':''}`:''}
@@ -73,7 +78,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
      transformed.x+=sign(bq.x)*bassLength*.018*bassPose.y*operculum;
      transformed.z+=bassLength*.035*bassFeedPose.y*smoothstep(.32,.49,bq.z);
      ${source.name==='Mouth'?'transformed.y+=(bq.y+.045)*bassLength*1.6*bassPose.x;':''}`}
-     ${finDetail?'float pectoral=smoothstep(.025,.075,abs(bq.x))*smoothstep(-.17,-.07,bq.z)*(1.0-smoothstep(.17,.25,bq.z))*(1.0-smoothstep(-.035,.025,bq.y)); float caudal=1.0-smoothstep(-.39,-.25,bq.z); transformed.x+=bassLength*(.009*bassPose.z*caudal+sign(bq.x)*pectoral*(.013*bassFinPose.x+.015*bassFinPose.y)); transformed.y-=bassLength*pectoral*.009*bassFinPose.x; transformed.z+=bassLength*pectoral*.013*bassFinPose.y;':''}
+     ${finDetail?`float pectoral=${bass?.stage3?'uv.y*uv.y*':''}smoothstep(.025,.075,abs(bq.x))*smoothstep(-.17,-.07,bq.z)*(1.0-smoothstep(.17,.25,bq.z))*(1.0-smoothstep(-.035,.025,bq.y)); float caudal=(1.0-smoothstep(-.39,-.25,bq.z))${bass?.stage3?'*uv.y':''}; transformed.x+=bassLength*(.009*bassPose.z*caudal+sign(bq.x)*pectoral*(.013*bassFinPose.x+.015*bassFinPose.y)); transformed.y-=bassLength*pectoral*.009*bassFinPose.x; transformed.z+=bassLength*pectoral*.013*bassFinPose.y;`:''}
      ${bass?.stage3&&finDetail&&['pectoral','pelvic'].includes(source.userData?.kind)?`float finTip=uv.y*uv.y;float fbeat=sin(bassWave.z+${source.userData.kind==='pelvic'?'1.2':'0.'}+sign(bq.x)*.8);transformed.x+=sign(bq.x)*bassLength*.014*finTip*fbeat;transformed.y-=bassLength*.009*finTip*fbeat;transformed.z+=bassLength*.010*finTip*cos(bassWave.z);`:''}`);
    }
    shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
@@ -199,7 +204,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
     outgoingLight=lakeTransport(outgoingLight/(vec3(1.0)+outgoingLight*.25),predatorWorld);
     #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=> 'trophy-optics-v19-'+!!bass?.stage5+'-'+!!bass?.stage3+'-'+(source.userData?.rays??0)+'-'+!!bass?.stage2+'-'+!!bass?.hero+'-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
+  m.customProgramCacheKey=()=> 'trophy-optics-v20-'+!!bass?.stage5+'-'+!!bass?.stage3+'-'+(source.userData?.rays??0)+'-'+!!bass?.stage2+'-'+!!bass?.hero+'-'+!!bass?.natural+'-'+!!bass?.detailed+'-'+!!bass+'-'+source.name+'-'+skin+'-'+fin+'-'+bassSkin+'-'+crappieSkin+'-'+finDetail+'-'+trophy;materials.set(key,m);return m;
  }
  const animals=[];
  const pack=wolfPack?planWolfPack(ground,(r,p)=>clearFish(r,p,ground,blocked,waterSurface.value-.6)):null;

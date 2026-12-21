@@ -1,4 +1,5 @@
-import {skinNormalTexture} from './fish-skin-relief.mjs?v=realism-5c';
+import {scaleField} from './fish-scale-field.mjs';
+import {skinNormalTexture} from './fish-skin-relief.mjs?v=realism-6a';
 import {membraneMaterial} from './fish-surface-detail.mjs';
 // Original trophy-only meshes. +Z snout, -Z tail. Profile sections are
 // normalized artist targets based on the species references, not measured scans.
@@ -20,15 +21,16 @@ function skin(T,species,p){
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
   const t=(i+.5)/W,a=(j+.5)/H*Math.PI*2,y=Math.cos(a),flank=Math.abs(Math.sin(a)),back=smooth(.05,.95,y),belly=smooth(.05,.95,-y),body=smooth(.19,.30,t)*(1-smooth(.85,.98,t)),n=noise(t*32,j/H*35),n2=noise(t*78,j/H*93);
   let c=p.color.map((v,k)=>mix(mix(v,p.back[k],back*.85),p.belly[k],belly*.86));
-  const field=noise(t*20,j/H*25),cellX=t*(carp?39:trout?100:60)+.16*noise(t*39,j/H*31),cellY=j/H*(carp?23:trout?62:38)+.19*noise(t*25,j/H*43),row=Math.floor(cellY),xx=(cellX+.5*(row%2))%1,yy=cellY%1,r=Math.hypot((xx-.20)*.9,(yy-.5)*1.1),rim=(1-smooth(.025,.10,Math.abs(r-.46)))*smooth(.12,.45,xx);
-  const scales=cat?0:body,plate=smooth(.12,.8,xx)*(1-smooth(.38,.56,r)),seed=hash(Math.floor(cellX+.5*(row%2)),row),pattern=(n-.5)*.10+(n2-.5)*.045+scales*((seed-.5)*.20+plate*.16-rim*(carp?.28:.20));
+  const field=noise(t*20,j/H*25),cellX=t*(carp?39:trout?100:65)+.16*noise(t*39,j/H*31),cellY=j/H*(carp?23:trout?62:40)+.19*noise(t*25,j/H*43);
+  const {seed,edge:rim,plate,teeth}=scaleField(cellX,cellY,hash,{ctenoid:blue||crap});
+  const scales=cat?0:body,pattern=(n-.5)*.10+(n2-.5)*.045+scales*((seed-.5)*.12+plate*.09-rim*(carp?.20:.11)-teeth*.018);
   if(blue){const bar=gauss(Math.sin(t*26+noise(t*12,j/H*5)*.55)/.35)*body*flank;c=c.map(v=>v*(1-.24*bar));const ear=gauss((t-.265)/.029)*gauss((y-.16)/.30)*flank,cheek=gauss((t-.17)/.09)*flank; c=c.map((v,k)=>mix(mix(v,[.31,.53,.57][k],cheek*.43),[.035,.047,.039][k],ear*.96));}
   if(crap){const blot=smooth(.49,.69,field*.45+n*.35+n2*.20)*body*flank;c=c.map(v=>v*(1-.79*blot));}
   if(trout){const pink=gauss((y+.05)/.32)*flank*smooth(.04,.20,t)*(1-smooth(.86,1,t)),spot=smooth(.74,.88,n2)*smooth(-.55,.1,y)*smooth(.06,.16,t);c=c.map((v,k)=>mix(v,[.72,.36,.46][k],pink*.60)*(1-.70*spot));}
   if(cat){const dots=smooth(.77,.91,n2)*body*flank;c=c.map(v=>v*(1-.23*dots));}
   if(carp)c=c.map((v,k)=>v*(1+.10*(field-.5))+.018*body*(k===0?1:0));
   const gill=gauss((t-(.25-.035*y))/.005)*flank;c=c.map(v=>clamp(v*(1+pattern-.11*gill)));
-  const k=(j*W+i)*4;data.set([...c.map(v=>Math.round(v*255)),255],k);const b=Math.round(255*clamp(.5+scales*(.17*plate-.19*rim)+.012*(n2-.5)));bump.set([b,b,b,255],k);const rgh=Math.round(255*clamp((cat?.37:.42)+scales*(.16*rim-.13*plate)+.09*(n-.5),.27,.75));rough.set([rgh,rgh,rgh,255],k);
+  const k=(j*W+i)*4;data.set([...c.map(v=>Math.round(v*255)),255],k);const b=Math.round(255*clamp(.5+scales*(.14*plate-.13*rim-.02*teeth)+.012*(n2-.5)));bump.set([b,b,b,255],k);const rgh=Math.round(255*clamp((cat?.37:.42)+scales*(.16*rim-.13*plate)+.09*(n-.5),.27,.75));rough.set([rgh,rgh,rgh,255],k);
  }
  function tex(bytes,srgb){const t=new T.DataTexture(bytes,W,H,T.RGBAFormat);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
  return {map:tex(data,true),normalMap:skinNormalTexture(T,bump,W,H,{strength:cat?.16:carp?1.1:.85,bodyCircumference:blue||crap?.85:.68}),normalScale:new T.Vector2(.85,.85),roughnessMap:tex(rough,false)};
@@ -52,6 +54,13 @@ export function buildLegendFish(T,species){
  const n=pos.length/3;pos.push(0,0,.48-.86);uv.push(1,.5);for(let j=0;j<S;j++){const k=R*(S+1)+j;idx.push(n,k,k+1)}
  function mesh(positions,indices,mat,texcoords=null,colors=null){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));if(texcoords)g.setAttribute('uv',new T.Float32BufferAttribute(texcoords,2));if(colors)g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();return new T.Mesh(g,mat)}
  const material=new T.MeshStandardMaterial({...skin(T,species,p),color:0xffffff,roughness:1,metalness:0,bumpScale:cat?.00018:carp?.002:.0011,side:T.DoubleSide});material.name='LegendSkin_'+species;const skinMesh=mesh(pos,idx,material,uv);skinMesh.name='LegendSkinMesh';body.add(skinMesh);
+ // Weld the normals at UV-only duplicates around the dorsal seam. All
+ // rings (body plus rounded snout) keep separate UVs but identical shading.
+ {const n=skinMesh.geometry.attributes.normal;
+ for(let i=0;i<=R+5;i++){const a=i*(S+1),b=a+S;
+  const q=new T.Vector3(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize();
+  n.setXYZ(a,q.x,q.y,q.z);n.setXYZ(b,q.x,q.y,q.z);
+ }}
  // Each fin is a multi-ray curved membrane, not a single flat triangle.
  function fan(parent,name,base,edge,count=19,curve=.007){const q=[],ix=[],cols=[],uv=[];for(let i=0;i<count;i++){const t=i/(count-1),a=base(t),b=edge(t);for(let j=0;j<=6;j++){const u=j/6,v=a.map((x,k)=>mix(x,b[k],u));v[0]+=curve*Math.sin(Math.PI*u)*Math.sin(Math.PI*t);q.push(...v);uv.push(t,u);const ray=.76+.13*Math.cos(i*Math.PI)+.11*u;cols.push(ray,ray,ray);if(i<count-1&&j<6){const k=i*7+j;ix.push(k,k+1,k+7,k+1,k+8,k+7)}}}const pigment=carp?[145,100,63]:blue?[128,132,82]:cat?[122,132,125]:trout?[133,144,138]:[142,148,117];const kind=name==='Caudal'?'caudal':name==='SpinyDorsal'||name==='LongDorsal'?'spiny':'soft';const f=mesh(q,ix,membraneMaterial(T,{rays:Math.max(8,Math.round(count*.72)),kind,pigment,name:'LegendFin_'+species}),uv,cols);f.name=name;parent.add(f);return f}
  const dorsal=(start,end,height,name,spines=0)=>fan(body,name,t=>point(mix(start,end,t),0),t=>{const q=point(mix(start,end,t),0);const arch=carp&&name==='LongDorsal'?Math.pow(Math.sin(Math.PI*t),.46)*(1.36-.86*t):cat&&name==='Dorsal'?Math.min(t/.20,1)*Math.pow(1-t,.72)*1.35:Math.pow(Math.sin(Math.PI*t),.72);const ray=spines?(.91+.09*Math.cos(t*spines*2*Math.PI)):1;q[1]+=height*arch*ray;q[2]-=.012*Math.sin(Math.PI*t);return q},spines?Math.max(17,spines*2+1):23,.004);
@@ -70,7 +79,7 @@ export function buildLegendFish(T,species){
   const t0=.30,root=point(t0,s*Math.PI*.63);fan(body,'Pectoral'+s,t=>[root[0],root[1]-.014*t,root[2]-.028*t],t=>{const v=Math.sin(Math.PI*t);return [root[0]+s*.060*v,root[1]-.014*t-(blue?.078:.105)*v*(.35+.65*t),root[2]-.028*t-(blue?.185:.14)*v*(1.24-.48*t)]},17,s*.008);
   const u=blue||crap?.37:.55,base=point(u,s*Math.PI*.80);fan(body,'Pelvic'+s,t=>[base[0],base[1],base[2]-.03*t],t=>{const v=Math.sin(Math.PI*t);return [base[0]+s*.035*v,base[1]-.065*v,base[2]-.03*t-.085*v]},15,s*.006);
   const eyePos=point(p.eye[0],s*Math.acos(p.eye[1])),eye=new T.Group();eye.position.set(eyePos[0]+s*.001,eyePos[1],eyePos[2]);eye.rotation.y=s*(Math.PI/2-.18);body.add(eye);
-  for(const [name,col,r,z,flat] of [['EyeSocket',0x202a21,p.eye[2]*1.12,0,.58],['Iris',carp?0x967141:0x806c42,p.eye[2],p.eye[2]*.45,.50],['Pupil',0x0c1311,p.eye[2]*.72,p.eye[2]*.82,.42]]){const m=new T.MeshStandardMaterial({color:col,roughness:name==='Pupil'?.12:.24}),o=new T.Mesh(new T.SphereGeometry(r,18,12),m);if(name==='Iris'){const a=o.geometry.attributes.position,colors=[];for(let k=0;k<a.count;k++){const theta=Math.atan2(a.getY(k),a.getX(k)),rho=Math.hypot(a.getX(k),a.getY(k))/r,t=(.82+.105*Math.sin(theta*31+rho*5)+.065*Math.cos(theta*47-rho*9))*(1-.23*smooth(.78,1,rho));colors.push(t,t*.98,t*.88)}o.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));m.vertexColors=true}o.name=name;o.position.z=z;o.scale.z=flat;eye.add(o)}
+  for(const [name,col,r,z,flat] of [['EyeSocket',0x202a21,p.eye[2]*1.12,0,.58],['Iris',carp?0x967141:trout?0x8a794b:0x776748,p.eye[2],p.eye[2]*.45,.50],['Pupil',0x0c1311,p.eye[2]*.77,p.eye[2]*.82,.42]]){const m=new T.MeshStandardMaterial({color:col,roughness:name==='Pupil'?.12:.24}),o=new T.Mesh(new T.SphereGeometry(r,18,12),m);if(name==='Iris'){const a=o.geometry.attributes.position,colors=[];for(let k=0;k<a.count;k++){const theta=Math.atan2(a.getY(k),a.getX(k)),rho=Math.hypot(a.getX(k),a.getY(k))/r,t=(.82+.105*Math.sin(theta*31+rho*5)+.065*Math.cos(theta*47-rho*9))*(1-.23*smooth(.78,1,rho));colors.push(t,t*.98,t*.88)}o.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));m.vertexColors=true}o.name=name;o.position.z=z;o.scale.z=flat;eye.add(o)}
  }
  // Bluegill's opercular extension is a dark structural flap, not just a painted spot.
  if(blue){const m=new T.MeshStandardMaterial({color:0x171f17,roughness:.7,side:T.DoubleSide});
@@ -101,7 +110,13 @@ export function buildLegendFish(T,species){
    g.morphAttributes.position.push(new T.Float32BufferAttribute(pp,3));g.morphAttributes.normal.push(new T.Float32BufferAttribute(nn,3));}
   if(o===skinMesh){
    const respiration=[],normals=[];for(let i=0;i<p.count;i++){const z=p.getZ(i),x=p.getX(i),y=p.getY(i),mask=gauss((z-.25)/.048)*smooth(.014,.05,Math.abs(x))*gauss((y+.010)/.09),amount=(cat?.0035:blue||crap?.0028:.003)*mask;respiration.push(Math.sign(x)*amount,0,0);normals.push(0,0,0)}
-   g.morphAttributes.position.push(new T.Float32BufferAttribute(respiration,3));g.morphAttributes.normal.push(new T.Float32BufferAttribute(normals,3));
+   g.morphAttributes.position.push(new T.Float32BufferAttribute(respiration,3));
+   const breath=g.clone(),bp=breath.attributes.position;
+   for(let i=0;i<bp.count;i++)bp.setXYZ(i,p.getX(i)+respiration[i*3],p.getY(i),p.getZ(i));
+   breath.computeVertexNormals();const bn=breath.attributes.normal;
+   for(let i=0;i<=R+5;i++){const a=i*(S+1),b=a+S,q=new T.Vector3(bn.getX(a)+bn.getX(b),bn.getY(a)+bn.getY(b),bn.getZ(a)+bn.getZ(b)).normalize();bn.setXYZ(a,q.x,q.y,q.z);bn.setXYZ(b,q.x,q.y,q.z);}
+   for(let i=0;i<p.count;i++){normals[i*3]=bn.getX(i)-n.getX(i);normals[i*3+1]=bn.getY(i)-n.getY(i);normals[i*3+2]=bn.getZ(i)-n.getZ(i);}
+   g.morphAttributes.normal.push(new T.Float32BufferAttribute(normals,3));breath.dispose();
   }
   o.updateMorphTargets();g.computeBoundingSphere();
  }

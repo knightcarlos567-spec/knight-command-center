@@ -1,3 +1,4 @@
+import {scaleField} from './fish-scale-field.mjs';
 import {faceField} from './bertha-face.mjs?v=species-anatomy-2';
 // Original authored texture atlas, not a photograph. Independent albedo,
 // micro-relief and roughness maps, with deterministic scale-level variation.
@@ -21,15 +22,15 @@ export function berthaSkinMaps(T,section,{stage4=false,variant='trophy'}={}){
   c=c.map((a,i)=>mix(a,[47,64,35][i],band*.92+dorsalSpeck*.20));
   // Staggered overlapping scales. Relief is a broad ramp and a fine rim,
   // not bright isolated points. Natural irregularity is baked per scale.
-  const row=v*(adult?48:52)+.27*noise(u*23,v*38),iy=Math.floor(row),col=u*(adult?88:91)+(iy%2)*.5+.25*noise(u*39,v*27);
-  const ix=Math.floor(col),sx=col-ix,sy=row-iy;
-  const seed=hash(ix,iy),r=Math.hypot((sx-.24)*.86,(sy-.5)*1.08);
-  const rim=(1-smooth(.018,.075,Math.abs(r-.46)))*smooth(.05,.42,sx);
-  const plate=smooth(.14,.80,sx)*(1-smooth(.38,.56,r));
+  // The exposed scale edge runs toward the tail; the buried edge is
+  // hidden. Use more modest pigment and relief than stamped circular scales.
+  const row=v*(adult?44:48)+.19*noise(u*23,v*38);
+  const col=u*(adult?80:86)+.20*noise(u*39,v*27);
+  const {seed,edge:rim,plate,teeth}=scaleField(col,row,hash);
   const fine=noise(u*470,v*420)-.5;
   const lateralTop=.20+.055*Math.sin(z*9)+.013*(noise(u*54,v*7)-.5);
   const poreCell=u*70+.3;const poreSeed=hash(Math.floor(poreCell),7);const pore=(1-smooth(.009,.024,Math.abs(top-lateralTop)))*(1-smooth(.035,.16,Math.abs(poreCell%1-(.5+.14*(poreSeed-.5)))))*flank*trunk*(.55+.45*poreSeed);
-  const scaleTone=trunk*((seed-.5)*.12-rim*.17+plate*.095);
+  const scaleTone=trunk*((seed-.5)*.075-rim*.10+plate*.070-teeth*.018);
   const fleck=trunk*flank*(1-back)*(1-belly)*smooth(.65,.86,noise(u*125,v*151));
   const lowerSpecks=trunk*flank*smooth(-.82,-.36,top)*(1-smooth(-.18,.06,top))*smooth(.74,.88,noise(u*173,v*188));
   const cheekGrain=(1-head)*flank*(noise(u*122,v*145)-.5);
@@ -49,7 +50,7 @@ export function berthaSkinMaps(T,section,{stage4=false,variant='trophy'}={}){
    const gillMask=smooth(.35,.50,a)*(1-smooth(2.73,2.89,a)),gill=gillMask*(1-smooth(.0018,.005,Math.abs(z-gillZ))),gillLip=gillMask*Math.exp(-Math.pow((z-gillZ-.006)/.005,2));
    c=c.map((p,i)=>mix(p,[47,50,35][i],seam*.85+gill*.47));c=c.map((p,i)=>mix(p,[168,164,130][i],lip*.23+maxilla*.13+gillLip*.12));facialRelief=.045*lip+.03*maxilla-.11*seam-.045*gill;
   }
-  const h=clamp(.49+trunk*(plate*.19-rim*.16+(seed-.5)*.035)+fine*.014-pore*.12+facialRelief);
+  const h=clamp(.49+trunk*(plate*.14-rim*.105-teeth*.022+(seed-.5)*.027)+fine*.014-pore*.12+facialRelief);
   const rgh=clamp(.47+trunk*(.12*rim-.11*plate)+.105*(n-.5)-belly*.055,.29,.74);
   const k=(y*W+x)*4;albedo.set([Math.round(c[0]),Math.round(c[1]),Math.round(c[2]),255],k);
   const hb=Math.round(h*255),rb=Math.round(rgh*255);height.set([hb,hb,hb,255],k);rough.set([rb,rb,rb,255],k);

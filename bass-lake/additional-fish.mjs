@@ -1,5 +1,5 @@
-import {compactFishAsset} from './compact-fish-model.mjs?v=realism-5c';
-import {buildLegendFish} from './legend-fish-assets.mjs?v=realism-5c';
+import {compactFishAsset} from './compact-fish-model.mjs?v=realism-6a';
+import {buildLegendFish} from './legend-fish-assets.mjs?v=realism-6a';
 import {legendFor,legendLength} from './lake-legends.mjs';
 // Original provisional 3D species previews; no external models or unverified asset licenses.
 export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodField=null,predators=()=>[],camera=null,phoneSafe=false}){
