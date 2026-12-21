@@ -134,7 +134,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
     a.phase=stepSpeciesRoute(a.route,a.phase,delta*(legend?.65:1),ground,blocked);
     let routeTarget=habitatRoutePoint(a.route,a.phase,ground);
     if(foodField&&a.alarm<.12){if(ticks%12===0||a.foodTarget===undefined)a.foodTarget=foodField.target('bluegill',p,1.6,(v,q)=>[.25,.5,.75,1].every(t=>speciesPointSafe(a.route,{x:v.x+(q.x-v.x)*t,y:v.y+(q.y-v.y)*t,z:v.z+(q.z-v.z)*t},ground,blocked)));if(a.foodTarget&&(!legend||Math.hypot(a.foodTarget.x-home.x,a.foodTarget.z-home.z)<2)){routeTarget=a.foodTarget;if(foodField.eat('bluegill',a.id,p,a.foodTarget.id))a.lastMeal=ticks}}
-    const next=stepCoverFish({x:p.x,y:p.y,z:p.z,velocity:a.velocity,alarm:a.alarm},delta,{home,routeTarget,predators,cover,ground,length:a.length,wet:(x,y,z)=>speciesPointSafe(a.route,{x,y,z},ground,blocked)});
+    const next=stepCoverFish({x:p.x,y:p.y,z:p.z,velocity:a.velocity,alarm:a.alarm},delta,{home,routeTarget,predators,cover,ground,neighbors:animals.filter(b=>b!==a&&b.alive&&b.species==='bluegill').map(b=>b.actor.position),length:a.length,wet:(x,y,z)=>speciesPointSafe(a.route,{x,y,z},ground,blocked)});
     a.travel+=Math.hypot(next.x-p.x,next.y-p.y,next.z-p.z);
     a.actor.position.set(next.x,next.y,next.z);a.velocity=next.velocity;a.alarm=next.alarm;a.mode=next.mode;
     const speed=Math.hypot(next.velocity.x,next.velocity.y,next.velocity.z);
