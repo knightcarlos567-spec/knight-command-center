@@ -25,7 +25,7 @@ function skin(T,species,p){
   if(trout){const pink=gauss((y+.05)/.32)*flank*smooth(.04,.20,t)*(1-smooth(.86,1,t)),spot=smooth(.74,.88,n2)*smooth(-.55,.1,y)*smooth(.06,.16,t);c=c.map((v,k)=>mix(v,[.72,.36,.46][k],pink*.60)*(1-.70*spot));}
   if(cat){const dots=smooth(.77,.91,n2)*body*flank;c=c.map(v=>v*(1-.23*dots));}
   if(carp)c=c.map((v,k)=>v*(1+.10*(field-.5))+.018*body*(k===0?1:0));
-  const gill=gauss((t-(.25-.035*y))/.009)*flank;c=c.map(v=>clamp(v*(1+pattern-.19*gill)));
+  const gill=gauss((t-(.25-.035*y))/.005)*flank;c=c.map(v=>clamp(v*(1+pattern-.11*gill)));
   const k=(j*W+i)*4;data.set([...c.map(v=>Math.round(v*255)),255],k);const b=Math.round(255*clamp(.5+scales*(.12*plate-.14*rim)+.012*(n2-.5)));bump.set([b,b,b,255],k);
  }
  function tex(bytes,srgb){const t=new T.DataTexture(bytes,W,H,T.RGBAFormat);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
@@ -62,6 +62,6 @@ export function buildLegendFish(T,species){
   const gill=Array.from({length:20},(_,i)=>{const u=i/19,a=s*(.39+2.34*u),t=.255+.037*Math.sin(Math.PI*u),q=point(t,a);q[0]+=s*.0008;return q});tube(gill,.00065,mouthMat,'GillCover');
   if(cat||carp){const barbels=cat?[[.052,-.013,.145],[.026,.021,.065],[.025,-.030,.083],[.011,-.038,.064]]:[[.028,-.018,.050],[.015,-.022,.035]];for(const [x,y,len] of barbels){const z=.463; tube([[s*x,y,z],[s*(x+len*.32),y-.011,z-len*.12],[s*(x+len*.55),y-.035,z-len*.67]],cat?.0015:.0013,lipMat,'Barbel');}}
  }
- const swim=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.125,.25,.375,.5,.625,.75,.875,1],[0,.106,.15,.106,0,-.106,-.15,-.106,0].map(v=>v*p.rate)),idle=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.25,.5,.75,1],[0,.025,0,-.025,0].map(v=>v*p.rate));
- return {scene,tail,animations:[new T.AnimationClip('Swim',1,[swim]),new T.AnimationClip('Idle',1,[idle])]};
+ const finTracks=[];for(const s of [-1,1]){const name='Pectoral'+s,o=body.getObjectByName(name);if(o){const p=point(.30,s*Math.PI*.63);o.geometry.translate(-p[0],-p[1],-p[2]);o.position.set(...p);finTracks.push(new T.NumberKeyframeTrack(name+'.rotation[z]',[0,.25,.5,.75,1],[0,.07*s,0,-.07*s,0]));}}const swim=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.125,.25,.375,.5,.625,.75,.875,1],[0,.106,.15,.106,0,-.106,-.15,-.106,0].map(v=>v*p.rate)),idle=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.25,.5,.75,1],[0,.025,0,-.025,0].map(v=>v*p.rate));
+ return {scene,tail,animations:[new T.AnimationClip('Swim',1,[swim,...finTracks]),new T.AnimationClip('Idle',1,[idle])]};
 }
