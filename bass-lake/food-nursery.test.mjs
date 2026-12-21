@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createFoodField} from './local-food-field.mjs';
+import {planSpeciesRoutes} from './species-routes.mjs';
+const ground=()=>0,wet=()=>true;
+const f=createFoodField({ground,wet,cover:[{x:0,z:0}]});
+assert(f.patches().some(p=>p.kind==='plankton'&&Math.hypot(p.x,p.z)<.3));
+const worm=f.patches().find(p=>p.kind==='worm');
+assert(f.eat('crayfish','test',{x:worm.x,y:.03,z:worm.z},worm.id));
+f.update(.1);assert(f.snapshot().allBounded);assert(Math.abs(f.snapshot().stock-f.snapshot().initialStock+f.snapshot().consumed-f.snapshot().renewed)<1e-7);
+assert(planSpeciesRoutes('crayfish',ground,()=>false,true).length>=30);
