@@ -212,7 +212,7 @@ export async function createTrophyPopulation(T,{scene,ground,blocked,waterTime,w
   model.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(m=>shade(m,crappie&&!legendHero,r.id==='trophy'&&finalPhases,bass)):shade(o.material,crappie&&!legendHero,r.id==='trophy'&&finalPhases,bass)});
   const body=new T.Group(),actor=new T.Group(),scale=r.length/source.size.z;
   body.scale.set(scale*(legendHero?1:crappie?(legendFor(r.key)?.key==='crappie-0-0'?.96:.82):r.body),scale*(legendHero?1:crappie?1.08:r.body),scale);
-  body.add(model);actor.add(body);actor.name=r.key;scene.add(actor);
+  if(legendHero){const seed=Array.from(r.key).reduce((h,ch)=>(h*31+ch.charCodeAt(0))>>>0,7);const tint=.94+(seed%17)/100;model.traverse(o=>{if(o.isMesh&&o.material?.name?.startsWith('LegendSkin')){const original=o.material;o.material=original.clone();o.material.onBeforeCompile=original.onBeforeCompile;o.material.customProgramCacheKey=original.customProgramCacheKey;o.material.color.multiplyScalar(tint);}});}body.add(model);actor.add(body);actor.name=r.key;scene.add(actor);
   const mixer=new T.AnimationMixer(model),swim=mixer.clipAction(source.swim),idle=mixer.clipAction(source.idle);
   swim.play();idle.play();swim.setEffectiveWeight(.72);idle.setEffectiveWeight(.28);
   swim.time=source.swim.duration*((animals.length*.271)%1);idle.time=source.idle.duration*((animals.length*.37)%1);
