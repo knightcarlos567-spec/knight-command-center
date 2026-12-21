@@ -661,7 +661,7 @@ if(livingForage||reviewMode==='anatomy'||new URLSearchParams(location.search).ge
 let speciesDiversity=null;
 if(new URLSearchParams(location.search).get('speciesDiversity')==='1'){
  const {createSpeciesDiversity}=await import('./species-diversity.mjs?v=legend-fish-1');
- speciesDiversity=await createSpeciesDiversity(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish:cinematic||phoneSafe,phoneSafe,advancedBiology,foodField,camera,world,ecosystem:ecosystemMode,cover:fishCover,abundant:new URLSearchParams(location.search).get('forageAbundance')==='1'});
+ speciesDiversity=await createSpeciesDiversity(T,{scene,ground:surfaceHeight,blocked:habitatCollision.blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish:cinematic||phoneSafe,phoneSafe,advancedBiology,environmentSample:ecology?(x,y,z)=>ecology.environment().sample(x,y,z):null,foodField,camera,world,ecosystem:ecosystemMode,cover:fishCover,abundant:new URLSearchParams(location.search).get('forageAbundance')==='1'});
  window.getSpeciesDiversity=()=>speciesDiversity.metrics();
  const credit=document.createElement('div');credit.dataset.phoneDetail='true';credit.style.cssText='position:absolute;top:42px;left:10px;max-width:85%;font:10px system-ui;color:#e6eee3;background:#162b24b3;padding:4px 6px;border-radius:4px;z-index:3';
  const link=document.createElement('a');link.href='https://vinish.dev/free-3d-models/freshwater-fish';link.textContent='Bluegill: vinish.dev';link.style.color='inherit';link.target='_blank';link.rel='noopener';
