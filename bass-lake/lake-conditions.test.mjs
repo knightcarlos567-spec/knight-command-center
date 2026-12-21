@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readForecast,forecastURL} from './live-lake-weather.mjs';
 import {conditionsReport,windLabel,pressureLabel,bassLocationHint} from './lake-conditions.mjs';
-const now=new Date('2026-12-14T20:00:00Z'),weather=readForecast({current:{temperature_2m:12,wind_speed_10m:8,wind_direction_10m:0,wind_gusts_10m:14}},now);
+const now=new Date('2026-12-14T20:00:00Z'),weather=readForecast({current:{time:'2026-12-14T12:00',temperature_2m:12,wind_speed_10m:8,wind_direction_10m:0,wind_gusts_10m:14}},now);
 assert.ok(forecastURL.includes('wind_direction_10m'));
 assert.equal(windLabel(weather),'From North · 8 mph · gusts 14 mph');
 assert.equal(windLabel({...weather,windDirectionDeg:359}),'From North · 8 mph · gusts 14 mph');
@@ -20,3 +20,4 @@ assert.equal(pressureLabel({}),'Unavailable');
 assert.ok(bassLocationHint({weather,surface:sample(8),bottom:sample(7),hour:12}).includes('south shore'));
 const pressure=readForecast({current:{time:'2026-12-14T12:15',pressure_msl:1015},hourly:{time:['2026-12-14T09:00','2026-12-14T10:00','2026-12-14T11:00','2026-12-14T12:00'],pressure_msl:[1012,1013,1014,1015]}},now);assert.equal(pressure.pressureTrendHpa,3);
 console.log('Conditions: wind origin, calm, fallback, temperature and activity passed');
+assert.equal(windLabel(readForecast({current:{wind_speed_10m:8}},now)),'Unavailable','Untimestamped weather must not be called current');
