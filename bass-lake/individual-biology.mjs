@@ -16,19 +16,20 @@ export function biologyProfile(species,length,env,hour){
  const oxygen=clamp((env.oxygenMgL-1.5)/4.5),night=hour<6||hour>=18,twilight=(hour>=5&&hour<9)||(hour>=16&&hour<20);
  return {thermal,oxygen,stress:Math.max(1-thermal,1-oxygen),activity:thermal*oxygen*(cat?(night?1:.55):bass?(env.tempC<17?(hour>=10&&hour<16?1:.55):twilight?1:night?.42:.68):species==='rainbow-trout'?(night?.48:.9):species==='black-crappie-preview'?(twilight?1:night?.8:.58):species==='common-carp'?(night?.72:.85):night?.48:.78),coverWeight:juvenile?1.25:bass?.85:.65,juvenile};
 }
-export function chooseHabitat(state,candidates,{sample,wet,cover=()=>0,prey=[],threats=[],hour=12,territory=4}){
- const p=state.position,home=state.home;let best=null,score=-Infinity;
+export function chooseHabitat(state,candidates,{sample,wet,cover=()=>0,prey=[],threats=[],hour=12,territory=4,roaming=false}){
+ const p=state.position,home=state.home;let best=null,score=-Infinity,reasons=null;
  for(const q of candidates){
-  if(!vec(q)||dist(home,q)>territory||!wet(q.x,q.y,q.z))continue;
+  if(!vec(q)||dist(home,q)>territory*(roaming?1+2*clamp(state.hunger):1)||!wet(q.x,q.y,q.z))continue;
   const n=Math.max(1,Math.ceil(dist(p,q)/.10));
   if(!Array.from({length:n},(_,i)=>(i+1)/n).every(t=>wet(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,p.z+(q.z-p.z)*t)))continue;
   const env=sample(q.x,q.y,q.z),b=biologyProfile(state.species,state.length,env,hour);
   const threat=threats.reduce((m,t)=>t.length>state.length*2.5?Math.max(m,clamp(1-dist(q,t)/2.5)):m,0);
   const food=prey.reduce((m,t)=>edible(state.length,t)?Math.max(m,clamp(1-dist(q,t)/2.4)):m,0);
-  const v=2.8*b.oxygen+1.0*b.thermal+b.coverWeight*clamp(cover(q.x,q.y,q.z))+.65*food-2.1*threat-.14*dist(p,q);
-  if(v>score){best={...q};score=v;}
+  const factors={oxygen:2.8*b.oxygen,temperature:b.thermal,cover:b.coverWeight*clamp(cover(q.x,q.y,q.z)),prey:(.65+1.8*clamp(state.hunger))*food,threat:-2.1*threat,travel:-.14*dist(p,q)};
+  const v=Object.values(factors).reduce((a,b)=>a+b,0);
+  if(v>score){best={...q};score=v;reasons=factors;}
  }
- return best?{target:best,score}:null;
+ return best?{target:best,score,reasons}:null;
 }
 export function createIndividualBiology({key,species,length,sex='unknown',home,position=home}){
  if(!key||!vec(home)||!vec(position)||!Number.isFinite(length)||length<=0)throw RangeError('Invalid individual');

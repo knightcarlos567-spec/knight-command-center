@@ -19,6 +19,9 @@ jobs:
       - run: |
           for f in bass-lake/*.mjs; do node --check "$f"; done
           node bass-lake/food-nursery.test.mjs
+          node bass-lake/life-history.test.mjs
+          node bass-lake/behavior-intelligence.test.mjs
+          node bass-lake/scenario-forecast.test.mjs
           node bass-lake/bass-cadence.test.mjs
           node bass-lake/crappie-aggregation.test.mjs
           node --test bass-lake/ecosystem-stability.test.mjs

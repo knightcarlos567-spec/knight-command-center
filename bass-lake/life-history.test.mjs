@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {cohort,stage,advanceCohort} from './life-history.mjs';
+const adult=cohort('bluegill',3,0,10);
+assert.equal(stage(adult),'adult');
+const env={temp:24,food:1,oxygen:7,nursery:1,capacity:5,year:3};
+const a=advanceCohort(adult,1,env);
+assert(a.cohort.length>adult.length);
+assert.equal(a.offspring.count,5);
+assert.equal(a.offspring.generation,1);
+assert.equal(stage(a.offspring),'fry');
+assert.equal(advanceCohort(a.cohort,1,env).offspring,null);
+assert.equal(advanceCohort(adult,1,{...env,oxygen:1}).offspring,null);
+assert.equal(advanceCohort(adult,1,{...env,temp:8}).offspring,null);
+assert.equal(advanceCohort(adult,1,{...env,nursery:0}).offspring,null);
