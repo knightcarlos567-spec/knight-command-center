@@ -42,5 +42,24 @@ export function compactFishAsset(T,species){
  return {scene,animations:[new T.AnimationClip('Swim',1,[track]),new T.AnimationClip('Idle',1,[idle])]};
 }
 export function compactCrayfishAsset(T){
- const scene=new T.Group(),g=new T.SphereGeometry(1,8,5);g.scale(.20,.09,.50);g.translate(0,.09,0);scene.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x855742,roughness:.9})));return {scene};
+ // One batched, vertex-colored mesh so the existing instanced bottom-forage
+ // renderer can still draw the entire animal in a single draw call.
+ const pos=[],idx=[],colors=[],shell=[.43,.22,.13],joint=[.28,.14,.085],edge=[.55,.30,.17],dark=[.12,.08,.05];
+ function append(g,color){const p=g.attributes.position,n=pos.length/3;for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));const q=.88+.12*Math.sin(i*1.73);colors.push(...color.map(c=>c*q));}for(const i of g.index?.array??Array.from({length:p.count},(_,i)=>i))idx.push(n+i);g.dispose();}
+ function oval(x,y,z,w,h,l,color){const g=new T.SphereGeometry(1,6,4);g.scale(w,h,l);g.translate(x,y,z);append(g,color)}
+ function limb(a,b,r1,r2,color){const u=new T.Vector3(...a),v=new T.Vector3(...b),d=v.clone().sub(u);const g=new T.CylinderGeometry(r2,r1,d.length(),5,1,true);g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()));g.translate(...u.add(v).multiplyScalar(.5).toArray());append(g,color)}
+ oval(0,.115,.13,.135,.105,.205,shell);oval(0,.11,.28,.098,.077,.105,edge);
+ for(let i=0;i<5;i++)oval(0,.082-i*.006,-.076-i*.068,.114-i*.011,.070-i*.006,.065,i%2?joint:shell);
+ for(const s of [-1,0,1])oval(s*.065,.030,-.444,.069,.019,.085,edge);
+ for(const s of [-1,1]){
+  oval(s*.075,.157,.287,.018,.021,.021,dark);
+  limb([s*.066,.14,.32],[s*.11,.16,.42],.009,.006,joint);
+  limb([s*.11,.16,.42],[s*.28,.13,.49],.006,.003,joint);
+  for(let i=0;i<4;i++){const z=.19-i*.085,root=[s*.095,.085,z],knee=[s*(.19-i*.006),.055,z-.036],foot=[s*(.255-i*.012),.012,z-.095];limb(root,knee,.015,.009,edge);limb(knee,foot,.009,.004,joint);}
+  const elbow=[s*.20,.075,.16],wrist=[s*.247,.080,.31];
+  limb([s*.105,.092,.22],elbow,.033,.024,shell);limb(elbow,wrist,.028,.022,edge);oval(s*.257,.077,.35,.054,.037,.085,shell);
+  for(const f of [-1,1]){const base=[s*(.257+f*.026),.075,.39],tip=[s*(.257+f*.041),.065,.49],end=[s*(.257+f*.014),.064,.515];limb(base,tip,.022,.011,edge);limb(tip,end,.011,.003,joint);}
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+ const scene=new T.Group();scene.add(new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.82})));return {scene};
 }

@@ -3,7 +3,7 @@ import * as T from './vendor/three.module.js';
 import {buildBertha} from './bertha-hero-asset.mjs';
 import {buildNaturalBass} from './natural-bass-asset.mjs';
 import {buildLegendFish,heroSpecies} from './legend-fish-assets.mjs';
-import {compactFishAsset,compactFishGeometry} from './compact-fish-model.mjs';
+import {compactFishAsset,compactFishGeometry,compactCrayfishAsset} from './compact-fish-model.mjs';
 
 const audit=(name,asset)=>{
  let count=0,triangles=0;
@@ -43,7 +43,18 @@ fin.geometry.computeBoundingBox();
 assert.ok(fin.geometry.boundingBox.max.x>bigSize.x*.43||fin.geometry.boundingBox.min.x<-bigSize.x*.43,'Fin extends out from torso');
 assert.ok(body.children.some(o=>o.material?.name==='BerthaMouthInterior'),'Mouth lining preserved');
 for(const stage of [{stage2:false},{stage2:true,stage3:true,stage4:false},{stage2:true,stage3:true,stage4:true,stage5:false}])audit('Bertha compatibility '+JSON.stringify(stage),buildBertha(T,stage));
-for(const species of heroSpecies)audit(species,buildLegendFish(T,species));
+for(const species of heroSpecies){
+ const asset=buildLegendFish(T,species);audit(species,asset);
+ const scene=asset.scene,body=scene.getObjectByName('LegendBody');
+ if(species==='bluegill'||species==='black-crappie-preview'){
+  const a=body.getObjectByName('SpinyDorsal').geometry.attributes.position,b=body.getObjectByName('SoftDorsal').geometry.attributes.position;
+  assert.ok(new T.Vector3().fromBufferAttribute(a,a.count-1).distanceTo(new T.Vector3().fromBufferAttribute(b,6))<1e-6,'Connected panfish dorsal sections');
+ }
+ if(species==='bluegill')assert.ok(body.getObjectByName('OpercularFlap1')&&body.getObjectByName('OpercularFlap-1'),'Structural opercular flaps');
+ if(species==='channel-catfish')assert.equal(body.children.filter(o=>o.name==='Barbel').length,8,'Eight catfish barbels');
+ if(species==='common-carp')assert.equal(body.children.filter(o=>o.name==='Barbel').length,4,'Four carp barbels');
+ if(species==='rainbow-trout'||species==='channel-catfish')assert.ok(body.getObjectByName('Adipose'),'Adipose fin preserved');
+}
 const compact=['largemouth-bass','bluegill','black-crappie-preview','channel-catfish','rainbow-trout','common-carp','shad','shiner'];
 for(const species of compact){
  const asset=compactFishAsset(T,species);
@@ -61,4 +72,9 @@ for(const species of compact){
 }
 const shad=compactFishGeometry(T,'shad'),shiner=compactFishGeometry(T,'shiner');
 assert.ok(shad.boundingBox.max.y>shiner.boundingBox.max.y,'Forage species have distinct body/dorsal shapes');
+const cray=compactCrayfishAsset(T);audit('Compact crayfish',cray);
+assert.equal(cray.scene.children.length,1,'Crayfish remains batchable as one mesh');
+const cg=cray.scene.children[0].geometry;
+assert.ok(cg.index.count/3<1000,'Crayfish phone-safe triangle budget');
+assert.ok(cg.boundingBox.max.x>.28&&cg.boundingBox.min.x<-.28,'Claws and legs exceed carapace width');
 console.log('Species anatomy: mesh integrity, trophy girth, mouth, fin, texture, compact eye anchoring and forage profiles passed');

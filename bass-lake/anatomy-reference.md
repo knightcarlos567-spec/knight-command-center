@@ -22,4 +22,12 @@ Sources:
 
 Shad and shiner taxonomic identities require confirmation; do not silently relabel the simulation. Trophy weights are authored scenarios, not measured specimens.
 ## View acceptance checklist
-For each species: side silhouette, frontal jaw and eye placement, dorsal cross-section, three-quarter fin attachment, close-up skin, swimming sequence. Side references above are identified; matched photographic frontal and overhead specimens are NOT yet verified. Cross sections remain artist estimates until those references are obtained. No claim of completed multi-angle reference acquisition or photorealism. 
+For each species: side silhouette, frontal jaw and eye placement, dorsal cross-section, three-quarter fin attachment, close-up skin, swimming sequence. Side references above are identified; matched photographic frontal and overhead specimens are NOT yet verified. Cross sections remain artist estimates until those references are obtained. No claim of completed multi-angle reference acquisition or photorealism.
+## Species silhouette refinement
+Additional diagnostic references (not copied assets):
+- Missouri Department of Conservation: https://mdc.mo.gov/discover-nature/field-guide/black-crappie — joined dorsal sections, concave head, 7–8 dorsal spines.
+- Missouri Department of Conservation: https://mdc.mo.gov/discover-nature/field-guide/bluegill — distinct opercular flap, ten spines and pointed pectorals.
+- Missouri Department of Conservation: https://mdc.mo.gov/discover-nature/field-guide/common-carp — long dorsal fin, barbels.
+- Missouri Department of Conservation: https://mdc.mo.gov/magazines/missouri-conservationist/2023-02/wild-guide-rainbow-trout — adipose fin, fine scales, spots.
+- Florida Museum: https://www.floridamuseum.ufl.edu/discover-fish/florida-fishes-gallery/largemouth-bass/ — adult jaw, pigmentation, body profile.
+Original procedural skin and estimated cross-sections remain artistic reconstructions. Offline side and front-quarter render checks exposed uniform tail shapes, separated panfish dorsal sections, flattened fins and mismatched compact eyes; the release changes address those defects, not photographic accuracy. Final live-browser, physical mobile-device and multi-angle photo comparisons remain separate acceptance gates.
