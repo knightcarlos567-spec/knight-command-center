@@ -8,25 +8,25 @@ const P={
  'rainbow-trout':{w:[.018,.051,.080,.090,.076,.046,.023],h:[.019,.065,.113,.133,.109,.065,.027],color:[.68,.72,.66],back:[.24,.36,.28],belly:[.88,.89,.83],eye:[.14,.38,.013],fork:.046,rate:1.1}
 };
 const knots=[0,.11,.25,.43,.62,.81,1],clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)},gauss=x=>Math.exp(-x*x);
-function interp(values,t){let i=0;while(i<knots.length-2&&t>knots[i+1])i++;const u=clamp((t-knots[i])/(knots[i+1]-knots[i]));return mix(values[i],values[i+1],u)}
+function interp(values,t){let i=0;while(i<knots.length-2&&t>knots[i+1])i++;const u=clamp((t-knots[i])/(knots[i+1]-knots[i]));const a=values[i],b=values[i+1],d=(b-a)/(knots[i+1]-knots[i]),m0=i===0?d:(b-values[i-1])/(knots[i+1]-knots[i-1]),m1=i===knots.length-2?d:(values[i+2]-a)/(knots[i+2]-knots[i]);const h=knots[i+1]-knots[i];return Math.max(.008,(2*u**3-3*u*u+1)*a+(u**3-2*u*u+u)*h*m0+(-2*u**3+3*u*u)*b+(u**3-u*u)*h*m1)}
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7+13.9)*43758.5453;return n-Math.floor(n)};
 function noise(x,y){const i=Math.floor(x),j=Math.floor(y),u=smooth(0,1,x-i),v=smooth(0,1,y-j);return mix(mix(hash(i,j),hash(i+1,j),u),mix(hash(i,j+1),hash(i+1,j+1),u),v)}
 export const heroSpecies=Object.freeze(Object.keys(P));
 export function heroSection(species,t){const p=P[species];if(!p)throw Error('Unknown hero species '+species);return {w:interp(p.w,t),h:interp(p.h,t)}}
 function skin(T,species,p){
- const W=512,H=256,data=new Uint8Array(W*H*4),bump=new Uint8Array(data.length),cat=species==='channel-catfish',blue=species==='bluegill',crap=species==='black-crappie-preview',carp=species==='common-carp',trout=species==='rainbow-trout';
+ const W=1024,H=512,data=new Uint8Array(W*H*4),bump=new Uint8Array(data.length),cat=species==='channel-catfish',blue=species==='bluegill',crap=species==='black-crappie-preview',carp=species==='common-carp',trout=species==='rainbow-trout';
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
   const t=(i+.5)/W,a=(j+.5)/H*Math.PI*2,y=Math.cos(a),flank=Math.abs(Math.sin(a)),back=smooth(.05,.95,y),belly=smooth(.05,.95,-y),body=smooth(.19,.30,t)*(1-smooth(.85,.98,t)),n=noise(t*32,j/H*35),n2=noise(t*78,j/H*93);
   let c=p.color.map((v,k)=>mix(mix(v,p.back[k],back*.85),p.belly[k],belly*.86));
   const field=noise(t*20,j/H*25),cellX=t*(carp?39:trout?100:60),cellY=j/H*(carp?23:trout?62:38),row=Math.floor(cellY),xx=(cellX+.5*(row%2))%1,yy=cellY%1,r=Math.hypot((xx-.20)*.9,(yy-.5)*1.1),rim=(1-smooth(.025,.10,Math.abs(r-.46)))*smooth(.12,.45,xx);
-  const scales=cat?0:body,pattern=(n-.5)*.13+(n2-.5)*.07-scales*rim*(carp?.17:.065);
+  const scales=cat?0:body,plate=smooth(.12,.8,xx)*(1-smooth(.38,.56,r)),seed=hash(Math.floor(cellX+.5*(row%2)),row),pattern=(n-.5)*.10+(n2-.5)*.045+scales*((seed-.5)*.12+plate*.10-rim*(carp?.23:.13));
   if(blue){const bar=gauss(Math.sin(t*26+noise(t*12,j/H*5)*.55)/.35)*body*flank;c=c.map(v=>v*(1-.24*bar));const ear=gauss((t-.265)/.029)*gauss((y-.16)/.30)*flank,cheek=gauss((t-.17)/.09)*flank; c=c.map((v,k)=>mix(mix(v,[.31,.53,.57][k],cheek*.43),[.035,.047,.039][k],ear*.96));}
-  if(crap){const blot=smooth(.56,.80,field*.65+n*.35)*body*flank;c=c.map(v=>v*(1-.72*blot));}
+  if(crap){const blot=smooth(.53,.76,field*.45+n*.35+n2*.20)*body*flank;c=c.map(v=>v*(1-.72*blot));}
   if(trout){const pink=gauss((y+.05)/.32)*flank*smooth(.04,.20,t)*(1-smooth(.86,1,t)),spot=smooth(.74,.88,n2)*smooth(-.55,.1,y)*smooth(.06,.16,t);c=c.map((v,k)=>mix(v,[.72,.36,.46][k],pink*.60)*(1-.70*spot));}
   if(cat){const dots=smooth(.77,.91,n2)*body*flank;c=c.map(v=>v*(1-.23*dots));}
   if(carp)c=c.map((v,k)=>v*(1+.10*(field-.5))+.018*body*(k===0?1:0));
   const gill=gauss((t-(.25-.035*y))/.009)*flank;c=c.map(v=>clamp(v*(1+pattern-.19*gill)));
-  const k=(j*W+i)*4;data.set([...c.map(v=>Math.round(v*255)),255],k);const b=Math.round(255*clamp(.5+scales*(.035*(xx-.5)-.095*rim)+.012*(n2-.5)));bump.set([b,b,b,255],k);
+  const k=(j*W+i)*4;data.set([...c.map(v=>Math.round(v*255)),255],k);const b=Math.round(255*clamp(.5+scales*(.12*plate-.14*rim)+.012*(n2-.5)));bump.set([b,b,b,255],k);
  }
  function tex(bytes,srgb){const t=new T.DataTexture(bytes,W,H,T.RGBAFormat);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
  return {map:tex(data,true),bumpMap:tex(bump,false)};
@@ -62,6 +62,6 @@ export function buildLegendFish(T,species){
   const gill=Array.from({length:20},(_,i)=>{const u=i/19,a=s*(.39+2.34*u),t=.255+.037*Math.sin(Math.PI*u),q=point(t,a);q[0]+=s*.0008;return q});tube(gill,.00065,mouthMat,'GillCover');
   if(cat||carp){const barbels=cat?[[.052,-.013,.145],[.026,.021,.065],[.025,-.030,.083],[.011,-.038,.064]]:[[.028,-.018,.050],[.015,-.022,.035]];for(const [x,y,len] of barbels){const z=.463; tube([[s*x,y,z],[s*(x+len*.32),y-.011,z-len*.12],[s*(x+len*.55),y-.035,z-len*.67]],cat?.0015:.0013,lipMat,'Barbel');}}
  }
- const swim=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.25,.5,.75,1],[0,.15*p.rate,0,-.15*p.rate,0]),idle=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.5,1],[0,.035*p.rate,0]);
+ const swim=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.125,.25,.375,.5,.625,.75,.875,1],[0,.106,.15,.106,0,-.106,-.15,-.106,0].map(v=>v*p.rate)),idle=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.25,.5,.75,1],[0,.025,0,-.025,0].map(v=>v*p.rate));
  return {scene,tail,animations:[new T.AnimationClip('Swim',1,[swim]),new T.AnimationClip('Idle',1,[idle])]};
 }
