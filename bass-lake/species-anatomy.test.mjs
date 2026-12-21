@@ -85,6 +85,15 @@ for(const species of compact){
  }
 }
 const shad=compactFishGeometry(T,'shad'),shiner=compactFishGeometry(T,'shiner');
+// R160's instanced renderer cannot use individual Mesh morph weights.
+// The forage-school path must use static compactFishGeometry, not compactFishAsset.
+for(const g of [shad,shiner]){
+ const batch=new T.InstancedMesh(g,new T.MeshStandardMaterial(),4);
+ assert.equal(Object.keys(batch.geometry.morphAttributes).length,0,'Batched forage must not require individual morph influences');
+ assert.ok(batch.isInstancedMesh);
+ batch.dispose();
+}
+
 assert.ok(shad.boundingBox.max.y>shiner.boundingBox.max.y,'Forage species have distinct body/dorsal shapes');
 const cray=compactCrayfishAsset(T);audit('Compact crayfish',cray);
 assert.equal(cray.scene.children.length,1,'Crayfish remains batchable as one mesh');
