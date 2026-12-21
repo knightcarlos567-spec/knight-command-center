@@ -7,11 +7,11 @@ import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {stepCrayfish,forageCentre} from './bottom-forage.mjs';
 import {createForageRecruitment,selectRecruitPoint} from './forage-recruitment.mjs';
-import {cohort,profiles,stage} from './life-history.mjs';
+import {cohort,profiles,stage,advanceCohort} from './life-history.mjs';
 import {stepCoverFish} from './forage-behavior.mjs';
 import {planSpeciesRoutes,habitatRoutePoint,stepSpeciesRoute,speciesPointSafe} from './species-routes.mjs';
 
-export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish=false,abundant=false,advancedBiology=false,cover=[],foodField=null,camera=null,ecosystem=false,world=null,phoneSafe=false}){
+export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,batchCrayfish=false,abundant=false,advancedBiology=false,cover=[],foodField=null,camera=null,ecosystem=false,world=null,phoneSafe=false,environmentSample=null}){
  const loader=new GLTFLoader();
  const [blue,cray]=phoneSafe?[compactFishAsset(T,'bluegill'),compactCrayfishAsset(T)]:await Promise.all([loader.loadAsync('../forage-intake/bluegill.glb'),loader.loadAsync('../forage-intake/crayfish-base.glb')]);
  const materialCache=new Map();
@@ -126,7 +126,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
   if(![.25,.5,.75,1].every(s=>clear(a,p.x+(next.x-p.x)*s,p.y+(next.y-p.y)*s,p.z+(next.z-p.z)*s)))return false;
   a.actor.position.set(next.x,next.y,next.z);a.suction=.12;a.velocity={x:dx*k/Math.max(.01,dt),y:dy*k/Math.max(.01,dt),z:dz*k/Math.max(.01,dt)};updateCrayfishBatch();return true;
  }
- let ticks=0;
+ let ticks=0,lifeClock=0;
  function update(dt){
   const delta=Math.min(.1,Math.max(0,dt));ticks++;
   for(const a of animals){
@@ -162,6 +162,20 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
    position(a,delta);a.mixer?.update(delta);
   }
   if(ecosystem)recruitment.update(delta,recruit);
+  if(advancedBiology&&environmentSample){
+   lifeClock+=delta;
+   if(ticks%120===0){
+    for(const a of animals){
+     if(!a.alive||legendFor(a.id))continue;
+     const p=a.actor.position,e=environmentSample(p.x,p.y,p.z);
+     const old=a.length;
+     const result=advanceCohort(a.life,Math.min(1,lifeClock/86400),{food:a.foodTarget?.id?.length? .8:.4,oxygen:e.oxygenMgL??6,temp:e.temperatureC??20,nursery:0});
+     a.life=result.cohort;a.length=a.life.length;
+     if(old>0)a.actor.scale.multiplyScalar(a.length/old);
+    }
+    lifeClock=0;
+   }
+  }
   updateCrayfishBatch();
  }
  return {update,capture,drawToward,inspectionActor:key=>animals.find(a=>a.id===key&&a.alive)?.actor??null,inspectionTarget:key=>{const a=animals.find(a=>a.id===key&&a.alive);return a?{x:a.actor.position.x,y:a.actor.position.y,z:a.actor.position.z,yaw:a.actor.rotation.y,length:a.length,mode:a.mode}:null},prey:()=>animals.filter(a=>a.alive&&!legendFor(a.id)).map(a=>({id:a.id,species:a.species,length:a.length,...forageCentre(a.species,a.actor.position,a.length),velocity:{...a.velocity}})),setPredators:p=>{if(advancedBiology)predators=p;},metrics:()=>({ticks,abundant,advancedBiology,alarmTicks,initialCount,captures,recruits:recruitment.snapshot().recruits,pendingRecruits:recruitment.snapshot().pending,counts:{bluegill:animals.filter(a=>a.alive&&a.species==='bluegill').length,crayfish:animals.filter(a=>a.alive&&a.species==='crayfish').length},allSafe:animals.filter(a=>a.alive).every(a=>advancedBiology?clear(a,a.actor.position.x,a.actor.position.y,a.actor.position.z):speciesPointSafe(a.route,habitatRoutePoint(a.route,a.phase,ground),ground,blocked)),prey:animals.filter(a=>a.alive).map(a=>({id:a.id,species:a.species,length:a.length,...forageCentre(a.species,a.actor.position,a.length),velocity:{...a.velocity}})),animals:animals.filter(a=>a.alive).map(a=>({id:a.id,species:a.species,length:a.length,ageYears:a.life.age,lifeStage:stage(a.life),generation:a.life.generation,alarm:a.alarm,mode:a.mode,position:a.actor.position.toArray(),travel:a.travel,animationTime:a.mixer?.time??null,route:a.route,groundClearance:a.actor.position.y-ground(a.actor.position.x,a.actor.position.z)})),crayfishRenderObjects:crabBatch?1:crustaceans.length,crayfishRenderedInstances:crabBatch?crabBatch.count:crustaceans.length,bluegillAnimation:swim.name,crayfishStatus:'generic mesh; bottom browsing, backward escape and shelter; no articulated legs',credits:['Bluegill by vinish.dev · CC BY 4.0 · https://vinish.dev/free-3d-models/freshwater-fish','Crayfish adaptation base · Mint · CC0']})};
