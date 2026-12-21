@@ -1,6 +1,6 @@
 import {membraneMaterial} from './fish-surface-detail.mjs';
 import {faceField,jawLine} from './bertha-face.mjs?v=species-anatomy-2';
-import {berthaSkinMaps} from './bertha-skin-maps.mjs?v=realism-4';
+import {berthaSkinMaps} from './bertha-skin-maps.mjs?v=realism-5';
 // Dedicated one-metre Big Bertha artist model; actual actor retains its scenario length.
 // The mesh follows a largemouth's compressed body, protruding lower jaw,
 // long maxilla, opercular plate, spiny/soft dorsal and swept paired fins.

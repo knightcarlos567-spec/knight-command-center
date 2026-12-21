@@ -3,6 +3,7 @@ import * as T from './vendor/three.module.js';
 import {buildBertha} from './bertha-hero-asset.mjs';
 import {buildNaturalBass} from './natural-bass-asset.mjs';
 import {buildLegendFish,heroSpecies} from './legend-fish-assets.mjs';
+import {skinNormalTexture} from './fish-skin-relief.mjs';
 import {createAdditionalFish} from './additional-fish.mjs';
 import {compactFishAsset,compactFishGeometry,compactCrayfishAsset} from './compact-fish-model.mjs';
 
@@ -39,7 +40,13 @@ const jaw=skin.geometry.attributes.berthaJaw;
 assert.ok(jaw.array.includes(0)&&jaw.array.includes(1)&&jaw.array.every(x=>x===0||x===1),'Independent upper/lower jaw skin preserved');
 assert.equal(skin.material.map.image.width,1024);
 assert.equal(skin.material.map.image.height,512);
-assert.ok(skin.material.bumpMap&&skin.material.roughnessMap,'Independent texture channels');
+function auditRelief(m,scaled=true){
+ assert.ok(m.normalMap&&m.roughnessMap&&m.map,'Independent tangent normal, albedo and roughness channels');const {data,width,height}=m.normalMap.image;assert.equal(data.length,width*height*4);let varied=0;for(let i=0;i<data.length;i+=4){if(Math.abs(data[i]-128)>3||Math.abs(data[i+1]-128)>3)varied++;assert.ok(data[i+2]>=220,'Bounded skin normal relief');}if(scaled)assert.ok(varied>width*height*.015,'Scale relief varies spatially');else assert.ok(varied<width*height*.10,'Scaleless skin remains smooth');
+ assert.equal(m.normalMap.colorSpace,T.NoColorSpace);assert.equal(m.normalMap.wrapT,T.RepeatWrapping);
+}
+auditRelief(skin.material);
+auditRelief(adult.scene.getObjectByName('BassBody').children.find(o=>o.material?.name==='Skin_Bass').material);
+const flat=skinNormalTexture(T,new Uint8Array(4*4*4).fill(128),4,4);assert.deepEqual([...flat.image.data.slice(0,4)],[128,128,255,255],'Flat heightfield has an upward tangent-space normal');
 const fin=body.children.find(o=>o.material?.name==='Fin_Bass_pectoral');
 assert.ok(fin&&fin.geometry.attributes.color,'Paired curved fin membrane');
 function membrane(o){assert.ok(o.material.userData.anatomicalMembrane&&o.geometry.attributes.uv&&o.material.transparent&&!o.material.depthWrite,'Mapped translucent fin with depth-tested membrane');const data=o.material.map.image.data;let lo=255,hi=0;for(let i=3;i<data.length;i+=4){lo=Math.min(lo,data[i]);hi=Math.max(hi,data[i])}assert.ok(lo<170&&hi>210,'Separate ray and webbing opacity');}
@@ -50,14 +57,17 @@ assert.ok(body.children.some(o=>o.material?.name==='BerthaMouthInterior'),'Mouth
 for(const stage of [{stage2:false},{stage2:true,stage3:true,stage4:false},{stage2:true,stage3:true,stage4:true,stage5:false}])audit('Bertha compatibility '+JSON.stringify(stage),buildBertha(T,stage));
 for(const species of heroSpecies){
  const asset=buildLegendFish(T,species);audit(species,asset);
- const scene=asset.scene,body=scene.getObjectByName('LegendBody');
+ const scene=asset.scene,body=scene.getObjectByName('LegendBody');auditRelief(body.getObjectByName('LegendSkinMesh').material,species!=='channel-catfish');
  membrane(body.getObjectByName('LegendTail').getObjectByName('Caudal'));
  const clone=scene.clone(true),mixer=new T.AnimationMixer(clone),swim=asset.animations[0];mixer.clipAction(swim).play();mixer.update(swim.duration*.25);
  const sk=clone.getObjectByName('LegendSkinMesh'),tail=clone.getObjectByName('LegendTail');
  assert.ok(sk.morphTargetInfluences[1]>.90,'Detailed '+species+' trunk flex is applied to cloned actor');
- const p=sk.geometry.attributes.position;let rear=-1;for(let i=0;i<p.count;i++)if(Math.abs(p.getZ(i)+.38)<1e-5){rear=i;break}
+ assert.ok(sk.morphTargetInfluences[2]>.45&&sk.morphTargetInfluences[2]<.55,'Independent gill respiration');for(const side of [-1,1])assert.equal(clone.getObjectByName('GillCover'+side).morphTargetInfluences[0],sk.morphTargetInfluences[2],'Gill seams move with respiration');
+ assert.ok(sk.geometry.morphAttributes.position[2].array.every(x=>Math.abs(x)<.004),'Subtle bounded opercular expansion');
+ const p=sk.geometry.attributes.position;assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>p.getZ(i)>.49&&Math.abs(p.getX(i))<1e-6&&Math.abs(p.getY(i))<1e-6),'Rounded snout apex, not a flat cap');assert.ok(body.getObjectByName('FrontJawSeam'),'Jaw line continues across muzzle');let rear=-1;for(let i=0;i<p.count;i++)if(Math.abs(p.getZ(i)+.38)<1e-5){rear=i;break}
  assert.ok(rear>=0);const v=sk.getVertexPosition(rear,new T.Vector3());assert.ok(Math.abs((v.x-p.getX(rear))-tail.position.x)<1e-5,'Caudal root follows trunk wave');
  assert.ok(asset.animations[1].duration>swim.duration,'Detailed idle cadence distinct');
+ const rest=scene.clone(true),restMixer=new T.AnimationMixer(rest);restMixer.clipAction(asset.animations[1]).play();restMixer.update(asset.animations[1].duration*.25);assert.ok(rest.getObjectByName('LegendSkinMesh').morphTargetInfluences[2]>.95,'Resting fish still exchange water across gills');
  if(species==='bluegill'||species==='black-crappie-preview'){
   const a=body.getObjectByName('SpinyDorsal').geometry.attributes.position,b=body.getObjectByName('SoftDorsal').geometry.attributes.position;
   assert.ok(new T.Vector3().fromBufferAttribute(a,a.count-1).distanceTo(new T.Vector3().fromBufferAttribute(b,6))<1e-6,'Connected panfish dorsal sections');
