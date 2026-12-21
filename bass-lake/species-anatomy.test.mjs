@@ -44,8 +44,7 @@ function auditRelief(m,scaled=true){
  assert.ok(m.normalMap&&m.roughnessMap&&m.map,'Independent tangent normal, albedo and roughness channels');const {data,width,height}=m.normalMap.image;assert.equal(data.length,width*height*4);let varied=0;for(let i=0;i<data.length;i+=4){if(Math.abs(data[i]-128)>3||Math.abs(data[i+1]-128)>3)varied++;assert.ok(data[i+2]>=220,'Bounded skin normal relief');}if(scaled)assert.ok(varied>width*height*.015,'Scale relief varies spatially');else assert.ok(varied<width*height*.10,'Scaleless skin remains smooth');
  assert.equal(m.normalMap.colorSpace,T.NoColorSpace);assert.equal(m.normalMap.wrapT,T.RepeatWrapping);
 }
-auditRelief(skin.material);
-auditRelief(adult.scene.getObjectByName('BassBody').children.find(o=>o.material?.name==='Skin_Bass').material);
+for(const material of [skin.material,adult.scene.getObjectByName('BassBody').children.find(o=>o.material?.name==='Skin_Bass').material]){assert.ok(material.bumpMap&&material.roughnessMap&&!material.normalMap,'Split-jaw skin retains continuous derivative relief; no tangent seam');assert.equal(material.bumpMap.image.width,1024);}
 const flat=skinNormalTexture(T,new Uint8Array(4*4*4).fill(128),4,4);assert.deepEqual([...flat.image.data.slice(0,4)],[128,128,255,255],'Flat heightfield has an upward tangent-space normal');
 const fin=body.children.find(o=>o.material?.name==='Fin_Bass_pectoral');
 assert.ok(fin&&fin.geometry.attributes.color,'Paired curved fin membrane');
@@ -54,7 +53,7 @@ membrane(fin);
 fin.geometry.computeBoundingBox();
 assert.ok(fin.geometry.boundingBox.max.x>bigSize.x*.43||fin.geometry.boundingBox.min.x<-bigSize.x*.43,'Fin extends out from torso');
 assert.ok(body.children.some(o=>o.material?.name==='BerthaMouthInterior'),'Mouth lining preserved');
-for(const stage of [{stage2:false},{stage2:true,stage3:true,stage4:false},{stage2:true,stage3:true,stage4:true,stage5:false}])audit('Bertha compatibility '+JSON.stringify(stage),buildBertha(T,stage));
+for(const stage of [{stage2:false},{stage2:true,stage3:true,stage4:false},{stage2:true,stage3:true,stage4:true,stage5:false}]){const a=buildBertha(T,stage);audit('Bertha compatibility '+JSON.stringify(stage),a);if(stage.stage4)auditRelief(a.scene.getObjectByName('BassBody').children.find(o=>o.material?.name==='Skin_Bass').material);}
 for(const species of heroSpecies){
  const asset=buildLegendFish(T,species);audit(species,asset);
  const scene=asset.scene,body=scene.getObjectByName('LegendBody');auditRelief(body.getObjectByName('LegendSkinMesh').material,species!=='channel-catfish');

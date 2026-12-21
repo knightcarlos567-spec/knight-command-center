@@ -1,9 +1,9 @@
-import {skinNormalTexture} from './fish-skin-relief.mjs?v=realism-5';
+import {skinNormalTexture} from './fish-skin-relief.mjs?v=realism-5b';
 import {faceField} from './bertha-face.mjs?v=species-anatomy-2';
 // Original authored texture atlas, not a photograph. Independent albedo,
 // micro-relief and roughness maps, with deterministic scale-level variation.
 // A single 1024 x 512 atlas per channel keeps the mobile texture budget bounded.
-export function berthaSkinMaps(T,section,{stage4=false,variant='trophy'}={}){
+export function berthaSkinMaps(T,section,{stage4=false,stage5=false,variant='trophy'}={}){
  const adult=variant==='adult',W=1024,H=512,albedo=new Uint8Array(W*H*4),height=new Uint8Array(W*H*4),rough=new Uint8Array(W*H*4);
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
  const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7+31.73)*43758.5453123;return n-Math.floor(n)};
@@ -58,5 +58,8 @@ export function berthaSkinMaps(T,section,{stage4=false,variant='trophy'}={}){
  // Blend the longitudinal dorsal seam on all maps without a visible hard join.
  for(const data of [albedo,height,rough])for(let y=0;y<4;y++){const w=(4-y)/8;for(let x=0;x<W;x++)for(let k=0;k<3;k++){const a=(y*W+x)*4+k,b=((H-1-y)*W+x)*4+k,lo=data[a],hi=data[b];data[a]=Math.round(mix(lo,hi,w));data[b]=Math.round(mix(hi,lo,w));}}
  function texture(data,srgb=false){const t=new T.DataTexture(data,W,H,T.RGBAFormat);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;}
- return {map:texture(albedo,true),...(stage4?{normalMap:skinNormalTexture(T,height,W,H,{strength:adult?.90:1.05}),normalScale:new T.Vector2(.92,.92)}:{bumpMap:texture(height)}),roughnessMap:texture(rough)};
+ // A split-jaw surface has duplicate tangent frames along the animated seam.
+ // Its derivative bump field is continuous across those frames in WebKit;
+ // a tangent-space normal map produced a false specular band at that seam.
+ return {map:texture(albedo,true),...(stage4&&!stage5?{normalMap:skinNormalTexture(T,height,W,H,{strength:adult?.90:1.05}),normalScale:new T.Vector2(.92,.92)}:{bumpMap:texture(height)}),roughnessMap:texture(rough)};
 }
