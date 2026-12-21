@@ -14,7 +14,7 @@ function noise(x,y){const i=Math.floor(x),j=Math.floor(y),u=smooth(0,1,x-i),v=sm
 export const heroSpecies=Object.freeze(Object.keys(P));
 export function heroSection(species,t){const p=P[species];if(!p)throw Error('Unknown hero species '+species);return {w:interp(p.w,t),h:interp(p.h,t)}}
 function skin(T,species,p){
- const W=1024,H=512,data=new Uint8Array(W*H*4),bump=new Uint8Array(data.length),cat=species==='channel-catfish',blue=species==='bluegill',crap=species==='black-crappie-preview',carp=species==='common-carp',trout=species==='rainbow-trout';
+ const W=1024,H=512,data=new Uint8Array(W*H*4),bump=new Uint8Array(data.length),rough=new Uint8Array(data.length),cat=species==='channel-catfish',blue=species==='bluegill',crap=species==='black-crappie-preview',carp=species==='common-carp',trout=species==='rainbow-trout';
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
   const t=(i+.5)/W,a=(j+.5)/H*Math.PI*2,y=Math.cos(a),flank=Math.abs(Math.sin(a)),back=smooth(.05,.95,y),belly=smooth(.05,.95,-y),body=smooth(.19,.30,t)*(1-smooth(.85,.98,t)),n=noise(t*32,j/H*35),n2=noise(t*78,j/H*93);
   let c=p.color.map((v,k)=>mix(mix(v,p.back[k],back*.85),p.belly[k],belly*.86));
@@ -26,10 +26,10 @@ function skin(T,species,p){
   if(cat){const dots=smooth(.77,.91,n2)*body*flank;c=c.map(v=>v*(1-.23*dots));}
   if(carp)c=c.map((v,k)=>v*(1+.10*(field-.5))+.018*body*(k===0?1:0));
   const gill=gauss((t-(.25-.035*y))/.005)*flank;c=c.map(v=>clamp(v*(1+pattern-.11*gill)));
-  const k=(j*W+i)*4;data.set([...c.map(v=>Math.round(v*255)),255],k);const b=Math.round(255*clamp(.5+scales*(.12*plate-.14*rim)+.012*(n2-.5)));bump.set([b,b,b,255],k);
+  const k=(j*W+i)*4;data.set([...c.map(v=>Math.round(v*255)),255],k);const b=Math.round(255*clamp(.5+scales*(.12*plate-.14*rim)+.012*(n2-.5)));bump.set([b,b,b,255],k);const rgh=Math.round(255*clamp((cat?.48:.53)+scales*(.08*rim-.09*plate)+.06*(n-.5)));rough.set([rgh,rgh,rgh,255],k);
  }
  function tex(bytes,srgb){const t=new T.DataTexture(bytes,W,H,T.RGBAFormat);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
- return {map:tex(data,true),bumpMap:tex(bump,false)};
+ return {map:tex(data,true),bumpMap:tex(bump,false),roughnessMap:tex(rough,false)};
 }
 export function buildLegendFish(T,species){
  const p=P[species];if(!p)throw Error('Unknown hero species '+species);const cat=species==='channel-catfish',blue=species==='bluegill',crap=species==='black-crappie-preview',carp=species==='common-carp',trout=species==='rainbow-trout';
@@ -38,7 +38,7 @@ export function buildLegendFish(T,species){
  const R=88,S=48,pos=[],uv=[],idx=[];for(let i=0;i<=R;i++)for(let j=0;j<=S;j++){pos.push(...point(i/R,j/S*2*Math.PI));uv.push(i/R,j/S);if(i<R&&j<S){const k=i*(S+1)+j;idx.push(k,k+1,k+S+1,k+1,k+S+2,k+S+1)}}
  for(const row of [0,R]){const n=pos.length/3;pos.push(0,0,.48-.86*row/R);uv.push(row/R,.5);for(let j=0;j<S;j++){const k=row*(S+1)+j;idx.push(...(row===0?[n,k+1,k]:[n,k,k+1]))}}
  function mesh(positions,indices,mat,texcoords=null,colors=null){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));if(texcoords)g.setAttribute('uv',new T.Float32BufferAttribute(texcoords,2));if(colors)g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();return new T.Mesh(g,mat)}
- const material=new T.MeshStandardMaterial({...skin(T,species,p),color:0xffffff,roughness:cat?.46:.43,metalness:0,bumpScale:cat?.00018:carp?.002:.0011,side:T.DoubleSide});material.name='LegendSkin_'+species;body.add(mesh(pos,idx,material,uv));
+ const material=new T.MeshStandardMaterial({...skin(T,species,p),color:0xffffff,roughness:1,metalness:0,bumpScale:cat?.00018:carp?.002:.0011,side:T.DoubleSide});material.name='LegendSkin_'+species;body.add(mesh(pos,idx,material,uv));
  const finmat=new T.MeshStandardMaterial({vertexColors:true,roughness:.66,transparent:true,opacity:.93,side:T.DoubleSide});finmat.name='LegendFin_'+species;
  // Each fin is a multi-ray curved membrane, not a single flat triangle.
  function fan(parent,name,base,edge,count=19,curve=.007){const q=[],ix=[],cols=[];for(let i=0;i<count;i++){const t=i/(count-1),a=base(t),b=edge(t);for(let j=0;j<=6;j++){const u=j/6,v=a.map((x,k)=>mix(x,b[k],u));v[0]+=curve*Math.sin(Math.PI*u)*Math.sin(Math.PI*t);q.push(...v);const ray=.88+.035*Math.cos(i*Math.PI)+.08*u;const color=carp?[.47,.34,.20]:blue?[.40,.44,.22]:cat?[.36,.39,.37]:[.44,.49,.43];cols.push(...color.map(x=>x*ray));if(i<count-1&&j<6){const k=i*7+j;ix.push(k,k+1,k+7,k+1,k+8,k+7)}}}const f=mesh(q,ix,finmat,null,cols);f.name=name;parent.add(f);return f}
