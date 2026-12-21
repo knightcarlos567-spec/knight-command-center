@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createRenderSizer,ensureViewport} from './render-sizing.mjs';
+import {createRenderSizer,ensureViewport,hasCornerClipping} from './render-sizing.mjs';
 const calls=[];let buf=[100,200],vp=[0,0,100,200];
 const gl={VIEWPORT:0x0ba2,get drawingBufferWidth(){return buf[0]},get drawingBufferHeight(){return buf[1]},getParameter:()=>vp,viewport:(...v)=>{calls.push(['gl.viewport',...v]);vp=v},isContextLost:()=>false};
 const camera={aspect:.5,updateProjectionMatrix:()=>calls.push(['projection'])};
@@ -18,3 +18,14 @@ assert.equal(size(844,390,.8),true);
 assert.equal(camera.aspect,844/390);
 assert.deepEqual(vp,[0,0,675,312]);
 console.log('Drawing-buffer resize invalidates renderer state and repairs stale native viewport.');
+
+const before=calls.length,stable=createRenderSizer(renderer,camera,{stableBuffer:true});
+assert.equal(stable(390,844,.8),true);assert.equal(camera.aspect,390/844);
+assert.equal(stable(844,390,.65),true);assert.equal(camera.aspect,844/390);
+assert(!calls.slice(before).some(c=>c[0]==='size'),'stable mode must not reallocate the backing buffer');
+const make=(f)=>{const w=128,h=160,a=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;const c=f(x,y)?[28+x%40,100+y%40,155]:[52,90,69];a.set([...c,255],i)}return a};
+assert(hasCornerClipping(make((x,y)=>x<100&&y<72),128,160),'detect a lower-left clipped render');
+assert(!hasCornerClipping(make((x,y)=>y<72),128,160),'full-width sky horizon is not clipping');
+assert(!hasCornerClipping(make((x,y)=>x<100||y<72),128,160),'full-height geometry is not clipping');
+assert(!hasCornerClipping(make(()=>true),128,160),'complete image is not clipping');
+console.log('Stable WebKit backing buffer and rectangular-clipping regression passed.');
