@@ -1,4 +1,4 @@
-import {compactFishAsset,compactCrayfishAsset} from './compact-fish-model.mjs?v=adaptive-1';
+import {compactFishGeometry} from './compact-fish-model.mjs?v=school-batch-1';
 import {bounds as lakeBounds} from './expanded-terrain.mjs';
 import {nextSchoolTarget} from './deepwater-realism.mjs';
 // Candidate-only integration. Herring source remains intact; not approved as threadfin shad.
@@ -9,7 +9,9 @@ import {planForageRoutes,advanceRoute,glideTarget} from './forage-routes.mjs';
 import {createForageRecruitment,selectRecruitPoint} from './forage-recruitment.mjs';
 import {addDorsalFilament} from './shad-anatomy.mjs';
 export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,waterTime,waterSurface,waterColor,waterSun,lakeOptics,living=false,instanced=true,realism=false,expanded=false,anatomy=false,inspection=false,natural=false,large=false,shiner=false,ecosystem=false,replenish=true,cover=[],foodField=null,expandedLake=false,world=null,phoneSafe=false}){
- const gltf=phoneSafe?{scene:{children:[new T.Mesh(compactFishAsset(T,shiner?'shiner':'shad').scene.children[0].geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}))]}}:await new GLTFLoader().loadAsync('../forage-intake/herring-shad-base.glb');
+ // R160 InstancedMesh has no per-instance morph weights. Schools use the static
+ // compact geometry and their existing batched movement rather than individual morph clips.
+ const gltf=phoneSafe?{scene:{children:[new T.Mesh(compactFishGeometry(T,shiner?'shiner':'shad'),new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}))]}}:await new GLTFLoader().loadAsync('../forage-intake/herring-shad-base.glb');
  const source=gltf.scene.children.find(o=>o.isMesh);
  if(!source||gltf.scene.children.length!==1)throw Error('Unexpected candidate mesh layout');
  let geometry=source.geometry.clone();geometry.computeBoundingBox();
@@ -210,3 +212,4 @@ export async function createForageSchool(T,{scene,camera,ground,ceiling,blocked,
  }
  return {update,setEcosystemContext,capture,drawToward,prey:()=>groups.flatMap(g=>g.state.map((p,i)=>({id:p.id,x:p.x,y:p.y,z:p.z,velocity:{...p.velocity},species:profile,alarm:p.alarm??0,mode:p.mode??'school',length:g.meshes[i].scale.x}))),metrics:()=>{const state=groups.flatMap(g=>g.state);return {count:state.length,steps,originalCount,behaviorProfile:profile,feedingGuild:shiner?'plankton-and-small-invertebrates':'plankton',captures,recruits:recruitment.snapshot().recruits,pendingRecruits:recruitment.snapshot().pending,replenishmentEnabled:recruitEnabled,alarmSteps,ecosystem,prey:groups.flatMap(g=>g.state.map((p,i)=>({id:p.id,x:p.x,y:p.y,z:p.z,velocity:{...p.velocity},species:profile,alarm:p.alarm??0,mode:p.mode??'school',length:g.meshes[i].scale.x}))),positions:state.map(({x,y,z})=>({x,y,z})),allWet:state.every(p=>wet(p.x,p.y,p.z)),sharedGeometry:meshes.every(m=>m.geometry===geometry)&&batches.every(m=>m.geometry===geometry),instanced:useBatches,renderObjects:useBatches?batches.length:meshes.length,renderedInstances:useBatches?batches.reduce((n,b)=>n+b.count,0):meshes.length,schoolCount:groups.length,worldAnchored:living,routeVisits:groups.map(g=>g.visits),navigation:natural?'open-water variable destinations':'fixed route',schoolTargets:groups.map(g=>g.nav?.target??null),routes:groups.map(g=>g.route),realism,expanded,anatomy,anatomyReport,inspection,natural,large,fishLengths:meshes.map(m=>m.scale.x),shiner,speciesStatus:shiner?'golden shiner candidate; adapted herring, not exact species':'unapproved herring adaptation'};}};
 }
+
