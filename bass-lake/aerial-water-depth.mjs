@@ -25,7 +25,7 @@ export function makeAerialWater(T,{ground,gridSize,waterTime,waterSun,detail,cla
  vec3 col=mix(vec3(.19,.32,.22),vec3(.055,.19,.23),deep);
  col=mix(col,sky,min(.85,mix(.13,.07,clarity)+fres*.75))+vec3(.45,.42,.31)*glint*mix(1.,.36,clarity);
  float wave=.5+.5*sin(a+sin(b)*.7)*cos(b+c*.25);col*=.89+.18*wave;
- col=mix(vec3(.012,.032,.047)+fres*.035,col,daylight);float naturalOpacity=clamp(.06+deep*.29+fres*.32+glint*.08*daylight,0.,.74);float clearOpacity=clamp(.035+deep*.095+fres*.24+glint*.025*daylight+wave*.012,0.,.42);float opacity=mix(naturalOpacity,clearOpacity,clarity);
+ col=mix(vec3(.012,.032,.047)+fres*.035,col,daylight);float naturalOpacity=clamp(.06+deep*.29+fres*.32+glint*.08*daylight,0.,.74);float clearOpacity=clamp(.008+deep*.018+fres*.035+glint*.004*daylight+wave*.003,0.,.065);float opacity=mix(naturalOpacity,clearOpacity,clarity);
  gl_FragColor=vec4(col,opacity);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
