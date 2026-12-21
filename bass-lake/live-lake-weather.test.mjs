@@ -13,3 +13,10 @@ assert.equal(visualDaylight(12,6,18,-20).daylight,visualDaylight(12,6,18,0).dayl
 assert.equal(visualDaylight(12,6,18,150).daylight,visualDaylight(12,6,18,100).daylight);
 assert.equal(visualDaylight(12,6,18,NaN).daylight,visualDaylight(12,6,18,0).daylight);
 assert(visualDaylight(12,6,18,100).daylight<visualDaylight(12,6,18,0).daylight);
+
+
+assert.deepEqual(w.tomorrow,{dateKey:'2026-12-14',airMeanC:15,sunrise:6+46/60,sunset:16+44/60});
+assert.equal(fallback.tomorrow,null);
+assert.equal(readForecast(data,new Date('2026-12-15T20:00:00Z')).tomorrow,null);
+
+const stale=readForecast(data,new Date('2026-12-25T20:00:00Z'));assert.equal(stale.airC,null);assert.equal(stale.airMeanC,null);assert.match(stale.source,/fallback/);

@@ -25,7 +25,8 @@ export function seasonalProfile(day,hour,options={}){
  if(!Number.isFinite(day)||!Number.isFinite(hour))throw RangeError('Invalid calendar');
  const d=((Math.floor(day)-1)%365+365)%365+1,h=((hour%24)+24)%24;
  const summer=.5+.5*Math.cos((d-210)*Math.PI*2/365);
- const weather=options.weatherDriven?weatherProfile(d,Math.abs(d-(options.weatherDay??d))<8?options.airMeanC:null,options.windMph??10):null;if(weather&&d===options.weatherDay&&Number.isFinite(options.sunrise)&&Number.isFinite(options.sunset)&&options.sunrise<options.sunset){weather.sunrise=options.sunrise;weather.sunset=options.sunset;}if(weather&&Number.isFinite(options.cloudCover))weather.surfaceLightRelative=1-.45*Math.max(0,Math.min(100,options.cloudCover))/100;
+ const weatherDay=options.weatherDay??d,weatherDistance=Math.min(Math.abs(d-weatherDay),365-Math.abs(d-weatherDay));
+ const weather=options.weatherDriven?weatherProfile(d,weatherDistance<8?options.airMeanC:null,d===weatherDay?(options.windMph??10):10):null;if(weather&&d===options.weatherDay&&Number.isFinite(options.sunrise)&&Number.isFinite(options.sunset)&&options.sunrise<options.sunset){weather.sunrise=options.sunrise;weather.sunset=options.sunset;}if(weather&&d===weatherDay&&Number.isFinite(options.cloudCover))weather.surfaceLightRelative=1-.45*Math.max(0,Math.min(100,options.cloudCover))/100;
  const surfaceTempC=options.surfaceTempC??weather?.surfaceTempC??(13+14*summer),bottomTempC=options.bottomTempC??weather?.bottomTempC??(11+5*summer);
  return {dayOfYear:d,hour:h,season:summer,environment:createLakeEnvironment({surfaceY:8,surfaceTempC,bottomTempC,...options.waterProfile,...weather,surfaceTempC,bottomTempC,surfaceOxygenMgL:options.surfaceOxygenMgL??weather?.surfaceOxygenMgL??8,bottomOxygenMgL:options.bottomOxygenMgL??weather?.bottomOxygenMgL??options.waterProfile?.bottomOxygenMgL??(7-3*summer),hour:h,currentSpeedMps:options.currentSpeedMps??weather?.currentSpeedMps??.06})};
 }
@@ -104,3 +105,4 @@ export function createLivingEcosystem(start={},options={}){
  }
  return Object.freeze({snapshot,advance,setLiveCalendar(date){if(!Number.isInteger(date.dayOfYear)||!Number.isFinite(date.hour))return;liveClock={dayOfYear:date.dayOfYear,hour:date.hour,step:steps};cachedStep=-1;},setWeather(data){Object.assign(options,data);cachedStep=-1;},clock:()=>({hour:calendar().hour,elapsedDays:steps/24,nest:{...nest}}),environment:()=>calendar().environment});
 }
+

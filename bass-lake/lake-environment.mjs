@@ -16,6 +16,7 @@ export function createLakeEnvironment(options={}){
   const oxygenMgL=p.surfaceOxygenMgL+(p.bottomOxygenMgL-p.surfaceOxygenMgL)*blend;
   const relativeLight=p.surfaceLightRelative*daylight*Math.exp(-p.lightExtinctionPerM*depthM);
   const speed=p.currentSpeedMps*Math.exp(-depthM*.12);
-  return {depthM,tempC,oxygenMgL,relativeLight,currentMps:{x:headingX*speed,y:0,z:headingZ*speed}};
+  return {depthM,tempC,oxygenMgL,relativeLight,sunrise:p.sunrise,sunset:p.sunset,currentMps:{x:headingX*speed,y:0,z:headingZ*speed}};
  }});
 }
+
