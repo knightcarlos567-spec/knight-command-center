@@ -35,6 +35,7 @@ jobs:
           node bass-lake/lake-conditions.test.mjs
           node bass-lake/bertha-face.test.mjs
           node bass-lake/species-anatomy.test.mjs
+          node bass-lake/legend-fish-assets.test.mjs
           node bass-lake/fish-tracking-light.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser

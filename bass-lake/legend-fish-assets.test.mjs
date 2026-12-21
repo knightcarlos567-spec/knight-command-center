@@ -9,8 +9,8 @@ for(const species of heroSpecies){
  a.scene.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;assert.ok(Array.from(p.array).every(Number.isFinite));if(o.geometry.index)assert.ok(Array.from(o.geometry.index.array).every(i=>i>=0&&i<p.count));tris+=(o.geometry.index?.count??p.count)/3;names.push(o.name);if(o.name==='Barbel')barbels++;if(o.material.name.startsWith('LegendSkin'))skin=o.material;});
  assert.ok(tris>9000&&tris<26000,species+' triangles '+tris);
  assert.equal(barbels,species==='channel-catfish'?8:species==='common-carp'?4:0);
- assert.ok(skin.map.image.width===512&&skin.bumpMap.image.height===256);
- assert.ok(names.includes('Caudal')&&names.includes('GillCover')&&names.includes('JawSeam'));
+ for(const texture of [skin.map,skin.normalMap,skin.roughnessMap]){assert.equal(texture.image.width,1024);assert.equal(texture.image.height,512);assert.equal(texture.image.data.length,1024*512*4);}
+ assert.ok(names.includes('Caudal')&&names.includes('GillCover-1')&&names.includes('GillCover1')&&names.includes('FrontJawSeam')&&names.includes('JawSeam'));
  assert.equal(names.includes('Adipose'),['channel-catfish','rainbow-trout'].includes(species));
  assert.equal(a.animations[0].name,'Swim');assert.ok(a.tail.name==='LegendTail');
  const mixer=new T.AnimationMixer(a.scene);mixer.clipAction(a.animations[0]).play();mixer.update(.25);assert.ok(Math.abs(a.tail.rotation.y)>.05);
