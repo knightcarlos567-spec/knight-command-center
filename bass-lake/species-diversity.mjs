@@ -172,7 +172,7 @@ export async function createSpeciesDiversity(T,{scene,ground,blocked,waterTime,w
      if(!a.alive||legendFor(a.id))continue;
      const p=a.actor.position,e=environmentSample(p.x,p.y,p.z);
      const old=a.length;
-     const result=advanceCohort(a.life,Math.min(1,lifeClock/86400),{food:a.foodTarget?.id?.length? .8:.4,oxygen:e.oxygenMgL??6,temp:e.temperatureC??20,year:new Date().getUTCFullYear(),nursery:cover.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<2)?1:0,capacity:Math.max(0,animals.filter(b=>!b.alive&&b.species===a.species).length-(a.pendingYoung??0))});
+     const result=advanceCohort(a.life,Math.min(1,lifeClock/86400),{food:a.lastMeal!=null&&ticks-a.lastMeal<600?.8:.6,oxygen:e.oxygenMgL??6,temp:e.tempC??20,year:new Date().getUTCFullYear(),nursery:cover.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<2)?1:0,capacity:Math.max(0,animals.filter(b=>!b.alive&&b.species===a.species).length-(a.pendingYoung??0))});
      a.life=result.cohort;a.length=a.life.length;if(result.offspring)a.pendingYoung=(a.pendingYoung??0)+result.offspring.count;
      if(old>0)a.actor.scale.multiplyScalar(a.length/old);
     }
