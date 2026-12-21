@@ -3,6 +3,7 @@ import * as T from './vendor/three.module.js';
 import {buildBertha} from './bertha-hero-asset.mjs';
 import {buildNaturalBass} from './natural-bass-asset.mjs';
 import {buildLegendFish,heroSpecies} from './legend-fish-assets.mjs';
+import {createAdditionalFish} from './additional-fish.mjs';
 import {compactFishAsset,compactFishGeometry,compactCrayfishAsset} from './compact-fish-model.mjs';
 
 const audit=(name,asset)=>{
@@ -28,7 +29,9 @@ const audit=(name,asset)=>{
  return size;
 };
 const bertha=buildBertha(T,{stage2:true,stage3:true,stage4:true,stage5:true});
-const bigSize=audit('Bertha',bertha),bassSize=audit('Adult bass',buildNaturalBass(T));
+const adult=buildNaturalBass(T);const bigSize=audit('Bertha',bertha),bassSize=audit('Adult bass',adult);
+assert.equal(adult.scene.userData.anatomyVariant,'adult');
+assert.ok(adult.scene.getObjectByName('BassBody').children.find(o=>o.material?.name==='Skin_Bass').geometry.attributes.berthaJaw,'Ordinary bass has same independent jaw rig');
 assert.ok(bigSize.x>bassSize.x*1.12,'Trophy model has genuinely greater normalized girth');
 const body=bertha.scene.getObjectByName('BassBody');
 const skin=body.children.find(o=>o.material?.name==='Skin_Bass');
@@ -39,6 +42,8 @@ assert.equal(skin.material.map.image.height,512);
 assert.ok(skin.material.bumpMap&&skin.material.roughnessMap,'Independent texture channels');
 const fin=body.children.find(o=>o.material?.name==='Fin_Bass_pectoral');
 assert.ok(fin&&fin.geometry.attributes.color,'Paired curved fin membrane');
+function membrane(o){assert.ok(o.material.userData.anatomicalMembrane&&o.geometry.attributes.uv&&o.material.transparent&&!o.material.depthWrite,'Mapped translucent fin with depth-tested membrane');const data=o.material.map.image.data;let lo=255,hi=0;for(let i=3;i<data.length;i+=4){lo=Math.min(lo,data[i]);hi=Math.max(hi,data[i])}assert.ok(lo<170&&hi>210,'Separate ray and webbing opacity');}
+membrane(fin);
 fin.geometry.computeBoundingBox();
 assert.ok(fin.geometry.boundingBox.max.x>bigSize.x*.43||fin.geometry.boundingBox.min.x<-bigSize.x*.43,'Fin extends out from torso');
 assert.ok(body.children.some(o=>o.material?.name==='BerthaMouthInterior'),'Mouth lining preserved');
@@ -46,6 +51,13 @@ for(const stage of [{stage2:false},{stage2:true,stage3:true,stage4:false},{stage
 for(const species of heroSpecies){
  const asset=buildLegendFish(T,species);audit(species,asset);
  const scene=asset.scene,body=scene.getObjectByName('LegendBody');
+ membrane(body.getObjectByName('LegendTail').getObjectByName('Caudal'));
+ const clone=scene.clone(true),mixer=new T.AnimationMixer(clone),swim=asset.animations[0];mixer.clipAction(swim).play();mixer.update(swim.duration*.25);
+ const sk=clone.getObjectByName('LegendSkinMesh'),tail=clone.getObjectByName('LegendTail');
+ assert.ok(sk.morphTargetInfluences[1]>.90,'Detailed '+species+' trunk flex is applied to cloned actor');
+ const p=sk.geometry.attributes.position;let rear=-1;for(let i=0;i<p.count;i++)if(Math.abs(p.getZ(i)+.38)<1e-5){rear=i;break}
+ assert.ok(rear>=0);const v=sk.getVertexPosition(rear,new T.Vector3());assert.ok(Math.abs((v.x-p.getX(rear))-tail.position.x)<1e-5,'Caudal root follows trunk wave');
+ assert.ok(asset.animations[1].duration>swim.duration,'Detailed idle cadence distinct');
  if(species==='bluegill'||species==='black-crappie-preview'){
   const a=body.getObjectByName('SpinyDorsal').geometry.attributes.position,b=body.getObjectByName('SoftDorsal').geometry.attributes.position;
   assert.ok(new T.Vector3().fromBufferAttribute(a,a.count-1).distanceTo(new T.Vector3().fromBufferAttribute(b,6))<1e-6,'Connected panfish dorsal sections');
@@ -59,6 +71,7 @@ const compact=['largemouth-bass','bluegill','black-crappie-preview','channel-cat
 for(const species of compact){
  const asset=compactFishAsset(T,species);
  audit('Compact '+species,asset);
+ assert.equal(asset.scene.getObjectByName('CompactBody').material.userData.habitat,'fish-morph','Prevent double observer tail displacement');
  const g=asset.scene.getObjectByName('CompactBody').geometry;
  // The first body ring begins at +.47; the new cap center closes it.
  const p=g.attributes.position;
@@ -100,4 +113,13 @@ assert.equal(cray.scene.children.length,1,'Crayfish remains batchable as one mes
 const cg=cray.scene.children[0].geometry;
 assert.ok(cg.index.count/3<1000,'Crayfish phone-safe triangle budget');
 assert.ok(cg.boundingBox.max.x>.28&&cg.boundingBox.min.x<-.28,'Claws and legs exceed carapace width');
+// Actual additional-species integration, using deterministic synthetic lake bounds.
+globalThis.location={search:''};
+const extraScene=new T.Scene(),extra=createAdditionalFish(T,{scene:extraScene,ground:()=>0,blocked:()=>false,world:{bounds:{minX:-50,maxX:50,minZ:-50,maxZ:50},destinations:['shallows','ledge','timber','home','channel','basin'].map((id,i)=>({id,x:i*2,z:i-3}))},sample:()=>({tempC:18,oxygenMgL:8}),phoneSafe:true});
+assert.ok(extra.prey().length>=30,'Additional fish retain population');
+for(let i=0;i<20;i++)extra.update(.05);
+for(const key of ['common-carp-0','rainbow-trout-13']){
+ const actor=extra.inspectionActor(key),o=actor?.getObjectByName('LegendSkinMesh');assert.ok(o?.morphTargetInfluences.some(v=>Math.abs(v)>.001),key+' live detailed actor animation');
+}
+assert.ok(extra.prey().every(f=>Number.isFinite(f.x)&&Number.isFinite(f.y)&&Number.isFinite(f.z)),'Additional species positions remain finite');
 console.log('Species anatomy: mesh integrity, trophy girth, mouth, fin, texture, compact eye anchoring and forage profiles passed');

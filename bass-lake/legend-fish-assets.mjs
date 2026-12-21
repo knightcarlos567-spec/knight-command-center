@@ -1,3 +1,4 @@
+import {membraneMaterial} from './fish-surface-detail.mjs';
 // Original trophy-only meshes. +Z snout, -Z tail. Profile sections are
 // normalized artist targets based on the species references, not measured scans.
 const P={
@@ -18,7 +19,7 @@ function skin(T,species,p){
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
   const t=(i+.5)/W,a=(j+.5)/H*Math.PI*2,y=Math.cos(a),flank=Math.abs(Math.sin(a)),back=smooth(.05,.95,y),belly=smooth(.05,.95,-y),body=smooth(.19,.30,t)*(1-smooth(.85,.98,t)),n=noise(t*32,j/H*35),n2=noise(t*78,j/H*93);
   let c=p.color.map((v,k)=>mix(mix(v,p.back[k],back*.85),p.belly[k],belly*.86));
-  const field=noise(t*20,j/H*25),cellX=t*(carp?39:trout?100:60),cellY=j/H*(carp?23:trout?62:38),row=Math.floor(cellY),xx=(cellX+.5*(row%2))%1,yy=cellY%1,r=Math.hypot((xx-.20)*.9,(yy-.5)*1.1),rim=(1-smooth(.025,.10,Math.abs(r-.46)))*smooth(.12,.45,xx);
+  const field=noise(t*20,j/H*25),cellX=t*(carp?39:trout?100:60)+.16*noise(t*39,j/H*31),cellY=j/H*(carp?23:trout?62:38)+.19*noise(t*25,j/H*43),row=Math.floor(cellY),xx=(cellX+.5*(row%2))%1,yy=cellY%1,r=Math.hypot((xx-.20)*.9,(yy-.5)*1.1),rim=(1-smooth(.025,.10,Math.abs(r-.46)))*smooth(.12,.45,xx);
   const scales=cat?0:body,plate=smooth(.12,.8,xx)*(1-smooth(.38,.56,r)),seed=hash(Math.floor(cellX+.5*(row%2)),row),pattern=(n-.5)*.10+(n2-.5)*.045+scales*((seed-.5)*.12+plate*.10-rim*(carp?.23:.13));
   if(blue){const bar=gauss(Math.sin(t*26+noise(t*12,j/H*5)*.55)/.35)*body*flank;c=c.map(v=>v*(1-.24*bar));const ear=gauss((t-.265)/.029)*gauss((y-.16)/.30)*flank,cheek=gauss((t-.17)/.09)*flank; c=c.map((v,k)=>mix(mix(v,[.31,.53,.57][k],cheek*.43),[.035,.047,.039][k],ear*.96));}
   if(crap){const blot=smooth(.49,.69,field*.45+n*.35+n2*.20)*body*flank;c=c.map(v=>v*(1-.79*blot));}
@@ -26,7 +27,7 @@ function skin(T,species,p){
   if(cat){const dots=smooth(.77,.91,n2)*body*flank;c=c.map(v=>v*(1-.23*dots));}
   if(carp)c=c.map((v,k)=>v*(1+.10*(field-.5))+.018*body*(k===0?1:0));
   const gill=gauss((t-(.25-.035*y))/.005)*flank;c=c.map(v=>clamp(v*(1+pattern-.11*gill)));
-  const k=(j*W+i)*4;data.set([...c.map(v=>Math.round(v*255)),255],k);const b=Math.round(255*clamp(.5+scales*(.12*plate-.14*rim)+.012*(n2-.5)));bump.set([b,b,b,255],k);const rgh=Math.round(255*clamp((cat?.48:.53)+scales*(.08*rim-.09*plate)+.06*(n-.5)));rough.set([rgh,rgh,rgh,255],k);
+  const k=(j*W+i)*4;data.set([...c.map(v=>Math.round(v*255)),255],k);const b=Math.round(255*clamp(.5+scales*(.12*plate-.14*rim)+.012*(n2-.5)));bump.set([b,b,b,255],k);const rgh=Math.round(255*clamp((cat?.41:.47)+scales*(.10*rim-.11*plate)+.09*(n-.5),.27,.75));rough.set([rgh,rgh,rgh,255],k);
  }
  function tex(bytes,srgb){const t=new T.DataTexture(bytes,W,H,T.RGBAFormat);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
  return {map:tex(data,true),bumpMap:tex(bump,false),roughnessMap:tex(rough,false)};
@@ -38,10 +39,9 @@ export function buildLegendFish(T,species){
  const R=88,S=48,pos=[],uv=[],idx=[];for(let i=0;i<=R;i++)for(let j=0;j<=S;j++){pos.push(...point(i/R,j/S*2*Math.PI));uv.push(i/R,j/S);if(i<R&&j<S){const k=i*(S+1)+j;idx.push(k,k+1,k+S+1,k+1,k+S+2,k+S+1)}}
  for(const row of [0,R]){const n=pos.length/3;pos.push(0,0,.48-.86*row/R);uv.push(row/R,.5);for(let j=0;j<S;j++){const k=row*(S+1)+j;idx.push(...(row===0?[n,k+1,k]:[n,k,k+1]))}}
  function mesh(positions,indices,mat,texcoords=null,colors=null){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));if(texcoords)g.setAttribute('uv',new T.Float32BufferAttribute(texcoords,2));if(colors)g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();return new T.Mesh(g,mat)}
- const material=new T.MeshStandardMaterial({...skin(T,species,p),color:0xffffff,roughness:1,metalness:0,bumpScale:cat?.00018:carp?.002:.0011,side:T.DoubleSide});material.name='LegendSkin_'+species;body.add(mesh(pos,idx,material,uv));
- const finmat=new T.MeshStandardMaterial({vertexColors:true,roughness:.66,transparent:true,opacity:.93,side:T.DoubleSide});finmat.name='LegendFin_'+species;
+ const material=new T.MeshStandardMaterial({...skin(T,species,p),color:0xffffff,roughness:1,metalness:0,bumpScale:cat?.00018:carp?.002:.0011,side:T.DoubleSide});material.name='LegendSkin_'+species;const skinMesh=mesh(pos,idx,material,uv);skinMesh.name='LegendSkinMesh';body.add(skinMesh);
  // Each fin is a multi-ray curved membrane, not a single flat triangle.
- function fan(parent,name,base,edge,count=19,curve=.007){const q=[],ix=[],cols=[];for(let i=0;i<count;i++){const t=i/(count-1),a=base(t),b=edge(t);for(let j=0;j<=6;j++){const u=j/6,v=a.map((x,k)=>mix(x,b[k],u));v[0]+=curve*Math.sin(Math.PI*u)*Math.sin(Math.PI*t);q.push(...v);const ray=.75+.10*Math.cos(i*Math.PI)+.10*u;const color=carp?[.47,.34,.20]:blue?[.40,.44,.22]:cat?[.36,.39,.37]:[.44,.49,.43];cols.push(...color.map(x=>x*ray));if(i<count-1&&j<6){const k=i*7+j;ix.push(k,k+1,k+7,k+1,k+8,k+7)}}}const f=mesh(q,ix,finmat,null,cols);f.name=name;parent.add(f);return f}
+ function fan(parent,name,base,edge,count=19,curve=.007){const q=[],ix=[],cols=[],uv=[];for(let i=0;i<count;i++){const t=i/(count-1),a=base(t),b=edge(t);for(let j=0;j<=6;j++){const u=j/6,v=a.map((x,k)=>mix(x,b[k],u));v[0]+=curve*Math.sin(Math.PI*u)*Math.sin(Math.PI*t);q.push(...v);uv.push(t,u);const ray=.76+.13*Math.cos(i*Math.PI)+.11*u;cols.push(ray,ray,ray);if(i<count-1&&j<6){const k=i*7+j;ix.push(k,k+1,k+7,k+1,k+8,k+7)}}}const pigment=carp?[145,100,63]:blue?[128,132,82]:cat?[122,132,125]:trout?[133,144,138]:[142,148,117];const kind=name==='Caudal'?'caudal':name==='SpinyDorsal'||name==='LongDorsal'?'spiny':'soft';const f=mesh(q,ix,membraneMaterial(T,{rays:Math.max(8,Math.round(count*.72)),kind,pigment,name:'LegendFin_'+species}),uv,cols);f.name=name;parent.add(f);return f}
  const dorsal=(start,end,height,name,spines=0)=>fan(body,name,t=>point(mix(start,end,t),0),t=>{const q=point(mix(start,end,t),0);const arch=carp&&name==='LongDorsal'?Math.pow(Math.sin(Math.PI*t),.46)*(1.36-.86*t):cat&&name==='Dorsal'?Math.min(t/.20,1)*Math.pow(1-t,.72)*1.35:Math.pow(Math.sin(Math.PI*t),.72);const ray=spines?(.91+.09*Math.cos(t*spines*2*Math.PI)):1;q[1]+=height*arch*ray;q[2]-=.012*Math.sin(Math.PI*t);return q},spines?Math.max(17,spines*2+1):23,.004);
  const anal=(start,end,height)=>fan(body,'Anal',t=>point(mix(start,end,t),Math.PI),t=>{const q=point(mix(start,end,t),Math.PI);q[1]-=height*Math.sin(Math.PI*t);return q},22,.004);
  if(cat){dorsal(.25,.42,.099,'Dorsal',1);dorsal(.78,.89,.036,'Adipose');anal(.52,.88,.075)}
@@ -72,6 +72,27 @@ export function buildLegendFish(T,species){
   const gill=Array.from({length:20},(_,i)=>{const u=i/19,a=s*(.39+2.34*u),t=.255+.037*Math.sin(Math.PI*u),q=point(t,a);q[0]+=s*.0008;return q});tube(gill,.00065,mouthMat,'GillCover');
   if(cat||carp){const barbels=cat?[[.052,-.013,.195],[.026,.021,.078],[.025,-.030,.102],[.011,-.038,.078]]:[[.028,-.018,.050],[.015,-.022,.035]];for(const [x,y,len] of barbels){const z=.463; tube([[s*x,y,z],[s*(x+len*.32),y-.011,z-len*.12],[s*(x+len*.55),y-.035-len*.12,z-len*.67]],cat?.0015:.0013,lipMat,'Barbel');}}
  }
- const finTracks=[];for(const s of [-1,1]){const name='Pectoral'+s,o=body.getObjectByName(name);if(o){const p=point(.30,s*Math.PI*.63);o.geometry.translate(-p[0],-p[1],-p[2]);o.position.set(...p);finTracks.push(new T.NumberKeyframeTrack(name+'.rotation[z]',[0,.25,.5,.75,1],[0,.07*s,0,-.07*s,0]));}}const swim=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.125,.25,.375,.5,.625,.75,.875,1],[0,.106,.15,.106,0,-.106,-.15,-.106,0].map(v=>v*p.rate)),idle=new T.NumberKeyframeTrack('LegendTail.rotation[y]',[0,.25,.5,.75,1],[0,.025,0,-.025,0].map(v=>v*p.rate));
- return {scene,tail,animations:[new T.AnimationClip('Swim',1,[swim,...finTracks]),new T.AnimationClip('Idle',1,[idle])]};
+ // Rear-body deformation and tail-root translation share one wave. The
+ // peduncle stays connected through the cycle; anterior head/eye/barbel meshes
+ // remain stable, and the pectoral fins provide low-speed posture control.
+ const gait=cat?{amp:.046,wave:4.8}:carp?{amp:.042,wave:4.1}:trout?{amp:.048,wave:4.6}:crap?{amp:.028,wave:3.7}:{amp:.025,wave:3.4};
+ const bend=(z,phase)=>{const k=smooth(0,1,(.08-z)/.46);return gait.amp*k*k*Math.sin(phase-gait.wave*k)};
+ const flexMeshes=body.children.filter(o=>o.isMesh&&(o===skinMesh||['SpinyDorsal','SoftDorsal','Dorsal','LongDorsal','Adipose','Anal'].includes(o.name)));
+ for(const o of flexMeshes){
+  const g=o.geometry,p=g.attributes.position,n=g.attributes.normal;g.morphTargetsRelative=true;g.morphAttributes.position=[];g.morphAttributes.normal=[];
+  for(const phase of [0,Math.PI/2]){const pp=[],nn=[];for(let i=0;i<p.count;i++){const z=p.getZ(i),dx=bend(z,phase),d=(bend(z+.001,phase)-bend(z-.001,phase))/.002,v=new T.Vector3(n.getX(i),n.getY(i),n.getZ(i)-d*n.getX(i)).normalize();pp.push(dx,0,0);nn.push(v.x-n.getX(i),v.y-n.getY(i),v.z-n.getZ(i));}
+   g.morphAttributes.position.push(new T.Float32BufferAttribute(pp,3));g.morphAttributes.normal.push(new T.Float32BufferAttribute(nn,3));}
+  o.updateMorphTargets();g.computeBoundingSphere();
+ }
+ const fins=[];for(const s of [-1,1]){const name='Pectoral'+s,o=body.getObjectByName(name);if(o){const q=point(.30,s*Math.PI*.63);o.geometry.translate(-q[0],-q[1],-q[2]);o.position.set(...q);fins.push({name,s})}}
+ function cycle(name,strength,pace){
+  const duration=1/(p.rate*pace),times=Array.from({length:17},(_,i)=>duration*i/16),phase=i=>i/16*2*Math.PI,tracks=[];
+  const vals=f=>times.map((_,i)=>f(phase(i)));
+  for(const o of flexMeshes)for(const k of [0,1])tracks.push(new T.NumberKeyframeTrack(o.name+'.morphTargetInfluences['+k+']',times,vals(a=>strength*(k?Math.sin(a):Math.cos(a)))));
+  tracks.push(new T.NumberKeyframeTrack('LegendTail.position[x]',times,vals(a=>strength*bend(-.38,a))));
+  tracks.push(new T.NumberKeyframeTrack('LegendTail.rotation[y]',times,vals(a=>strength*.23*Math.sin(a-gait.wave-.8))));
+  for(const {name:finName,s} of fins)tracks.push(new T.NumberKeyframeTrack(finName+'.rotation[z]',times,vals(a=>s*(.045+.075*Math.sin(a+s*.65))*(name==='Idle'?.8:1))));
+  return new T.AnimationClip(name,duration,tracks);
+ }
+ return {scene,tail,animations:[cycle('Swim',1,1),cycle('Idle',.16,.44)]};
 }

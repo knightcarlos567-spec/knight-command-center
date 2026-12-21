@@ -35,7 +35,7 @@ export function compactFishGeometry(T,species='largemouth-bass'){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
 export function compactFishAsset(T,species){
- const scene=new T.Group(),mesh=new T.Mesh(compactFishGeometry(T,species),new T.MeshStandardMaterial({vertexColors:true,roughness:.55,side:T.DoubleSide}));mesh.material.name='Compact_'+species;mesh.material.userData.habitat='fish';mesh.name='CompactBody';scene.add(mesh);
+ const scene=new T.Group(),mesh=new T.Mesh(compactFishGeometry(T,species),new T.MeshStandardMaterial({vertexColors:true,roughness:.55,side:T.DoubleSide}));mesh.material.name='Compact_'+species;mesh.material.userData.habitat='fish-morph';mesh.name='CompactBody';scene.add(mesh);
  const profile=fishProfile(species),eyeMat=new T.MeshBasicMaterial({color:0x17221a});for(const s of [-1,1]){const r=profile.forage?.009:profile.cat?.009:.011,eye=new T.Mesh(new T.SphereGeometry(r,12,8),eyeMat);eye.name='Eye'+s;const e=profile.point(profile.cat?.13:.155,s*1.10);eye.position.set(e[0]+s*r*.32,e[1],e[2]);scene.add(eye)}
  if(species==='channel-catfish'){const whisker=new T.MeshStandardMaterial({color:0x776e59,roughness:.78});for(const s of [-1,1])for(const [y,len,r] of [[-.022,.15,.004],[-.047,.082,.0026]]){const curve=new T.CatmullRomCurve3([new T.Vector3(s*.039,y,.423),new T.Vector3(s*.085,y-.015,.415+len*.24),new T.Vector3(s*(.085+len*.38),y-.037,.415-len*.50)]);const w=new T.Mesh(new T.TubeGeometry(curve,8,r,5,false),whisker);scene.add(w);}}
  // Two relative morph modes create a continuous traveling tail wave.

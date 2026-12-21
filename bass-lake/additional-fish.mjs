@@ -1,8 +1,9 @@
-import {buildLegendFish} from './legend-fish-assets.mjs?v=legend-fish-1';
+import {compactFishAsset} from './compact-fish-model.mjs?v=realism-4';
+import {buildLegendFish} from './legend-fish-assets.mjs?v=realism-4';
 import {legendFor,legendLength} from './lake-legends.mjs';
 // Original provisional 3D species previews; no external models or unverified asset licenses.
 export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodField=null,predators=()=>[],camera=null,phoneSafe=false}){
- const fish=[],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+ const fish=[],compactSources=new Map(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
  const specs=[['common-carp',.72,8],['common-carp',.22,5],['rainbow-trout',.37,14],['rainbow-trout',.18,8]];
  function safe(f,p){const b=world.bounds,r=f.length*.38;return p.x>b.minX+r&&p.x<b.maxX-r&&p.z>b.minZ+r&&p.z<b.maxZ-r&&p.y>ground(p.x,p.z)+Math.max(.12,r*.45)&&p.y<7.5-r&&!blocked(p.x,p.y,p.z)}
  // Original low-poly tapered body with vertex pigmentation and fins.
@@ -41,7 +42,7 @@ export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodFi
  const id=species+'-'+serial++;const f={id,species,length:legendFor(id)?legendLength(id):length,alive:true,velocity:{x:0,y:0,z:0},phase:i*2.39996,age:0,goal:null,mode:'cruise',hunger:.55,meals:0};
  const sites=world.destinations.filter(s=>species==='common-carp'?['shallows','ledge','timber','home'].includes(s.id):['channel','basin','ledge','home'].includes(s.id));
  for(let k=0;k<48&&!f.p;k++){const s=sites[(i+k)%sites.length],a=f.phase+k*2.4,r=1.5+(k%6)*1.1,x=s.x+Math.cos(a)*r,z=s.z+Math.sin(a)*r,y=species==='common-carp'?ground(x,z)+Math.max(.45,f.length*.26):Math.max(ground(x,z)+Math.max(.6,f.length*.35),8-(3+(i%5)*2));const p={x,y,z};if(safe(f,p))f.p=p}
- if(!f.p)continue;f.home={...f.p};if(legendFor(id)&&new URLSearchParams(location.search).get('legacyLegends')!=='1'){const hero=buildLegendFish(T,species);const box=new T.Box3().setFromObject(hero.scene),center=box.getCenter(new T.Vector3());hero.scene.position.sub(center);const body=new T.Group();body.add(hero.scene);body.userData.legendSpecies=species;Object.assign(f,{body,tail:hero.tail});}else Object.assign(f,make(species,f.length));f.body.name=legendFor(f.id)?.name??f.id;const size=new T.Box3().setFromObject(f.body).getSize(new T.Vector3());f.body.scale.setScalar(f.length/size.z);f.body.position.set(f.p.x,f.p.y,f.p.z);scene.add(f.body);fish.push(f);
+ if(!f.p)continue;f.home={...f.p};if(legendFor(id)&&new URLSearchParams(location.search).get('legacyLegends')!=='1'||phoneSafe){const detailed=!!legendFor(id)&&new URLSearchParams(location.search).get('legacyLegends')!=='1';if(!detailed&&!compactSources.has(species))compactSources.set(species,compactFishAsset(T,species));const asset=detailed?buildLegendFish(T,species):compactSources.get(species),model=asset.scene.clone(true),box=new T.Box3().setFromObject(model),center=box.getCenter(new T.Vector3());model.position.sub(center);const body=new T.Group();body.add(model);if(detailed)body.userData.legendSpecies=species;const mixer=new T.AnimationMixer(model),swim=mixer.clipAction(asset.animations[0]),idle=mixer.clipAction(asset.animations[1]);swim.play();idle.play();swim.time=asset.animations[0].duration*((Math.sin(f.phase)+1)*.5);Object.assign(f,{body,mixer,swim,idle,swimDuration:asset.animations[0].duration});}else Object.assign(f,make(species,f.length));f.body.name=legendFor(f.id)?.name??f.id;const size=new T.Box3().setFromObject(f.body).getSize(new T.Vector3());f.body.scale.setScalar(f.length/size.z);f.body.position.set(f.p.x,f.p.y,f.p.z);scene.add(f.body);fish.push(f);
  }
  function update(dt){clock+=dt;const threats=predators();for(const f of fish){if(!f.alive)continue;const p=f.p,e=sample(p.x,p.y,p.z),carp=f.species==='common-carp',thermal=clamp(Math.pow(2,(e.tempC-(carp?24:15))/10),.14,1.1);
  const legend=!!legendFor(f.id),territory=carp?12:22;const threat=threats.find(q=>q.length>f.length*1.8&&dist(p,q)<1.7);if(phoneSafe&&camera)f.body.visible=Math.hypot(p.x-camera.position.x,p.z-camera.position.z)<(camera.position.y>8?85:25);f.hunger=clamp(f.hunger+dt*.005*thermal,0,1);
@@ -55,10 +56,11 @@ export function createAdditionalFish(T,{scene,ground,blocked,world,sample,foodFi
  f.tailPhase=((f.tailPhase??f.phase)+Math.max(0,dt)*cadence*Math.PI*2)%(Math.PI*2);
  const amplitude=clamp(.035+bodyLengths*.15,.035,threat?.48:.30);
  f.tailAmplitude=(f.tailAmplitude??.035)+(amplitude-(f.tailAmplitude??.035))*(1-Math.exp(-Math.max(0,dt)*5));
- if(f.body.visible)f.tail.rotation.y=Math.sin(f.tailPhase)*f.tailAmplitude;
+ if(f.body.visible){if(f.mixer){const weight=clamp(bodyLengths*.65,.10,1);f.swim.setEffectiveWeight(weight);f.idle.setEffectiveWeight(1-weight);f.swim.timeScale=cadence*f.swimDuration;f.mixer.update(dt);}else if(f.tail)f.tail.rotation.y=Math.sin(f.tailPhase)*f.tailAmplitude;}
  }}
  function prey(){return fish.filter(f=>f.alive).map(f=>({id:f.id,key:f.id,species:f.species,length:f.length,...f.p,velocity:f.velocity,yaw:f.body.rotation.y,mode:f.mode,hunger:f.hunger,meals:f.meals}))}
  function capture(id){const f=fish.find(f=>f.id===id&&f.alive);if(!f||legendFor(id))return false;f.alive=false;f.body.visible=false;return true}
  function drawToward(id,target,d){const f=fish.find(f=>f.id===id&&f.alive);if(!f||legendFor(id))return false;const p=f.p,l=dist(p,target),k=l?Math.min(1,d/l):0,q={x:p.x+(target.x-p.x)*k,y:p.y+(target.y-p.y)*k,z:p.z+(target.z-p.z)*k};if(!safe(f,q))return false;f.p=q;f.body.position.set(q.x,q.y,q.z);return true}
  return {update,prey,capture,drawToward,inspectionActor:key=>fish.find(f=>f.id===key&&f.alive)?.body??null,inspectionTarget:key=>{const f=fish.find(f=>f.id===key&&f.alive);return f?{...f.p,yaw:f.body.rotation.y,length:f.length,mode:f.mode}:null}};
 }
+
