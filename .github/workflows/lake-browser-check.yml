@@ -43,6 +43,10 @@ jobs:
           ln -s "$PWD" /tmp/knight-test/knight-command-center
           python -m http.server 8080 --directory /tmp/knight-test &
           node --input-type=module <<'JS'
+          import {mkdirSync,writeFileSync} from 'node:fs';
+          mkdirSync('qa-screenshots',{recursive:true});
+          const originalLog=console.log.bind(console);
+          console.log=(...args)=>{const m=typeof args[0]==='string'&&args[0].match(/^([A-Za-z][A-Za-z0-9_]*):([A-Za-z0-9+/=]{100,})$/);if(m){writeFileSync('qa-screenshots/'+m[1]+'.jpg',Buffer.from(m[2],'base64'));originalLog('Saved screenshot '+m[1]);}else originalLog(...args);};
           import {chromium,devices} from '/tmp/knight-browser/node_modules/playwright/index.mjs';
           const browser=await chromium.launch({args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
           try {
@@ -164,3 +168,10 @@ jobs:
             if(errors.length)throw Error(errors.join('\n'));
           } finally {await browser.close()}
           JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chromium-visual-evidence
+          path: qa-screenshots/*.jpg
+          if-no-files-found: warn
+          retention-days: 3
