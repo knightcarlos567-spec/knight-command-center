@@ -16,12 +16,12 @@ export function bankDepth(inland){
 export function expandedHeight(x,z,original){
  const r=shoreRadius(x,z),inland=1-r;
  const channelX=-18+24*Math.sin((z+150)*.018);
- const creek=4.4*Math.exp(-sq((x-channelX)/13))*Math.exp(-sq((z+215)/112));
- const hole=9.8*Math.exp(-sq((x-62)/32)-sq((z+250)/39));
- const hole2=7.2*Math.exp(-sq((x+70)/26)-sq((z+295)/32));
+ const creek=6.8*Math.exp(-sq((x-channelX)/13))*Math.exp(-sq((z+215)/112));
+ const hole=14.2*Math.exp(-sq((x-62)/32)-sq((z+250)/39));
+ const hole2=11.2*Math.exp(-sq((x+70)/26)-sq((z+295)/32));
  const point=3.2*Math.exp(-sq((x+95)/24)-sq((z+125)/55));
  const small=.35*Math.sin(x*.16+z*.09)+.24*Math.cos(z*.21-x*.13);
- const depth=clamp(bankDepth(inland)+smooth(.22,.48,inland)*(creek+hole+hole2-point+small),-3,24.384);
+ const depth=clamp(bankDepth(inland)+smooth(.22,.48,inland)*(creek+hole+hole2-point+small),-3,30.48);
  // Preserve all previous central fish routes and authored close-up habitat.
  const core=Math.max(Math.abs(x)-20,-38-z,z-14);
  const blend=smooth(0,24,core);
@@ -43,8 +43,8 @@ export const destinations=Object.freeze([
  {id:'shallows',name:'Shallow flats',...shallow,depth:1,look:[shallow.x+2,shallow.z-2]},
  {id:'ledge',name:'Rocky shelf',...ledge,depth:5.6,look:[ledge.x-8,ledge.z]},
  {id:'timber',name:'Flooded forest',x:-90,z:-150,depth:9,look:[-100,-158]},
- {id:'channel',name:'Creek channel',x:-32,z:-205,depth:16,look:[-32,-215]},
- {id:'basin',name:'Deep basin',x:62,z:-250,depth:21,look:[62,-260]}
+ {id:'channel',name:'Creek channel',x:-32,z:-205,depth:19,look:[-32,-215]},
+ {id:'basin',name:'Deep basin',x:62,z:-250,depth:26,look:[62,-260]}
 ]);
 export function safeDestination(site,ground,blocked=()=>false){
  for(const r of [0,1,2,3,5,7,10])for(let i=0;i<(r?16:1);i++){const a=i*Math.PI/8,x=site.x+Math.cos(a)*r,z=site.z+Math.sin(a)*r;if(!wetColumn(x,z,ground,.42,7.7))continue;const y=clamp(8-site.depth,ground(x,z)+.42,7.7);if(!blocked(x,y,z))return {x,y,z,depth:8-y}}
