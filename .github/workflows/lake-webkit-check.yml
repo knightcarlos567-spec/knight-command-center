@@ -46,6 +46,7 @@ jobs:
                 await p.locator('#berthaCompare').click();
                 await p.locator('#berthaExit').click();
                 await p.waitForFunction(()=>!window.getBerthaVision().active&&document.getElementById('view').style.filter==='');
+                const vp=await p.evaluate(()=>{checkVisibleLake();return getLakeViewport()});if(vp.viewport[0]!==0||vp.viewport[1]!==0||Math.abs(vp.viewport[2]-vp.buffer[0])>1||Math.abs(vp.viewport[3]-vp.buffer[1])>1)throw Error('Incomplete drawing viewport '+JSON.stringify(vp));console.log('Full drawing viewport after Bertha vision',JSON.stringify(vp));console.log('BerthaExitScreenshot:'+(await p.screenshot({type:'jpeg',quality:76,scale:'css'})).toString('base64'));
               }
               if(result.error||!result.pixels||result.pixels.distinct<3||result.pixels.bright<10)throw Error('WebKit 3D scene failed visibility check');
               await p.locator('#lakeStartup').waitFor({state:'hidden',timeout:5000});
