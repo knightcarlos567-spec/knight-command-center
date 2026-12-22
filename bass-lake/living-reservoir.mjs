@@ -62,9 +62,9 @@ export function plantSites(ground,seed=8811){
   const pMask=.55*Math.sin(angle*5+.8)+.30*Math.cos(angle*9-.6)+.15*Math.sin(angle*17);
   const rMask=.58*Math.cos(angle*4-.7)+.29*Math.sin(angle*11)+.13*Math.cos(angle*19);
   const wMask=.55*Math.sin(angle*3-1)+.32*Math.cos(angle*7)+.13*Math.sin(angle*15);
-  for(let j=0;j<(pMask>-.02?110:0);j++){const a=rand()*6.283,r=Math.sqrt(rand())*8,x=pad.x+Math.cos(a)*r,z=pad.z+Math.sin(a)*r,d=lakeDepth(x,z,ground);if(d>.35&&d<2.6&&pads.every(p=>Math.hypot(p.x-x,p.z-z)>.40))push(pads,{x,z,radius:.17+rand()*.18,angle:rand()*6.28});}
-  for(let j=0;j<(rMask>.08?95:0);j++){const x=reed.x+(rand()-.5)*13,z=reed.z+(rand()-.5)*13,d=lakeDepth(x,z,ground);if(d>.04&&d<1.1)push(reeds,{x,z,height:.8+rand()*1.3,angle:rand()*6.28});}
-  for(let j=0;j<(wMask>-.25?145:8);j++){const x=weed.x+(rand()-.5)*20,z=weed.z+(rand()-.5)*20,d=lakeDepth(x,z,ground);if(d>.6&&d<9&&rand()<Math.exp(-.19*Math.max(0,d-3)))push(grass,{x,z,height:.3+rand()*1.1,angle:rand()*6.28});}
+  for(let j=0;j<(pMask>-.02?145:0);j++){const a=rand()*6.283,r=Math.sqrt(rand())*10,x=pad.x+Math.cos(a)*r,z=pad.z+Math.sin(a)*r,d=lakeDepth(x,z,ground);if(d>.35&&d<2.6&&pads.every(p=>Math.hypot(p.x-x,p.z-z)>.40))push(pads,{x,z,radius:.17+rand()*.18,angle:rand()*6.28});}
+  for(let j=0;j<(rMask>.08?120:0);j++){const x=reed.x+(rand()-.5)*13,z=reed.z+(rand()-.5)*13,d=lakeDepth(x,z,ground);if(d>.04&&d<1.1)push(reeds,{x,z,height:.8+rand()*1.3,angle:rand()*6.28});}
+  for(let j=0;j<(wMask>-.25?185:8);j++){const x=weed.x+(rand()-.5)*20,z=weed.z+(rand()-.5)*20,d=lakeDepth(x,z,ground);if(d>.6&&d<9&&rand()<Math.exp(-.19*Math.max(0,d-3)))push(grass,{x,z,height:.3+rand()*1.1,angle:rand()*6.28});}
   // Rocky stretches include partly exposed boulders, and shallow rubble.
   if(pMask<-.20&&rMask<.15){const bank=contourPoint(angle,.45);for(let j=0;j<12;j++){const x=bank.x+(rand()-.5)*8,z=bank.z+(rand()-.5)*8,d=8-ground(x,z);if(d>-.6&&d<2.3)push(rocks,{x,z,radius:j%4===0?1.1+rand()*.65:.13+rand()*.5,angle:rand()*6.28});}}
  }
@@ -78,7 +78,7 @@ export function plantSites(ground,seed=8811){
 export function regionalBass(ground){
  const specs=[];
  const sites=[...destinations.slice(1,5).map(s=>[s.x,s.z]),...[.15,1.7,3.2,4.8].map(a=>{const p=contourPoint(a,5);return [p.x,p.z]})];
- for(const [x,z] of sites)for(let i=0;i<3;i++){const a=i*2.39996,px=x+Math.cos(a)*i*.9,pz=z+Math.sin(a)*i*.9,d=lakeDepth(px,pz,ground),inches=i===0?6:i===1?12:20;if(d<1.3)continue;specs.push({id:i===0?'juvenile':i===1?'subadult':'large',key:'reservoir-bass-'+specs.length,species:'largemouth-bass',inches,length:inches*.0254,body:1,x:px,z:pz,height:Math.min(d-.8,1+i*.3),phase:a,period:30+i*6,radius:.5+i*.4,region:regionAt(px,pz)});}
+ for(const [x,z] of sites)for(let i=0;i<5;i++){const a=i*2.39996,px=x+Math.cos(a)*i*.9,pz=z+Math.sin(a)*i*.9,d=lakeDepth(px,pz,ground),inches=[6,12,20,9,16][i];if(d<1.3)continue;specs.push({id:inches<10?'juvenile':inches<15?'subadult':'large',key:'reservoir-bass-'+specs.length,species:'largemouth-bass',inches,length:inches*.0254,body:1,x:px,z:pz,height:Math.min(d-.8,1+i*.3),phase:a,period:30+i*6,radius:.5+i*.4,region:regionAt(px,pz)});}
  // Deep, oxygenated channel catfish and suspended crappie.
  for(let i=0;i<6;i++){const x=-32+i*2,z=-205+i*3,d=lakeDepth(x,z,ground),inches=14+i*2;if(d<5)continue;specs.push({id:'catfish',key:'reservoir-catfish-'+i,species:'channel-catfish',inches,length:inches*.0254,body:1,x,z,height:.42,phase:i,period:40,radius:.6,region:regionAt(x,z)});}
  return specs;
