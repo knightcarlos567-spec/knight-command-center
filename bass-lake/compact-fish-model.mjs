@@ -9,7 +9,7 @@ function fishProfile(species){
 }
 export function compactFishGeometry(T,species='largemouth-bass'){
  const {crappie,carp,blue,cat,trout,shad,shiner,forage,depth,width,smooth,point}=fishProfile(species);
- const pos=[],colors=[],idx=[],rows=forage?20:40,sides=forage?12:24;
+ const pos=[],colors=[],idx=[],rows=forage?24:48,sides=forage?16:28;
  const palette=cat?[.34,.38,.33]:trout?[.55,.67,.60]:forage?[.72,.78,.72]:crappie?[.60,.63,.54]:blue?[.48,.57,.32]:carp?[.59,.50,.29]:[.46,.51,.27];
  for(let i=0;i<=rows;i++){const t=i/rows;
   for(let j=0;j<=sides;j++){const a=j/sides*2*Math.PI,y=Math.cos(a),x=Math.sin(a);pos.push(...point(t,a));
@@ -19,7 +19,7 @@ export function compactFishGeometry(T,species='largemouth-bass'){
    if(!forage&&!cat&&!blue&&!trout)c=c.map(v=>v*(1-.48*flank*(.7+.3*Math.sin(t*91)))*(.92+.08*Math.cos(t*42)));
    if(crappie){const spots=Math.pow(Math.max(0,Math.sin(t*126+Math.cos(a*23))*Math.cos(a*31+t*28)),5);c=c.map(v=>v*(1-.58*spots));}else if(blue){const ear=Math.exp(-Math.pow((t-.245)/.035,2)-Math.pow((y-.23)/.25,2)),breast=Math.max(0,-y)*Math.exp(-Math.pow((t-.25)/.24,2));c=c.map((v,k)=>Math.max(0,(v*(1-.25*Math.pow(Math.max(0,Math.sin(t*55)),4))+breast*[.22,.07,-.04][k])*(1-.88*ear)));}
    if(trout){const spot=Math.pow(Math.max(0,Math.sin(t*121+Math.cos(a*37))*Math.cos(a*53)),9);c=c.map((v,k)=>v*(1-.55*spot)*(1-.25*flank)+flank*[.16,.045,.07][k]);}
-   const gill=1-smooth(.014,.033,Math.abs(t-.22-.038*y));if(!forage)c=c.map(v=>v*(1-.23*gill*(1-Math.abs(y)*.5)));colors.push(...c.map(v=>Math.max(0,Math.min(1,v))));
+   const scaleTone=forage?0:.035*Math.cos(t*145+Math.sin(a*14)*1.4)*Math.cos(a*18);c=c.map(v=>v+scaleTone);const mouth=1-smooth(.009,.024,Math.abs(y+.27+.16*t));if(!forage&&t<.16)c=c.map(v=>v*(1-.40*mouth*(1-smooth(.10,.16,t))));const gill=1-smooth(.014,.033,Math.abs(t-.22-.038*y));if(!forage)c=c.map(v=>v*(1-.23*gill*(1-Math.abs(y)*.5)));colors.push(...c.map(v=>Math.max(0,Math.min(1,v))));
    if(i<rows&&j<sides){const n=i*(sides+1)+j;idx.push(n,n+1,n+sides+1,n+1,n+sides+2,n+sides+1)}
   }
  }
@@ -35,8 +35,8 @@ export function compactFishGeometry(T,species='largemouth-bass'){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
 export function compactFishAsset(T,species){
- const scene=new T.Group(),mesh=new T.Mesh(compactFishGeometry(T,species),new T.MeshStandardMaterial({vertexColors:true,roughness:.55,side:T.DoubleSide}));mesh.material.name='Compact_'+species;mesh.material.userData.habitat='fish-morph';mesh.name='CompactBody';scene.add(mesh);
- const profile=fishProfile(species),eyeMat=new T.MeshBasicMaterial({color:0x17221a});for(const s of [-1,1]){const r=profile.forage?.009:profile.cat?.009:.011,eye=new T.Mesh(new T.SphereGeometry(r,12,8),eyeMat);eye.name='Eye'+s;const e=profile.point(profile.cat?.13:.155,s*1.10);eye.position.set(e[0]+s*r*.32,e[1],e[2]);scene.add(eye)}
+ const scene=new T.Group(),mesh=new T.Mesh(compactFishGeometry(T,species),new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.025,side:T.DoubleSide}));mesh.material.name='Compact_'+species;mesh.material.userData.habitat='fish-morph';mesh.name='CompactBody';scene.add(mesh);
+ const profile=fishProfile(species),eyeMat=new T.MeshStandardMaterial({color:0x25251b,roughness:.19});for(const s of [-1,1]){const r=profile.forage?.009:profile.cat?.009:.011,eye=new T.Mesh(new T.SphereGeometry(r,12,8),eyeMat);eye.name='Eye'+s;const e=profile.point(profile.cat?.13:.155,s*1.10);eye.position.set(e[0]+s*r*.32,e[1],e[2]);scene.add(eye)}
  if(species==='channel-catfish'){const whisker=new T.MeshStandardMaterial({color:0x776e59,roughness:.78});for(const s of [-1,1])for(const [y,len,r] of [[-.022,.15,.004],[-.047,.082,.0026]]){const curve=new T.CatmullRomCurve3([new T.Vector3(s*.039,y,.423),new T.Vector3(s*.085,y-.015,.415+len*.24),new T.Vector3(s*(.085+len*.38),y-.037,.415-len*.50)]);const w=new T.Mesh(new T.TubeGeometry(curve,8,r,5,false),whisker);scene.add(w);}}
  // Two relative morph modes create a continuous traveling tail wave.
  // The head stays stationary relative to eyes/barbels and the actor heading;
