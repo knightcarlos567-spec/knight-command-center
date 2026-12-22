@@ -11,7 +11,7 @@ export function sensePrey(fish,prey,{clear=()=>true,light=.6,clarity=.65,rangeFa
  let best=null;
  for(const q of prey){
   if(!q.id||!Number.isFinite(q.length)||!edible(fish.length,q))continue;
-  const d=dist(p,q);if(d>Math.max(range,.36)||d<.0001)continue;
+  const d=dist(p,q);if(d>Math.max(range,.30+fish.length*.20)||d<.0001)continue;
   const yaw=Math.atan2(q.x-p.x,q.z-p.z),bearing=Math.abs(angle(fish.yaw,yaw));
   const motion=Math.hypot(q.velocity?.x??0,q.velocity?.y??0,q.velocity?.z??0);
   const visual=d<range&&bearing<2.32;
