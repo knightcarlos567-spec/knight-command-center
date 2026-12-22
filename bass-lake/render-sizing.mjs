@@ -4,7 +4,9 @@ export function createRenderSizer(renderer,camera){
  return function resize(w,h,dpr){
   if(!Number.isFinite(w)||!Number.isFinite(h)||!Number.isFinite(dpr)||w<=0||h<=0||dpr<=0)return false;
   if(w===width&&h===height&&dpr===scale)return false;
-  renderer.setDrawingBufferSize(w,h,dpr);
+  // Use an integer-sized physical framebuffer. CSS alone sets the logical canvas size.
+  if(renderer.getPixelRatio()!==1)renderer.setPixelRatio(1);
+  renderer.setSize(Math.max(1,Math.round(w*dpr)),Math.max(1,Math.round(h*dpr)),false);
   const aspect=w/h;
   if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}
   width=w;height=h;scale=dpr;

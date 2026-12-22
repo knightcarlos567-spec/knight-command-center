@@ -26,3 +26,12 @@ export function displayFilter(profile,light,enabled=true){
  return '';
 }
 export function cueDirection(p,q){const a=Math.atan2(q.x-p.x,q.z-p.z)-p.yaw,s=Math.sin(a);return Math.abs(s)<.18?(Math.cos(a)>0?'ahead':'behind'):s>0?'left':'right';}
+
+// Renderer-side parameters; the actual WebGL framebuffer is transformed, not its CSS layer.
+export function visionParameters(profile,light,enabled=true){
+ const l=clamp(Number.isFinite(light)?light:.5,0,1),kind=enabled?profile.kind:'uncalibrated';
+ if(kind==='red-green')return {mode:1,kind,saturation:.12+.88*l,brightness:1+.42*(1-l),contrast:.85+.15*l};
+ if(kind==='chemical')return {mode:2,kind,saturation:.24+.46*l,brightness:1+.16*(1-l),contrast:.87+.13*l};
+ if(kind==='three-channel')return {mode:3,kind,saturation:.30+.70*l,brightness:1,contrast:.90+.10*l};
+ return {mode:0,kind:'human',saturation:1,brightness:1,contrast:1};
+}
