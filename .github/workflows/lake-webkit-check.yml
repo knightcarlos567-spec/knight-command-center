@@ -1,7 +1,7 @@
 name: Safari-engine lake visibility
 on:
   push:
-    branches: ['bass/lake-legends','bass/conditions-menu','bass/species-anatomy-2','integration/natural-habitat','integration/fish-motion-reconciled','integration/water-optics','integration/ecosystem-refinement','integration/feeding-escape','integration/invisible-swim','integration/observation-return','integration/food-nursery','integration/combined-ecosystem','integration/species-anatomy']
+    branches: ['qa/bertha-vision-2026-12-21','bass/lake-legends','bass/conditions-menu','bass/species-anatomy-2','integration/natural-habitat','integration/fish-motion-reconciled','integration/water-optics','integration/ecosystem-refinement','integration/feeding-escape','integration/invisible-swim','integration/observation-return','integration/food-nursery','integration/combined-ecosystem','integration/species-anatomy']
 permissions:
   contents: read
 jobs:
@@ -35,6 +35,16 @@ jobs:
               await p.waitForFunction(()=>window.lakeInitializationError||window.lakeFirstFramePixels,{},{timeout:90000});
               const result=await p.evaluate(()=>({error:window.lakeInitializationError,pixels:window.lakeFirstFramePixels,runtime:window.getLakeRuntime?.()}));
               console.log('WebKit '+id,JSON.stringify(result));
+              if(id==='enterLivingReservoir'){
+                await p.evaluate(()=>document.getElementById('berthaVision').click());
+                await p.waitForFunction(()=>window.getBerthaVision?.().active);
+                await p.waitForFunction(()=>document.getElementById('view').style.filter.includes('bassVisionMatrix'));
+                await p.locator('#berthaCompare').click();
+                await p.waitForFunction(()=>!window.getBerthaVision().bassColors&&document.getElementById('view').style.filter==='');
+                await p.locator('#berthaCompare').click();
+                await p.locator('#berthaExit').click();
+                await p.waitForFunction(()=>!window.getBerthaVision().active&&document.getElementById('view').style.filter==='');
+              }
               if(result.error||!result.pixels||result.pixels.distinct<3||result.pixels.bright<10)throw Error('WebKit 3D scene failed visibility check');
               await p.locator('#lakeStartup').waitFor({state:'hidden',timeout:5000});
               const layout=await p.evaluate(()=>{const s=document.getElementById('swim'),m=document.getElementById('lakeMapToggle'),a=s.getBoundingClientRect(),b=m.getBoundingClientRect();return {bottom:innerHeight-a.bottom,left:a.left,mapTop:b.top,opacity:getComputedStyle(s).opacity,touchAction:getComputedStyle(s).touchAction};});if(layout.bottom<12||layout.bottom>85||layout.left<20||layout.left>85||layout.mapTop<8||layout.mapTop>85||layout.opacity!=='0'||layout.touchAction!=='none')throw Error('Joystick/map layout '+JSON.stringify(layout));
