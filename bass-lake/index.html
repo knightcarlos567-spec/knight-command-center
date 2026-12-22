@@ -160,7 +160,7 @@ const cinematic=!compatMode&&realism&&new URLSearchParams(location.search).get('
 if(heroVisual){waterColor.value.set(cinematic?0x3b604b:realism?0x355746:0x385d43);scene.background.copy(waterColor.value);renderer.toneMappingExposure=cinematic?1.38:realism?1.27:1.48;}
 if(reservoirProfile){waterColor.value.set(reservoirProfile.shape.water);scene.background.copy(waterColor.value);}
 const timberShadowSegments=[];
-if(enhancedLighting){scene.children.find(o=>o.isHemisphereLight) .intensity=cinematic?.55:.70;sun.intensity=cinematic?3.35:realism?2.75:heroVisual?3.10:2.45;}
+if(enhancedLighting){scene.children.find(o=>o.isHemisphereLight) .intensity=cinematic?.68:.78;sun.intensity=cinematic?3.35:realism?2.75:heroVisual?3.10:2.45;}
 // Shared freshwater transport: approximate two-segment single scattering,
 // directional wave focusing and wavelength-dependent attenuation. No extra render pass.
 // The beams are analytic, not shadow-mapped volumetric occlusion.
@@ -742,7 +742,7 @@ if(galleryObserver){intelligence.style.visibility='hidden';intelligence.setAttri
 document.body.append(intelligence);
 window.getLakeFishObservation=()=>intelligence.hidden?'':intelligence.textContent;
 let intelligenceStamp=0,intelligenceKey=null;
-function fishPositionMetrics(p){const level=waterSurface.value,b=flightBounds;let nearest=Infinity;const dry=(x,z)=>x<=b.minX||x>=b.maxX||z<=b.minZ||z>=b.maxZ||surfaceHeight(x,z)>=level;for(let i=0;i<48;i++){const a=i*Math.PI/24,dx=Math.cos(a),dz=Math.sin(a);let last=0;const max=Math.min(nearest,Math.hypot(b.maxX-b.minX,b.maxZ-b.minZ));for(let d=.5;d<=max+.5;d+=.5){if(dry(p.x+dx*d,p.z+dz*d)){let lo=last,hi=d;for(let j=0;j<8;j++){const m=(lo+hi)/2;if(dry(p.x+dx*m,p.z+dz*m))hi=m;else lo=m}nearest=Math.min(nearest,hi);break}last=d;}}const bed=surfaceHeight(p.x,p.z),ft=v=>Math.max(0,v)*3.28084;return {shoreFt:Number.isFinite(nearest)?ft(nearest):null,depthFt:ft(level-p.y),waterDepthFt:ft(level-bed),bottomClearanceFt:ft(p.y-bed)}}
+function fishPositionMetrics(p){const level=waterSurface.value,b=flightBounds;let nearest=Infinity;const dry=(x,z)=>x<=b.minX||x>=b.maxX||z<=b.minZ||z>=b.maxZ||surfaceHeight(x,z)>=level;for(let i=0;i<48;i++){const a=i*Math.PI/24,dx=Math.cos(a),dz=Math.sin(a);let last=0;const max=Math.min(nearest,Math.hypot(b.maxX-b.minX,b.maxZ-b.minZ));for(let d=.5;d<=max+.5;d+=.5){if(dry(p.x+dx*d,p.z+dz*d)){let lo=last,hi=d;for(let j=0;j<8;j++){const m=(lo+hi)/2;if(dry(p.x+dx*m,p.z+dz*m))hi=m;else lo=m}nearest=Math.min(nearest,hi);break}last=d;}}let cover=Infinity,kind=null;const consider=(d,k)=>{if(d<cover){cover=d;kind=k}};for(const s of timberShadowSegments){const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z,t=Math.max(0,Math.min(1,((p.x-s.a.x)*dx+(p.z-s.a.z)*dz)/(dx*dx+dz*dz||1)));consider(Math.max(0,Math.hypot(p.x-s.a.x-t*dx,p.z-s.a.z-t*dz)-s.r),'timber')}for(const q of fishCover)consider(Math.hypot(p.x-q.x,p.z-q.z),'vegetation');for(const q of contactLayout.rocks)consider(Math.max(0,Math.hypot(p.x-q.x,p.z-q.z)-Math.max(q.r,q.rz)),'rock');const bed=surfaceHeight(p.x,p.z),ft=v=>Math.max(0,v)*3.28084;return {structureFt:Number.isFinite(cover)?ft(cover):null,structureKind:kind,shoreFt:Number.isFinite(nearest)?ft(nearest):null,depthFt:ft(level-p.y),waterDepthFt:ft(level-bed),bottomClearanceFt:ft(p.y-bed)}}
 window.getFishPositionMetrics=key=>{const p=inspectFish(key);return p?fishPositionMetrics(p):null};
 function refreshIntelligence(now,key){
  if(!key){intelligence.hidden=true;intelligenceKey=null;return}
@@ -751,7 +751,7 @@ function refreshIntelligence(now,key){
  if(!p){intelligence.hidden=true;return}
  const e=b?.environment??ecology?.environment().sample(p.x,p.y,p.z);
  const pct=v=>Number.isFinite(v)?Math.round(v*100)+'%':'Unavailable';
- const m=fishPositionMetrics(p);const lines=[l?.name??key,'Distance from shore (estimated): '+(m.shoreFt===null?'Unavailable':m.shoreFt.toFixed(1)+' ft / '+(m.shoreFt/3).toFixed(1)+' yd'),'Depth: '+m.depthFt.toFixed(1)+' ft','Water depth: '+m.waterDepthFt.toFixed(1)+' ft','Bottom clearance: '+m.bottomClearanceFt.toFixed(1)+' ft','Behavior: '+(b?.movement??p.mode??'Unavailable')];
+ const m=fishPositionMetrics(p);const lines=[l?.name??key,'Distance from shore (estimated): '+(m.shoreFt===null?'Unavailable':m.shoreFt.toFixed(1)+' ft / '+(m.shoreFt/3).toFixed(1)+' yd'),'Depth: '+m.depthFt.toFixed(1)+' ft','Water depth: '+m.waterDepthFt.toFixed(1)+' ft','Bottom clearance: '+m.bottomClearanceFt.toFixed(1)+' ft','Nearest cover (horizontal estimate): '+(m.structureFt===null?'Unavailable':m.structureFt.toFixed(1)+' ft · '+m.structureKind),'Behavior: '+(b?.movement??p.mode??'Unavailable')];
  if(e)lines.push('Estimated water: '+(e.tempC*1.8+32).toFixed(1)+'°F','Oxygen: '+e.oxygenMgL.toFixed(1)+' mg/L');
  if(b){lines.push('Hunger: '+pct(b.hunger),'Energy: '+pct(b.energy),'Stress: '+pct(b.stress),'Biological state: '+b.mode);if(b.decision)lines.push('Last habitat scores: '+Object.entries(b.decision).map(([k,v])=>k+' '+v.toFixed(1)).join(', '));}
  intelligence.textContent=lines.join('\n');intelligence.hidden=false;
