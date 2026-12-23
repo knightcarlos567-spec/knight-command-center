@@ -1,0 +1,34 @@
+name: Forge private measurement import
+on:
+  push:
+    branches: ['forge/measurement-bridge-2026-12-22']
+    paths: ['operation-tank-top-v150.html','forge-measurement-bridge.mjs','forge-measurement-bridge.test.mjs','.github/workflows/forge-measurement-bridge.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test forge-measurement-bridge.test.mjs
+      - run: |
+          npm install --prefix /tmp/forge-browser --no-save --package-lock=false playwright@1.51.1
+          /tmp/forge-browser/node_modules/.bin/playwright install --with-deps chromium webkit
+      - run: |
+          python3 -m http.server 8080 >/tmp/forge-preview.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium,webkit,devices} from '/tmp/forge-browser/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          const packet={type:'knight-forge-measurements',version:1,requestId:'synthetic-test-1',date:'2026-06-02',units:'in',values:{chest:32,forearmLFlex:8},approximate:['chest']};
+          for(const engine of [chromium,webkit]){const browser=await engine.launch();try{const p=await browser.newPage({...devices['iPhone 13']});
+           await p.addInitScript(()=>{if(!localStorage.getItem('ott-workout-v1'))localStorage.setItem('ott-workout-v1',JSON.stringify({session:'existing',sessionDay:new Date().toDateString(),sets:[{exercise:'Standing dumbbell biceps curl',set:1,reps:8,weight:10,time:Date.now(),muscles:['Biceps / upper arm'],side:'left',session:'existing',day:new Date().toDateString(),unit:'reps'}],measurements:[{time:Date.parse('2026-06-01T20:00:00Z'),values:{chest:31}}]}));});
+           const base='http://localhost:8080/operation-tank-top-v150.html',url=base+'#measurements='+encodeURIComponent(JSON.stringify(packet));await p.goto(url);await p.locator('#jarvisMeasurementApply').waitFor({state:'visible'});assert.equal(await p.evaluate(()=>location.hash),'');assert.equal(await p.locator('#workoutTools').evaluate(el=>el.classList.contains('open')),true);await p.locator('#jarvisMeasurementApply').tap();await p.waitForFunction(()=>document.getElementById('jarvisMeasurementStatus').textContent.includes('Saved to your Forge'));
+           const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('ott-workout-v1')));let d=await state();assert.equal(d.sets.length,1);assert.equal(d.sets[0].reps,8);assert.equal(d.measurements.length,2);assert.deepEqual(d.measurements[1].approximate,['chest']);assert.equal(d.measurements[1].values.chest,32);
+           await p.locator('#toolsClose').tap();assert.equal(await p.locator('#workoutTools').evaluate(el=>el.classList.contains('open')),false);await p.evaluate(hash=>location.hash=hash,'measurements='+encodeURIComponent(JSON.stringify(packet)));await p.locator('#jarvisMeasurementApply').waitFor({state:'visible'});await p.locator('#jarvisMeasurementApply').tap();await p.waitForFunction(()=>document.getElementById('jarvisMeasurementStatus').textContent.includes('already in'));assert.equal((await state()).measurements.length,2);
+           await p.locator('#jarvisMeasurementFile').setInputFiles({name:'measurement.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...packet,requestId:'synthetic-test-2',date:'2026-06-03',values:{chest:33}}))});await p.locator('#jarvisMeasurementApply').tap();await p.waitForFunction(()=>document.getElementById('jarvisMeasurementStatus').textContent.includes('Saved to your Forge'));d=await state();assert.equal(d.sets.length,1);assert.equal(d.measurements.length,3);assert.equal(d.measurements[2].values.chest,33);await p.reload();assert.equal((await state()).measurements.length,3);console.log(engine.name()+': link import, replay, file import, existing workouts and persistence passed');
+          }finally{await browser.close();}}
+          JS
