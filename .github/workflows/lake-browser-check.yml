@@ -36,7 +36,7 @@ jobs:
           node bass-lake/fish-tracking-light.test.mjs
       - run: |
           mkdir -p /tmp/knight-browser
-          npm install --prefix /tmp/knight-browser --no-save --package-lock=false playwright@1.51.1
+          npm install --prefix /tmp/knight-browser --no-save --package-lock=false playwright@1.51.1 pngjs@7.0.0
           /tmp/knight-browser/node_modules/.bin/playwright install --with-deps chromium
       - run: |
           mkdir -p /tmp/knight-test
@@ -44,6 +44,8 @@ jobs:
           python -m http.server 8080 --directory /tmp/knight-test &
           node --input-type=module <<'JS'
           import {mkdirSync,writeFileSync} from 'node:fs';
+           import pngjs from '/tmp/knight-browser/node_modules/pngjs/lib/png.js';
+           const {PNG}=pngjs;
           mkdirSync('qa-screenshots',{recursive:true});
           const originalLog=console.log.bind(console);
           console.log=(...args)=>{const m=typeof args[0]==='string'&&args[0].match(/^([A-Za-z][A-Za-z0-9_]*):([A-Za-z0-9+/=]{100,})$/);if(m){writeFileSync('qa-screenshots/'+m[1]+'.jpg',Buffer.from(m[2],'base64'));originalLog('Saved screenshot '+m[1]);}else originalLog(...args);};
@@ -119,7 +121,15 @@ jobs:
             console.log('Phone-safe frame',JSON.stringify(await page.evaluate(()=>({pixels:lakeFirstFramePixels,runtime:getLakeRuntime()}))));
             assert(await page.evaluate(()=>getAerialScene().active&&getAerialScene().transparentSurface),'Direct aerial entry with transparent water');
             assert(await page.evaluate(()=>getLakeRuntime().dryBankPlants>100&&getAerialScene().altitude>350&&getAerialScene().pitch<-1.5),'Whole-lake overhead entry and regional dry-bank vegetation');
-            console.log('LakePreview_aerialOverview:'+(await page.screenshot({type:'jpeg',quality:65,scale:'css'})).toString('base64'));const initial=await page.evaluate(()=>getAerialScene());
+            const aerialShot=await page.screenshot({type:'png',scale:'css'});writeFileSync('qa-screenshots/LakePreview_aerialOverview.png',aerialShot);
+             const aerialRaw=await page.evaluate(()=>{checkVisibleLake();return {viewport:getLakeViewport(),raw:document.getElementById('view').toDataURL('image/png').split(',')[1]}});
+             const aerialBuffer=Buffer.from(aerialRaw.raw,'base64');writeFileSync('qa-screenshots/LakePreview_aerialRaw.png',aerialBuffer);
+             const composed=PNG.sync.read(aerialShot),frame=PNG.sync.read(aerialBuffer);
+             assert(frame.width===aerialRaw.viewport.buffer[0]&&frame.height===aerialRaw.viewport.buffer[1],'Aerial raw framebuffer dimensions reflect actual viewport');
+             const pixel=(img,x,y)=>{const k=(Math.round(y*(img.height-1))*img.width+Math.round(x*(img.width-1)))*4;return [...img.data.subarray(k,k+3)];};let mismatches=0,total=0;
+             for(let j=0;j<6;j++)for(let i=0;i<7;i++){const x=.12+.76*i/6,y=.19+.66*j/5,a=pixel(composed,x,y),b=pixel(frame,x,y);total++;if(Math.max(...a.map((v,k)=>Math.abs(v-b[k])))>48)mismatches++;}
+             assert(mismatches/total<=.30,'Aerial screenshot matches actual 3D framebuffer: '+mismatches+'/'+total+' discrepant samples');
+             const initial=await page.evaluate(()=>getAerialScene());
             const pad=await page.locator('#swim').boundingBox();
             await page.mouse.move(pad.x+pad.width/2,pad.y+pad.height*.2);await page.mouse.down();try{await page.waitForFunction(p=>{const q=getAerialScene().position;return Math.hypot(q[0]-p[0],q[2]-p[2])>.1},initial.position,{timeout:15000});}finally{await page.mouse.up();}
             const moved=await page.evaluate(()=>getAerialScene());
@@ -172,6 +182,8 @@ jobs:
         if: always()
         with:
           name: chromium-visual-evidence
-          path: qa-screenshots/*.jpg
+          path: |
+            qa-screenshots/*.jpg
+            qa-screenshots/*.png
           if-no-files-found: warn
           retention-days: 3
