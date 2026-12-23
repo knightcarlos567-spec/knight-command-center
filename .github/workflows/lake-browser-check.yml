@@ -187,3 +187,17 @@ jobs:
             qa-screenshots/*.png
           if-no-files-found: warn
           retention-days: 3
+
+      - name: Package exact QA review source (no device-local history)
+        if: success() && github.ref_name == 'qa/operation-living-lake-2026-12-21'
+        run: |
+          mkdir -p /tmp/knight-review
+          git archive --format=zip --prefix=knight-review/ --output=/tmp/knight-review/knight-review.zip HEAD bass-lake bass-lab.html forage-intake node_modules/three jarvis-panel.mjs jarvis-command.mjs gateway-art/bass.mjs
+          git rev-parse HEAD > /tmp/knight-review/commit.txt
+      - uses: actions/upload-artifact@v4
+        if: success() && github.ref_name == 'qa/operation-living-lake-2026-12-21'
+        with:
+          name: knight-interactive-review-source
+          path: /tmp/knight-review/
+          if-no-files-found: error
+          retention-days: 1

@@ -44,11 +44,11 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     }else if(observerClearAerial>.5){
       // Clear mode removes water optics; show actual bottom materials instead of a flat brown bowl.
       vec2 q=observerWorld.xz;float depth=-bankHeight;
-      float patch=.64*bankNoise(q*.055)+.36*bankNoise(q*.23);
+      float sedimentVariation=.64*bankNoise(q*.055)+.36*bankNoise(q*.23);
       float grit=bankNoise(q*.91);float deep=smoothstep(6.,25.,depth);
-      vec3 shoreSand=mix(vec3(.24,.19,.115),vec3(.39,.32,.20),patch);
-      vec3 shelf=mix(vec3(.17,.15,.105),vec3(.25,.22,.14),patch);
-      vec3 silt=mix(vec3(.095,.085,.061),vec3(.18,.155,.102),patch);
+      vec3 shoreSand=mix(vec3(.24,.19,.115),vec3(.39,.32,.20),sedimentVariation);
+      vec3 shelf=mix(vec3(.17,.15,.105),vec3(.25,.22,.14),sedimentVariation);
+      vec3 silt=mix(vec3(.095,.085,.061),vec3(.18,.155,.102),sedimentVariation);
       vec3 bed=mix(mix(shoreSand,shelf,smoothstep(.3,8.,depth)),silt,deep);
       bed*=.87+.26*grit;diffuseColor.rgb=mix(diffuseColor.rgb,bed,.83);
     }
@@ -85,6 +85,6 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     outgoingLight+=observerLamp*obsUnder*smoothstep(.84,.97,dot(obsDir,obsForward))*exp(-obsRange*.16)*vec3(.28,.31,.24);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'observer-optics-v13-'+habitat+'-'+!!(contact&&regionalContact);
+ material.customProgramCacheKey=()=> 'observer-optics-v14-'+habitat+'-'+!!(contact&&regionalContact);
  material.needsUpdate=true;
 }
