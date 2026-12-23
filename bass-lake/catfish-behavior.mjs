@@ -34,5 +34,5 @@ export function stepCatfish(state,dt,{ground,wet,patrol=[],cues=[],light=.65,tem
  let vx=state.velocity.x+(dx*scale-state.velocity.x)*f,vz=state.velocity.z+(dz*scale-state.velocity.z)*f;
  let next={x:p.x+vx*dt,z:p.z+vz*dt};next.y=bottom(next.x,next.z);
  if(!clear(p,next)){next={...p};vx=0;vz=0;visits++;change('search');}
- return {...state,position:next,velocity:{x:vx,y:(next.y-p.y)/dt,z:vz},mode,clock,elapsed,visits};
+ return {...state,position:next,velocity:{x:vx,y:(next.y-p.y)/dt,z:vz},mode,clock,elapsed,visits,bottomCue:mode==='investigate'&&cue?{x:cue.x,y:cue.y,z:cue.z}:null};
 }

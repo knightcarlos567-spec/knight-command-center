@@ -4,7 +4,7 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
  if(!material||!material.isMeshStandardMaterial||material.userData.observerOptics)return;
  material.userData.observerOptics=true;
  material.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,observerDetail:detail,observerLamp:waterTime.lamp,observerDaylight:waterTime.daylight??{value:1}});
+  Object.assign(shader.uniforms,{waterTime,waterSurface,waterColor,waterSun,observerDetail:detail,observerLamp:waterTime.lamp,observerDaylight:waterTime.daylight??{value:1},observerClearAerial:waterTime.clearAerial??{value:0}});
   if(habitat==='sediment'&&contact&&regionalContact){shader.uniforms.observerContact={value:contact};shader.uniforms.observerRegional={value:regionalContact.texture};shader.uniforms.observerRegionalBounds={value:regionalContact.bounds};}
   shader.vertexShader='varying vec3 observerWorld; varying vec3 observerLocal; uniform float waterTime;\n'+shader.vertexShader;
   if(habitat==='fish')shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -21,7 +21,7 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     #endif
     observerWorld=(modelMatrix*observerP).xyz;
     observerLocal=position;`);
-  shader.fragmentShader='varying vec3 observerWorld; varying vec3 observerLocal; uniform float waterTime,waterSurface,observerDetail,observerLamp,observerDaylight; uniform vec3 waterColor,waterSun;\n'+shader.fragmentShader;
+  shader.fragmentShader='varying vec3 observerWorld; varying vec3 observerLocal; uniform float waterTime,waterSurface,observerDetail,observerLamp,observerDaylight,observerClearAerial; uniform vec3 waterColor,waterSun;\n'+shader.fragmentShader;
   if(habitat==='sediment'&&contact&&regionalContact)shader.fragmentShader='uniform sampler2D observerContact,observerRegional; uniform vec4 observerRegionalBounds;\n'+shader.fragmentShader;
   if(habitat==='sediment'){
    shader.fragmentShader=`float bankHash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -41,6 +41,16 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
       vec3 landColor=mix(soil,scrub,smoothstep(.31,.63,n));
       landColor*=.83+.34*fine;
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(wet,landColor,land),observerDetail*.95);
+    }else if(observerClearAerial>.5){
+      // Clear mode removes water optics; show actual bottom materials instead of a flat brown bowl.
+      vec2 q=observerWorld.xz;float depth=-bankHeight;
+      float sedimentVariation=.64*bankNoise(q*.055)+.36*bankNoise(q*.23);
+      float grit=bankNoise(q*.91);float deep=smoothstep(6.,25.,depth);
+      vec3 shoreSand=mix(vec3(.24,.19,.115),vec3(.39,.32,.20),sedimentVariation);
+      vec3 shelf=mix(vec3(.17,.15,.105),vec3(.25,.22,.14),sedimentVariation);
+      vec3 silt=mix(vec3(.095,.085,.061),vec3(.18,.155,.102),sedimentVariation);
+      vec3 bed=mix(mix(shoreSand,shelf,smoothstep(.3,8.,depth)),silt,deep);
+      bed*=.87+.26*grit;diffuseColor.rgb=mix(diffuseColor.rgb,bed,.83);
     }
    `);
   }
@@ -59,13 +69,14 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     float obsB=sin(dot(obsUV,vec2(-1.9,2.7))-waterTime*.46);
     float obsC=sin(dot(obsUV,vec2(4.2,-3.6))+sin(obsUV.x*.7-waterTime*.38));float obsCaustic=pow(max(0.,1.-abs(obsA+obsB+.36*obsC)*.76),5.);
     float obsGrain=${habitat==='wood'?'sin(observerLocal.x*42.+sin(observerLocal.y*5.)*2.)*.8':habitat==='rock'?'sin(dot(observerWorld,vec3(13.1,5.9,8.5)))*sin(dot(observerWorld,vec3(-6.2,13.7,4.1)))':'sin(dot(observerWorld,vec3(11.1,7.9,8.5)))*sin(dot(observerWorld,vec3(-6.2,13.7,4.1)))'};
-    float obsFade=1.0-smoothstep(12.,36.,obsRange);
+    float obsClear=observerClearAerial*(1.-obsUnder);
+    float obsFade=(1.-obsClear)*(1.0-smoothstep(12.,36.,obsRange));
     float obsAmount=observerDetail*obsFade;
     ${habitat==='sediment'&&contact&&regionalContact?`vec2 localUV=(observerWorld.xz+vec2(20.,40.))/vec2(40.,56.);float localMask=step(0.,localUV.x)*step(localUV.x,1.)*step(0.,localUV.y)*step(localUV.y,1.);vec2 regUV=(observerWorld.xz-observerRegionalBounds.xy)/observerRegionalBounds.zw;float regionMask=step(0.,regUV.x)*step(regUV.x,1.)*step(0.,regUV.y)*step(regUV.y,1.);float contactShade=max(texture2D(observerContact,clamp(localUV,0.,1.)).r*localMask,texture2D(observerRegional,clamp(regUV,0.,1.)).r*regionMask);outgoingLight*=1.-contactShade*.62*observerDetail;`:''}
     outgoingLight*=1.+obsAmount*(.07*obsGrain+.83*obsCaustic*exp(-obsDepth*.13)*observerDaylight)*step(observerWorld.y,waterSurface);
     vec3 obsTransmission=exp(-obsDepth*vec3(.044,.019,.029)*observerDetail);
-    outgoingLight=mix(outgoingLight,outgoingLight*obsTransmission,observerDetail*.75);
-    float aerialScatter=(1.-exp(-obsDepth*.105))*(1.-obsUnder)*observerDetail;
+    outgoingLight=mix(outgoingLight,outgoingLight*obsTransmission,observerDetail*.75*(1.-obsClear));
+    float aerialScatter=(1.-exp(-obsDepth*.105))*(1.-obsUnder)*observerDetail*(1.-obsClear);
     outgoingLight=mix(outgoingLight,mix(vec3(.012,.030,.040),vec3(.035,.19,.19),observerDaylight),aerialScatter*.88);
     float underwaterScatter=(1.-exp(-max(0.,obsRange-2.)*.047))*obsUnder*observerDetail;
     outgoingLight=mix(outgoingLight,mix(vec3(.010,.028,.035),waterColor,observerDaylight),underwaterScatter*.63);
@@ -74,6 +85,6 @@ export function applyObserverMaterial(material,{waterTime,waterSurface,waterColo
     outgoingLight+=observerLamp*obsUnder*smoothstep(.84,.97,dot(obsDir,obsForward))*exp(-obsRange*.16)*vec3(.28,.31,.24);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'observer-optics-v11-'+habitat+'-'+!!(contact&&regionalContact);
+ material.customProgramCacheKey=()=> 'observer-optics-v14-'+habitat+'-'+!!(contact&&regionalContact);
  material.needsUpdate=true;
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {advanceFlight,flightAt} from './aerial-flight.mjs';
+import {advanceFlight,flightAt,overviewFlight} from './aerial-flight.mjs';
 const bounds={minX:-183,maxX:183,minZ:-397,maxZ:152},ground=()=>5;
 let p=flightAt(0,0);
 for(let i=0;i<100;i++)p=advanceFlight(p,{forward:1,yaw:0},.1,bounds,ground);
@@ -10,5 +10,6 @@ for(let i=0;i<1000;i++)p=advanceFlight(p,{vertical:-1,side:1,yaw:0},.1,bounds,gr
 assert.equal(p.x,bounds.maxX);assert.equal(p.y,9.2);
 p=advanceFlight({x:0,y:9.2,z:0},{forward:1},.1,bounds,()=>11);assert.ok(p.y>=12.2);
 for(let i=0;i<1000;i++)p=advanceFlight(p,{vertical:1},.1,bounds,ground);
-assert.equal(p.y,110);
+assert.equal(p.y,800);
+const overview=overviewFlight(bounds,.59,60);assert.equal(overview.x,0);assert.equal(overview.z,-122.5);assert.ok(overview.y>550&&overview.y<800);const moved=advanceFlight(overview,{side:1},.1,bounds,ground);assert.equal(moved.y,overview.y);
 console.log('Aerial translation, altitude, terrain clearance and bounds passed.');

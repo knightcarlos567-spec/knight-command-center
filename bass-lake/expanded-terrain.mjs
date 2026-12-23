@@ -12,11 +12,11 @@ export function expandedHeight(x,z,original){
  const r=shoreRadius(x,z);
  const shallow=8.8-15.6*(1-smooth(.52,1.015,r));
  const channelX=9*Math.sin((z+50)*.045)-8;
- const channel=4.5*Math.exp(-sq((x-channelX)/9))*Math.exp(-sq((z+77)/28));
- const pocket=4.1*Math.exp(-sq((x-25)/12)-sq((z+77)/14));
+ const channel=8.5*Math.exp(-sq((x-channelX)/9))*Math.exp(-sq((z+77)/28));
+ const pocket=9.1*Math.exp(-sq((x-25)/12)-sq((z+77)/14));
  const point=1.8*Math.exp(-sq((x+27)/12)-sq((z+37)/17));
  const texture=(.28*Math.sin(x*.25+z*.1)+.20*Math.cos(z*.19-x*.2))*(1-smooth(.88,1,r));
- const outer=Math.max(-10.29,shallow-channel-pocket+point+texture);
+ const outer=Math.max(-19.5,shallow-channel-pocket+point+texture);
  return original*(1-blend)+outer*blend;
 }
 export function lakeDepth(x,z,ground){return Math.max(0,surface-ground(x,z))}
@@ -28,8 +28,8 @@ export const destinations=Object.freeze([
  {id:'shallows',name:'Shallow flats',x:-28,z:42,depth:1.0,look:[-32,45]},
  {id:'ledge',name:'Rocky point',x:32,z:-38,depth:5.8,look:[39,-39]},
  {id:'timber',name:'Flooded timber',x:-30,z:-45,depth:8,look:[-34,-49]},
- {id:'channel',name:'Creek channel',x:-7,z:-76,depth:14,look:[-8,-87]},
- {id:'basin',name:'Deep basin',x:24,z:-78,depth:14.5,look:[24,-88]}
+ {id:'channel',name:'Creek channel',x:-7,z:-76,depth:19,look:[-8,-87]},
+ {id:'basin',name:'Deep basin',x:24,z:-78,depth:21,look:[24,-88]}
 ]);
 export function safeDestination(site,ground,blocked=()=>false){
  for(const r of [0,1,2,3,5,7])for(let i=0;i<(r?12:1);i++){
@@ -51,9 +51,9 @@ export function regionalBass(ground){
 export function plantSites(ground,seed=77931){
  let state=seed>>>0;const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
  const pads=[],reeds=[],rocks=[],timber=[];
- for(const [cx,cz] of [[15,53],[-27,43],[42,19],[-48,-20],[29,-101]]){
-  for(let i=0;i<130;i++){
-   const a=rand()*Math.PI*2,r=Math.sqrt(rand())*7,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,d=lakeDepth(x,z,ground);
+ for(const [cx,cz] of [[15,53],[-27,43],[42,19],[-48,-20],[29,-101],[0,55],[-40,30],[49,-5],[-48,-65],[12,-113]]){
+  for(let i=0;i<180;i++){
+   const a=rand()*Math.PI*2,r=Math.sqrt(rand())*9,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,d=lakeDepth(x,z,ground);
    if(d>.35&&d<2.4&&pads.every(p=>Math.hypot(p.x-x,p.z-z)>.45))pads.push({x,z,y:ground(x,z),radius:.17+rand()*.17,angle:rand()*6.28,region:regionAt(x,z)});
    if(d>.04&&d<1.05&&reeds.every(p=>Math.hypot(p.x-x,p.z-z)>.35))reeds.push({x,z,y:ground(x,z),height:.8+rand()*.8,angle:rand()*6.28,region:regionAt(x,z)});
   }

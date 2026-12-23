@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {visionProfile,headEye,displayFilter,cueDirection,visionParameters} from './species-vision.mjs';
+import {createSurfaceWakes} from './surface-wakes.mjs';
+test('all six species have honest view profiles; only supported dichromats use the bass matrix',()=>{for(const s of ['largemouth-bass','bluegill','channel-catfish','common-carp','rainbow-trout','black-crappie-preview']){const p=visionProfile(s);assert.ok(p.note);assert.equal(displayFilter(p,.25,false),'');assert.equal(displayFilter(p,.25).includes('bassVisionMatrix'),['largemouth-bass','bluegill'].includes(s));}assert.equal(displayFilter(visionProfile('black-crappie-preview'),.5),'');});
+test('head position follows heading and pitch; cue direction is relative',()=>{const p={x:2,y:3,z:4,length:1,yaw:0,pitch:0,species:'channel-catfish'};const e=headEye(p);assert.equal(e.x,2);assert.ok(e.z>4&&e.y>3);assert.equal(cueDirection(p,{x:2,z:5}),'ahead');assert.equal(cueDirection(p,{x:3,z:4}),'left');});
+test('surface wakes are bounded, time-limited, and cannot originate in deep water',()=>{const w=createSurfaceWakes({limit:2});assert.equal(w.emit('feeding',{x:0,y:5,z:0}),false);assert.equal(w.emit('feeding',{x:2,y:7.08,z:1}),true);w.emit('motion',{x:1,y:7.87,z:1});w.emit('motion',{x:0,y:7.87,z:1});assert.equal(w.snapshot().active.length,2);assert.equal(w.snapshot().feeding,1);assert.equal(w.snapshot().motion,2);for(let i=0;i<10;i++)w.step(.2);assert.equal(w.snapshot().active.length,0);});
+
+import {stepCatfish} from './catfish-behavior.mjs';
+test('catfish reports an actual reachable bottom cue only while investigating',()=>{const pos={x:0,y:.46,z:0},state={position:pos,length:1,clock:0,elapsed:0,visits:0,mode:'search',home:pos,velocity:{x:0,y:0,z:0}},env={ground:()=>0,wet:()=>true,cues:[{x:.5,y:.2,z:0}]};const a=stepCatfish(state,.05,env);assert.equal(a.mode,'investigate');assert.deepEqual(a.bottomCue,{x:.5,y:.46,z:0});assert.equal(stepCatfish(a,.05,{...env,cues:[]}).bottomCue,null);});
+
+test('GPU spectrum parameters preserve human comparison and do not invent a crappie cone model',()=>{const bass=visionParameters(visionProfile('largemouth-bass'),.2);assert.equal(bass.kind,'red-green');assert.equal(bass.mode,1);assert.ok(bass.brightness>1);assert.equal(visionParameters(visionProfile('largemouth-bass'),.2,false).mode,0);assert.equal(visionParameters(visionProfile('black-crappie-preview'),.2).mode,0);assert.equal(visionParameters(visionProfile('channel-catfish'),.2).mode,2);});
