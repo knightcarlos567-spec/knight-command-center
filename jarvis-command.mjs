@@ -4,7 +4,7 @@ const routes=Object.freeze({
  mission:{path:'mission-control.html',label:'Mission Control',aliases:['mission control','missions','mission board','mission dashboard']},
  tank:{path:'operation-tank-top-v150.html',label:'The Iron Forge',aliases:['iron forge','the iron forge','forge','tank top','operation tank top','training','training laboratory','workout','workouts']},
  bass:{path:'bass-lake/mobile.html',label:'Bass Laboratory',aliases:['bass','bass lab','bass laboratory','deepwater','underwater laboratory','lake']},
- valor:{path:'valor-career/',label:'Knights of Valor',aliases:['knights of valor','valor','joust','jousting','tournament']},
+ vault:{path:'operation-vault.html',label:'Operation Vault',aliases:['operation vault','vault','backups','backup','recovery','recovery archive']},
  cuyamaca:{path:'cuyamaca.html',label:'Lake Cuyamaca',aliases:['cuyamaca','lake cuyamaca','cuyamaca reconnaissance']},
  lakehistory:{path:'bass-lake/history.html',label:'Reservoir history',aliases:['reservoir history','lake history','lake records','historical lakes']},
  livinglake:{path:'bass-lake/?mobile=1&realism=1&cinematic=1&shadAnatomy=1&livingForage=1&naturalSchools=1&schoolDensity=expanded&speciesDiversity=1&trophyPopulation=1&finalPhases=1&forageAbundance=1&ecosystem=1&advancedBiology=1&wolfPack=1&expandedLake=1&livingReservoir=1&weatherEcosystem=1&v=lake-legends-1',label:'Living underwater lake',aliases:['living lake','living underwater lake','underwater lake']},
@@ -16,8 +16,8 @@ const routes=Object.freeze({
  field:{path:'command-center.html?module=fish',label:'Field fishing information',aliases:['field fishing','field fishing information','fishing information','field resources']}
 });
 const messages=Object.freeze({
- help:'Try “open The Iron Forge”, “open Bass Laboratory”, “living lake”, “reservoir history”, “Knights of Valor”, “Lake Cuyamaca”, “mission control”, “weather”, “daily briefing”, “system status”, or “help”. These are local commands, not an AI conversation.',
- status:'Development preview: Iron Forge, Bass Laboratory, Knights of Valor, Cuyamaca, and Intelligence. Open Mission Control to record device acceptance. This is not live telemetry.',
+ help:'Try “open The Iron Forge”, “open Bass Laboratory”, “living lake”, “reservoir history”, “Operation Vault”, “Lake Cuyamaca”, “mission control”, “weather”, “daily briefing”, “system status”, or “help”. These are local commands, not an AI conversation.',
+ status:'Development preview: Iron Forge, Bass Laboratory, Operation Vault, Cuyamaca, and Intelligence. Open Mission Control to record device acceptance. This is not live telemetry.',
  privacy:'This command panel uses no AI service. Its last destination is stored only for this browser tab. Optional browser speech recognition may use the browser provider’s speech service. Training and mission records remain local. Hosting privacy must be configured separately.',
  unknown:'I do not recognize that local command. Try Help or choose a station below. For an open-ended question, use the separate ChatGPT link.',
  empty:'Enter a local command or choose one of the shortcuts.'
