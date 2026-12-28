@@ -1,0 +1,78 @@
+name: Operation Vault gateway acceptance
+on:
+  push:
+    branches: [gateway/operation-vault]
+permissions:
+  contents: read
+jobs:
+  navigation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check gateway.mjs
+          node --check jarvis-command.mjs
+          npm install --prefix /tmp/vault-qa --no-save --package-lock=false playwright@1.51.1
+          /tmp/vault-qa/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8080 >/tmp/vault-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium, devices} from '/tmp/vault-qa/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          import {destinations,resolveCommand,safeDestination} from './jarvis-command.mjs';
+          import fs from 'node:fs';
+          assert.equal(resolveCommand('open Operation Vault').key,'vault');
+          assert.equal(resolveCommand('open Knights of Valor').kind,'reply');
+          assert.equal(resolveCommand('open Knights of Destiny').kind,'reply');
+          assert.equal(safeDestination('valor','https://example.invalid/'),null);
+          for(const [k,d] of Object.entries(destinations)){assert.equal(resolveCommand('open '+d.label).key,k);assert.ok(!/(valor|destiny|genesis|chess)/i.test(d.path))}
+          for(const path of ['valor-career/index.html','destiny/index.html'])assert.ok(fs.existsSync(path),'Game source retained: '+path);
+          const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            for(const [name,opts] of [['mobile',devices['iPhone 13']],['desktop',{viewport:{width:1366,height:900}}]]){
+              const p=await browser.newPage({...opts,reducedMotion:'reduce'});
+              const errors=[];p.on('pageerror',e=>errors.push(e.message));
+              await p.route('**/*',route=>route.request().url().startsWith('http://localhost:8080/')?route.continue():route.abort());
+              await p.goto('http://localhost:8080/index.html');
+              await p.waitForFunction(()=>document.body.dataset.art==='ready'&&document.body.dataset.portrait==='ready');
+              assert.equal(await p.locator('.station').count(),5);
+              assert.match(await p.locator('.station').first().innerText(),/Bass Laboratory/);
+              assert.equal(await p.locator('a[href="valor-career/"], a[href="destiny/"]').count(),0);
+              assert.ok(await p.locator('#signaturePortrait').isVisible());
+              assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+              for(const href of await p.locator('.station').evaluateAll(nodes=>nodes.map(x=>x.href))){assert.equal((await p.request.get(href)).status(),200,href)}
+              await p.locator('.station.vault').click();
+              assert.match(p.url(),/operation-vault.html$/);
+              assert.ok(await p.getByText('Vault 001 verified').isVisible());
+              assert.equal(await p.getByRole('link',{name:'Open saved files'}).getAttribute('href'),'https://chatgpt.com/library');
+              assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+              fs.mkdirSync('vault-qa',{recursive:true});await p.screenshot({path:'vault-qa/'+name+'.png',fullPage:true});
+              await p.goto('http://localhost:8080/mission-control.html');
+              await p.evaluate(()=>localStorage.setItem('knight-mission-local-v1',JSON.stringify({checked:{0:true,3:true,4:true},notes:'Existing saved note'})));
+              await p.reload();
+              assert.equal(await p.locator('#notes').inputValue(),'Existing saved note');
+              assert.match(await p.locator('#progress').innerText(),/2 \/ 6/);
+              assert.ok(await p.getByRole('checkbox',{name:'Cuyamaca field links and planning tools open'}).isChecked());
+              const vault=p.getByRole('checkbox',{name:'Operation Vault opens and signed-in private archive access works'});
+              assert.ok(!(await vault.isChecked()));await vault.check();
+              assert.match(await p.locator('#progress').innerText(),/3 \/ 6/);
+              assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('knight-mission-local-v1')).checked[3]),true);
+              await p.goto('http://localhost:8080/command-center.html');
+              assert.ok(await p.getByRole('link',{name:'Operation Vault'}).isVisible());
+              assert.equal(await p.locator('a[href="valor-career/"],a[href="destiny/"]').count(),0);
+              assert.deepEqual(errors,[]);
+              console.log(name+' passed: gateway assets, Vault, active links, archived game routes, private access link, retained notes/check keys.');
+              await p.close();
+            }
+          }finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vault-gateway-qa
+          path: vault-qa/
+          retention-days: 7

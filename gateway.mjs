@@ -4,7 +4,6 @@ import hall from './gateway-art/hall.mjs';
 import forge from './gateway-art/forge.mjs';
 import bass from './gateway-art/bass.mjs';
 import field from './gateway-art/field.mjs';
-import valor from './valor-career/art-side.mjs';
 // Original procedural 3D helmet mesh. Canvas renderer, no dependencies or network calls.
 const cv=document.getElementById('helm'),g=cv.getContext('2d'),toggle=document.getElementById('rotation');
 const N=48,PI=Math.PI,TAU=2*PI;
@@ -51,5 +50,5 @@ const portraitImg=document.getElementById('signaturePortrait');
 let portraitMode=false;
 function portraitState(){portraitImg.hidden=!portraitMode;cv.hidden=portraitMode;toggle.textContent=portraitMode?'View rotating helmet':'Return to signature knight';toggle.setAttribute('aria-pressed',String(!portraitMode));if(portraitMode){running=false;cancelAnimationFrame(raf);raf=0}else{running=!matchMedia('(prefers-reduced-motion: reduce)').matches;render();start()}}
 portraitImg.onload=()=>{portraitMode=true;portraitState();document.body.dataset.portrait='ready';toggle.onclick=()=>{portraitMode=!portraitMode;portraitState()}};portraitImg.onerror=()=>{document.body.dataset.portrait='fallback'};portraitImg.src=portrait;
-const artwork=[['.entrance',hall],['.forge .station-art',forge],['.valor .station-art',valor],['.bass .station-art',bass],['.lake .station-art',field]];
+const artwork=[['.entrance',hall],['.forge .station-art',forge],['.bass .station-art',bass],['.lake .station-art',field]];
 Promise.all(artwork.map(([selector,src])=>new Promise(resolve=>{const image=new Image();image.onload=()=>{const el=document.querySelector(selector);el.style.setProperty('--scene','url("'+src+'")');el.classList.add('cinematic-art');resolve(true)};image.onerror=()=>resolve(false);image.src=src}))).then(results=>document.body.dataset.art=results.every(Boolean)?'ready':'partial');
