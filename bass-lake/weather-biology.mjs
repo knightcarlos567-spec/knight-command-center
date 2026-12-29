@@ -25,7 +25,7 @@ export function edible(predatorLength,prey){
  return prey.length<=predatorLength*.55&&depth<=predatorLength*.125;
 }
 export const speciesProfiles=Object.freeze({
- 'largemouth-bass':{preferredC:[23,28],diet:['fish','crayfish','insects'],guild:'ambush/roaming',note:'Winter activity reduced; oxygen, cover and prey influence position.'},
+ 'largemouth-bass':{preferredC:[23,28],diet:['fish','crayfish','insects','frogs'],guild:'ambush/roaming',note:'Winter activity reduced; oxygen, cover and prey influence position.'},
  'threadfin-shad':{preferredC:[18,28],diet:['plankton'],guild:'school',note:'Cold stress near 7°C; avoid forcing winter surface schools.'},
  'golden-shiner':{preferredC:[16,26],diet:['plankton','small invertebrates'],guild:'school',note:'Often near vegetation; temperature values scenario settings.'},
  bluegill:{preferredC:[20,28],diet:['insects','zooplankton'],guild:'cover',note:'Cover and body size affect vulnerability.'},

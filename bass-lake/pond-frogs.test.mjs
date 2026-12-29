@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createPondFrogs} from './pond-frogs.mjs';
+const pads=[{x:1,z:1,region:'a'},{x:8,z:1,region:'b'},{x:15,z:1,region:'c'}];
+const wet=(x,y,z)=>x>=0&&x<=20&&z>=0&&z<10&&y>6&&y<7.7;
+test('frog placement, swimming, capture, and bounded replenishment',()=>{const f=createPondFrogs({pads,wet,limit:2,replenish:false});assert.equal(f.snapshot().population,2);assert.equal(f.prey().length,0);for(let i=0;i<120;i++)f.update(.05);const p=f.prey()[0];assert.ok(p);assert.ok(wet(p.x,p.y,p.z));assert.equal(f.capture(p.id),true);assert.equal(f.capture(p.id),false);assert.equal(f.snapshot().population,1);for(let i=0;i<1000;i++)f.update(.2);assert.equal(f.snapshot().population,1);assert.ok(f.prey().every(q=>wet(q.x,q.y,q.z)));});
+test('reject dry habitat, reject invalid step, and draw only living swimming prey',()=>{const f=createPondFrogs({pads:[{x:-9,z:1},...pads],wet});assert.equal(f.snapshot().population,3);assert.throws(()=>f.update(.4));for(let i=0;i<120;i++)f.update(.05);const p=f.prey()[0];assert.ok(p);assert.equal(f.drawToward(p.id,{x:-10,y:7.34,z:0},100),false);assert.equal(f.drawToward(p.id,{x:p.x,y:p.y,z:p.z},.05),true);f.capture(p.id);assert.equal(f.drawToward(p.id,p,.1),false);});
+
+import {createVisualPredation} from './visual-predation.mjs';
+test('existing bass suction capture accepts a swimming frog and records a meal',()=>{const f=createPondFrogs({pads:[{x:1,z:1}],wet,replenish:false});for(let i=0;i<45;i++)f.update(.05);const q=f.prey()[0];assert.ok(q);const p={key:'bass',species:'largemouth-bass',length:.6,mode:'approach',yaw:0,pitch:0,x:q.x,y:q.y,z:q.z-.33,targetId:q.id};const predation=createVisualPredation();for(let i=0;i<22;i++){predation.step(.04,[p],f.prey(),id=>f.capture(id),()=>true,(id,target,d)=>f.drawToward(id,target,d));}assert.equal(predation.captureCount(),1);assert.equal(f.snapshot().captures,1);assert.equal(predation.snapshot().recentEvents[0].preySpecies,'pond-frog');assert.ok(predation.mealEnergy().bass>0);});

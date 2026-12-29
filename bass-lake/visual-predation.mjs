@@ -54,7 +54,7 @@ export function createVisualPredation({getActivity=()=> 'normal'}={}){
    if(d<=Math.max(.024,p.length*.075)&&shape.gape>=.46&&elapsed>=.08&&capture(q.id)){
     available.delete(q.id);reserved.delete(q.id);s.stage='swallow';s.since=clock;total++;byPredator.set(key,(byPredator.get(key)??0)+1);
     const meal=mealEnergy(q.length,p.length,q.species);mealLedger.set(key,(mealLedger.get(key)??0)+meal);
-    events.push({time:clock,predator:key,mealEnergy:meal,prey:q.id,preySpecies:q.species??'unknown',length:q.length,sequence:'aim-suction-swallow'});
+    events.push({time:clock,predator:key,mealEnergy:meal,prey:q.id,preySpecies:q.species??'unknown',length:q.length,position:{x:q.x,y:q.y,z:q.z},sequence:'aim-suction-swallow'});
     if(events.length>40)events.shift();
    }else if(shape.gape>.20){
     // Strongest inflow occurs during expansion; distance and size limit pull.
